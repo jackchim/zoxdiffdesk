@@ -53,7 +53,11 @@ decided how the benchmarks run until then, 2026-12-17.
 - **Cached repositories.** CI keeps the four repositories in its cache. A restored copy has
   new file times, which made the 100,000-file status check rehash every file and time out, so
   `Tools/bench-repos.py` refreshes the index of a kept work tree first. A user's repository
-  already has a current index, so this measures the status check as they see it.
+  already has a current index, so this measures the status check as they see it. Checked
+  locally: with every file's time changed, the unstaged check took 2.3 s on each call; after
+  the refresh, 0.5 s. The app itself never writes the index, so a work tree whose files all
+  get new times stays slow in the app until something like `git status` refreshes it; that is
+  left as it is for now and noted here.
 - **Gate** (`ci/bench-gate.py`): tonight's median over the median of the last 7 days. On
   GitHub's shared Macs it flags above 10% and fails only above 2x, the rule the owner approved
   for the other CI timing checks, because shared runners swing by 50%. The numbers are
