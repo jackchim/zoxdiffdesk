@@ -38,8 +38,11 @@ struct CountingBackend: GitBackend {
 struct Launch {
     let model: RepositoryModel
     let counter = CallCounter()
+    /// Held so the environment's folder, and the database in it, outlive the model.
+    let env: AppEnvironment
 
     init(env: AppEnvironment) throws {
+        self.env = env
         let counter = self.counter
         let opener: RepositoryOpening = { url, decision, trust in
             switch try await RepositoryOpeners.live(url, decision, trust) {
