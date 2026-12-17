@@ -79,14 +79,21 @@ struct MutatedPatchTests {
     /// Found by the fuzzer (M2-20): a status field of non-ASCII bytes was accepted and came out
     /// of the serialiser as different bytes.
     @Test func nonASCIIRawRecordsAreRejected() {
-        let zero = Array(String(repeating: "0", count: 40).utf8)
-        let meta = Array(":100644 100644 ".utf8) + zero + [0x20] + zero + [0x20, 0xC5, 0x4D, 0xFF]
-        let bytes = meta + [0] + Array("f".utf8) + [0, 0]
-        #expect(throws: DiffParseError.self) { _ = try DiffStreamParser.parse(bytes) }
-        let lower = Array(":100644 100644 ".utf8) + zero + [0x20] + zero + Array(" m".utf8) + [0] + Array("f".utf8) + [0, 0]
-        #expect(throws: DiffParseError.self) { _ = try DiffStreamParser.parse(lower) }
-        let score = Array(":100644 100644 ".utf8) + zero + [0x20] + zero + Array(" R1x".utf8) + [0] + Array("f".utf8) + [0, 0]
-        #expect(throws: DiffParseError.self) { _ = try DiffStreamParser.parse(score) }
+        func record(status: [UInt8]) -> [UInt8] {
+            let zero: [UInt8] = Array(String(repeating: "0", count: 40).utf8)
+            var out: [UInt8] = Array(":100644 100644 ".utf8)
+            out += zero
+            out.append(0x20)
+            out += zero
+            out.append(0x20)
+            out += status
+            out += [0, 0x66, 0, 0]   // NUL, path "f", NUL, end of the summary
+            return out
+        }
+        #expect(throws: DiffParseError.self) { _ = try DiffStreamParser.parse(record(status: [0xC5, 0x4D, 0xFF])) }
+        #expect(throws: DiffParseError.self) { _ = try DiffStreamParser.parse(record(status: Array("m".utf8))) }
+        #expect(throws: DiffParseError.self) { _ = try DiffStreamParser.parse(record(status: Array("R1x".utf8))) }
+        #expect(throws: Never.self) { _ = try DiffStreamParser.parse(record(status: Array("A".utf8))) }
     }
 
     @Test func damagedPatchesAreHandled() throws {
