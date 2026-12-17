@@ -33,7 +33,7 @@ var targets: [Target] = [
     module("Highlight"),
     module("ReviewStore", deps: ["GitKit"]),
     module("RepoWatch"),
-    .target(name: "TestSupport", path: "Packages/TestSupport/Sources/TestSupport", swiftSettings: strict),
+    .target(name: "TestSupport", dependencies: ["GitKit"], path: "Packages/TestSupport/Sources/TestSupport", swiftSettings: strict),
     .executableTarget(name: "zdd-bench", dependencies: ["GitKit", "DiffCore"],
                       path: "Tools/zdd-bench", swiftSettings: strict),
     tests("DiffCore", deps: ["DiffCore", "TestSupport"]),

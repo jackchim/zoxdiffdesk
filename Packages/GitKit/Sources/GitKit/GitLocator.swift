@@ -94,19 +94,14 @@ public struct GitLocator: Sendable {
     }
 
     public static let defaultRunner: Runner = { exe, args in
+        // Blocking work runs on its own thread, never on the cooperative pool.
         await withCheckedContinuation { (cont: CheckedContinuation<(status: Int32, stdout: String)?, Never>) in
-            let p = Process()
-            p.executableURL = URL(fileURLWithPath: exe)
-            p.arguments = args
-            p.environment = ProcessRunner.sanitizedEnvironment()
-            p.standardInput = FileHandle.nullDevice
-            p.standardError = FileHandle.nullDevice
-            let out = Pipe()
-            p.standardOutput = out
-            do { try p.run() } catch { cont.resume(returning: nil); return }
-            let data = out.fileHandleForReading.readDataToEndOfFile()
-            p.waitUntilExit()
-            cont.resume(returning: (p.terminationStatus, String(decoding: data, as: UTF8.self)))
+            let t = Thread {
+                guard let r = try? BlockingProcess.run(exe, args, environment: ProcessRunner.sanitizedEnvironment())
+                else { cont.resume(returning: nil); return }
+                cont.resume(returning: (r.status, String(decoding: r.stdout, as: UTF8.self)))
+            }
+            t.start()
         }
     }
 }

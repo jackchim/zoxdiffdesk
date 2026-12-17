@@ -129,3 +129,39 @@ struct SpawnedChild: Sendable {
                        userInfo: [NSLocalizedDescriptionKey: "\(what): \(String(cString: strerror(e)))"])
     }
 }
+
+/// Runs a program to completion on the calling thread, without Foundation's `Process`
+/// (whose `waitUntilExit` can stall on threads without a run loop). For short, synchronous
+/// helpers: locating git, test fixtures. `cwd` is applied with `git -C`-style arguments by
+/// the caller; this function does not change directories.
+public enum BlockingProcess {
+    public static func run(_ executable: String, _ arguments: [String],
+                           environment: [String: String]) throws -> (status: Int32, stdout: Data, stderr: Data) {
+        let child = try SpawnedChild.spawn(executable, arguments: arguments, environment: environment, stdin: .devNull)
+        let errBox = DataBox()
+        let errDone = DispatchSemaphore(value: 0)
+        SpawnedChild.drain(child.stderr, name: "exec-stderr-\(child.pid)",
+                           onChunk: { errBox.append($0) }, onEOF: { errDone.signal() })
+        var out = Data()
+        let size = 64 * 1024
+        let buf = UnsafeMutableRawPointer.allocate(byteCount: size, alignment: 16)
+        defer { buf.deallocate() }
+        while true {
+            let n = read(child.stdout, buf, size)
+            if n > 0 { out.append(Data(bytes: buf, count: n)); continue }
+            if n == -1 && errno == EINTR { continue }
+            break
+        }
+        close(child.stdout)
+        let status = SpawnedChild.wait(child.pid)
+        errDone.wait()
+        return (status, out, errBox.data)
+    }
+}
+
+final class DataBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var storage = Data()
+    func append(_ d: Data) { lock.withLock { storage.append(d) } }
+    var data: Data { lock.withLock { storage } }
+}

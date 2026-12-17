@@ -1,4 +1,5 @@
 import Foundation
+import GitKit
 
 /// A throwaway git repository in a temporary directory, built with the system git.
 /// Commits use fixed identities and dates so object names are reproducible.
@@ -80,31 +81,16 @@ public final class TestRepo: @unchecked Sendable {
 
     public func output(_ args: [String]) throws -> String { String(decoding: try run(args), as: UTF8.self) }
 
-    /// Runs any program and returns (status, stdout, stderr).
-    public static func exec(_ exe: String, _ args: [String], cwd: URL, env: [String: String] = [:]) throws -> (Int32, Data, Data) {
-        let p = Process()
-        p.executableURL = URL(fileURLWithPath: exe)
-        p.arguments = args
-        p.currentDirectoryURL = cwd
+    /// Runs git in `cwd` and returns (status, stdout, stderr). Uses `GitKit.BlockingProcess`
+    /// rather than Foundation's `Process`, whose `waitUntilExit` can stall under Swift Testing.
+    public static func exec(_ git: String, _ args: [String], cwd: URL, env: [String: String] = [:]) throws -> (Int32, Data, Data) {
         var e = ProcessInfo.processInfo.environment
         e["LC_ALL"] = "C"
         e["GIT_CONFIG_NOSYSTEM"] = "1"
         e["GIT_CONFIG_GLOBAL"] = "/dev/null"
         for (k, v) in env { e[k] = v }
-        p.environment = e
-        let out = Pipe(), err = Pipe()
-        p.standardOutput = out; p.standardError = err
-        p.standardInput = FileHandle.nullDevice
-        try p.run()
-        // Read both pipes concurrently so neither can fill up and block the child.
-        nonisolated(unsafe) var errData = Data()
-        let g = DispatchGroup()
-        g.enter()
-        DispatchQueue.global().async { errData = err.fileHandleForReading.readDataToEndOfFile(); g.leave() }
-        let outData = out.fileHandleForReading.readDataToEndOfFile()
-        g.wait()
-        p.waitUntilExit()
-        return (p.terminationStatus, outData, errData)
+        let r = try BlockingProcess.run(git, ["-C", cwd.path] + args, environment: e)
+        return (r.status, r.stdout, r.stderr)
     }
 
     /// Directory for sentinel files that must never be created.

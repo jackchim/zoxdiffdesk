@@ -58,7 +58,7 @@ jobs:
         run: swift build --build-tests -Xswiftc -warnings-as-errors
       - name: Test
         timeout-minutes: 15
-        run: swift test --skip-build
+        run: ci/watchdog.sh 480 swift test --skip-build
       - name: Locate failing suite
         if: failure()
         run: ci/test-by-suite.sh
