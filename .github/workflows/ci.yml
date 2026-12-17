@@ -83,6 +83,9 @@ jobs:
       - name: First-screen timings, run alone (M1-11, M1-12)
         timeout-minutes: 10
         run: swift test --skip-build --filter FirstScreenTests
+      - name: 50 MB commit, run alone (M2-06)
+        timeout-minutes: 10
+        run: swift test --skip-build --filter LargeFileTests
       - name: Locate failing suite
         if: failure()
         run: ci/test-by-suite.sh

@@ -15,12 +15,16 @@ public struct OpenedRepository: Sendable {
     public var trust: RepositoryTrust.Report?
     /// `working-tree-encoding` attributes for paths at a commit (M1-27); nil when unavailable.
     public var encodingAttributes: (@Sendable ([String], ObjectID?) async throws -> [String: String])?
+    /// `linguist-generated` attributes for paths at a commit (M2-06); nil when unavailable.
+    public var generatedAttributes: (@Sendable ([String], ObjectID?) async throws -> [String: Bool])?
 
     public init(backend: any GitBackend, identity: String, displayName: String, url: URL,
                 mode: RepositoryTrust.Mode = .normal, trust: RepositoryTrust.Report? = nil,
-                encodingAttributes: (@Sendable ([String], ObjectID?) async throws -> [String: String])? = nil) {
+                encodingAttributes: (@Sendable ([String], ObjectID?) async throws -> [String: String])? = nil,
+                generatedAttributes: (@Sendable ([String], ObjectID?) async throws -> [String: Bool])? = nil) {
         self.backend = backend; self.identity = identity; self.displayName = displayName; self.url = url
         self.mode = mode; self.trust = trust; self.encodingAttributes = encodingAttributes
+        self.generatedAttributes = generatedAttributes
     }
 }
 
@@ -48,7 +52,8 @@ public enum RepositoryOpeners {
             return .opened(OpenedRepository(
                 backend: backend, identity: o.identity.value, displayName: o.info.topLevel.lastPathComponent,
                 url: o.info.topLevel, mode: o.mode, trust: o.trust,
-                encodingAttributes: { paths, commit in try await backend.workingTreeEncodings(paths: paths, at: commit) }))
+                encodingAttributes: { paths, commit in try await backend.workingTreeEncodings(paths: paths, at: commit) },
+                generatedAttributes: { paths, commit in try await backend.generatedAttributes(paths: paths, at: commit) }))
         }
     }
 }

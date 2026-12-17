@@ -36,6 +36,10 @@ struct FileHeaderBar: View {
             if let mode = info.modeChange {
                 Text(verbatim: mode).font(.caption.monospaced()).foregroundStyle(.secondary)
             }
+            if info.isGenerated {
+                Text(L("Generated")).font(.caption).foregroundStyle(.secondary)
+                    .help(L("Lock file or marked linguist-generated; folded by default"))
+            }
             Spacer(minLength: 8)
             if info.isBinary {
                 Text(L("Binary")).font(.caption).foregroundStyle(.secondary)

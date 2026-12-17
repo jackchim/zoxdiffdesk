@@ -41,15 +41,18 @@ public struct FileHeaderInfo: Hashable, Sendable {
     public var encodingChoice: String?
     /// The detected encoding is a guess ("编码未知").
     public var encodingUnknown: Bool
+    /// A lock file or a `linguist-generated` file, folded by default (M2-06).
+    public var isGenerated: Bool
 
     public init(path: String, oldPath: String? = nil, status: Character? = nil, similarity: Int? = nil,
                 additions: Int = 0, deletions: Int = 0, isBinary: Bool = false, modeChange: String? = nil,
                 viewed: Bool = false, collapsed: Bool = false, encodingName: String = "UTF-8",
-                encodingChoice: String? = nil, encodingUnknown: Bool = false) {
+                encodingChoice: String? = nil, encodingUnknown: Bool = false, isGenerated: Bool = false) {
         self.path = path; self.oldPath = oldPath; self.status = status; self.similarity = similarity
         self.additions = additions; self.deletions = deletions; self.isBinary = isBinary
         self.modeChange = modeChange; self.viewed = viewed; self.collapsed = collapsed
         self.encodingName = encodingName; self.encodingChoice = encodingChoice; self.encodingUnknown = encodingUnknown
+        self.isGenerated = isGenerated
     }
 }
 

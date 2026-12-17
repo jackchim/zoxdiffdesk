@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-import DiffCore
+@testable import DiffCore
 
 /// M2-20, the short version that runs with every test run: damaged copies of the golden
 /// patches never crash the parser, parse the same in any chunking, and what parses
@@ -63,6 +63,17 @@ struct MutatedPatchTests {
             }
         }
         return b
+    }
+
+    /// Found by the fuzzer (M2-20): a hunk header with a 30-digit line count overflowed.
+    @Test func hugeHunkNumbersAreRejected() {
+        let zero = String(repeating: "0", count: 40)
+        let text = ":100644 100644 \(zero) \(zero) M\0f\0diff --git a/f b/f\nindex 0000000..0000000 100644\n"
+            + "--- a/f\n+++ b/f\n@@ -1 +1\(String(repeating: "2", count: 30)) @@\n+x\n"
+        #expect(throws: DiffParseError.self) { _ = try DiffStreamParser.parse(Array(text.utf8)) }
+        let limit = "@@ -1 +1,2147483647 @@"
+        #expect(throws: Never.self) { _ = try DiffStreamParser.parseHunkHeader(Array(limit.utf8)[...], base: 0) }
+        #expect(throws: DiffParseError.self) { _ = try DiffStreamParser.parseHunkHeader(Array("@@ -1 +1,2147483648 @@".utf8)[...], base: 0) }
     }
 
     @Test func damagedPatchesAreHandled() throws {

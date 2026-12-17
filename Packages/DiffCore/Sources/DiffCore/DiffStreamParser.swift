@@ -257,10 +257,14 @@ public struct DiffStreamParser: Sendable {
         func expect(_ s: String) throws {
             for b in s.utf8 { guard i < line.endIndex, line[i] == b else { throw fail() }; i += 1 }
         }
+        // git keeps line numbers in an `int`; anything larger is not git's output (and would
+        // overflow the arithmetic on line numbers further on).
         func number() throws -> Int {
             var n = 0, digits = 0
             while i < line.endIndex, line[i] >= 0x30, line[i] <= 0x39 {
-                n = n * 10 + Int(line[i] - 0x30); i += 1; digits += 1
+                let d = Int(line[i] - 0x30)
+                guard n <= (Int(Int32.max) - d) / 10 else { throw fail() }
+                n = n * 10 + d; i += 1; digits += 1
             }
             guard digits > 0 else { throw fail() }
             return n

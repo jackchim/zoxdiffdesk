@@ -30,3 +30,5 @@
 "Type changed" = "类型变化";
 "Viewed" = "已查看";
 "Viewed, collapsed" = "已查看，已折叠";
+"Generated" = "生成文件";
+"Lock file or marked linguist-generated; folded by default" = "锁文件或标记为 linguist-generated 的文件，默认折叠";

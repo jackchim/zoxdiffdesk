@@ -64,6 +64,8 @@ public final class CommitReview: DiffTableSource {
     @ObservationIgnored private var collapsed: Set<Int> = []
     @ObservationIgnored private var peeked: Set<Int> = []
     @ObservationIgnored private var forceShow: Set<Int> = []
+    /// Lock files and `linguist-generated` files, folded when the commit opens (M2-06).
+    @ObservationIgnored private var generated: Set<Int> = []
     @ObservationIgnored private var topRow = 0
     @ObservationIgnored private var scrollToken = 0
     @ObservationIgnored private var nextDraft: ThreadID = -1
@@ -124,6 +126,7 @@ public final class CommitReview: DiffTableSource {
                 attributes = (try? await attrs(textPaths, commit.oid)) ?? [:]
             }
             for i in files.indices { encodings[i] = detectEncoding(i) }
+            await findGeneratedFiles()
             tree = FileTree(files: files, filter: filter)
             await revealThreadLines()
             rebuild()
@@ -132,6 +135,27 @@ public final class CommitReview: DiffTableSource {
         }
         loading = false
         startDecorating()
+    }
+
+    /// Folds lock files and `linguist-generated` files (design plan §7.3). The repository's
+    /// attribute wins over the built-in list either way.
+    private func findGeneratedFiles() async {
+        let paths = files.compactMap { $0.raw?.newPath.utf8String }
+        var attributes: [String: Bool] = [:]
+        if let attrs = repo.generatedAttributes, !paths.isEmpty {
+            attributes = (try? await attrs(paths, commit.oid)) ?? [:]
+        }
+        generated = Set(files.indices.filter { i in
+            guard let p = files[i].raw?.newPath.utf8String else { return false }
+            return DiffDefaults.isGenerated(path: p, attribute: attributes[p])
+        })
+        collapsed.formUnion(generated)
+    }
+
+    /// True when a file waits for "load diff" (design plan §6.2: over 5,000 changed lines or a
+    /// 2 MB patch). Its rows, word highlights and syntax colours are made only once loaded.
+    func isHeldBack(_ file: Int) -> Bool {
+        DiffDefaults.isLarge(files[file]) && !forceShow.contains(file)
     }
 
     private func reloadThreads() async throws {
@@ -183,8 +207,11 @@ public final class CommitReview: DiffTableSource {
 
     func rebuild() {
         let viewedSet = Set(files.indices.filter { isViewed($0) && !peeked.contains($0) })
-        rows = DisplayRowBuilder(layout: layout, collapsed: collapsed, viewed: viewedSet,
-                                 forceShow: forceShow, threads: anchorMap()).rows(for: files)
+        // The builder holds back any file with lines that is not in `shown`, so the size rule
+        // of §6.2 (lines or bytes) is decided here.
+        let shown = Set(files.indices.filter { !isHeldBack($0) })
+        rows = DisplayRowBuilder(layout: layout, collapsed: collapsed, viewed: viewedSet, maxLinesPerFile: 0,
+                                 forceShow: shown, threads: anchorMap()).rows(for: files)
         version += 1
     }
 
@@ -224,7 +251,7 @@ public final class CommitReview: DiffTableSource {
                               modeChange: mode, viewed: isViewed(file),
                               collapsed: collapsed.contains(file) || (isViewed(file) && !peeked.contains(file)),
                               encodingName: name, encodingChoice: encodingChoices[path(file)],
-                              encodingUnknown: enc.isUnknown)
+                              encodingUnknown: enc.isUnknown, isGenerated: generated.contains(file))
     }
 
     public func threadView(_ id: ThreadID) -> AnyView {
@@ -251,7 +278,7 @@ public final class CommitReview: DiffTableSource {
             rebuild()
         case .peek(let f): toggle(&peeked, f); rebuild()
         case .toggleViewed(let f): await setViewed(!isViewed(f), file: f)
-        case .showLarge(let f): forceShow.insert(f); rebuild()
+        case .showLarge(let f): forceShow.insert(f); rebuild(); startDecorating()
         case .comment(let f, let side, let lines): startDraft(file: f, side: side, lines: lines)
         case .setEncoding(let f, let id): await setEncoding(id, file: f)
         }
@@ -516,11 +543,14 @@ public final class CommitReview: DiffTableSource {
     private func startDecorating() {
         decorating?.cancel()
         let snapshot = files
+        let heldBack = Set(files.indices.filter(isHeldBack))
         let backend = repo.backend
         let start = min(currentFile ?? 0, files.count)
         decorating = Task { [weak self] in
             let words = await Task.detached(priority: .userInitiated) {
-                snapshot.map { $0.isBinary ? [:] : CommitReview.wordEmphasis($0) }
+                snapshot.indices.map { i in
+                    snapshot[i].isBinary || heldBack.contains(i) ? [:] : CommitReview.wordEmphasis(snapshot[i])
+                }
             }.value
             guard let self, !Task.isCancelled else { return }
             for (i, e) in words.enumerated() where i < self.files.count && !e.isEmpty && self.files[i] == snapshot[i] {
@@ -533,7 +563,7 @@ public final class CommitReview: DiffTableSource {
             for i in order {
                 if Task.isCancelled { return }
                 let f = snapshot[i]
-                guard !f.isBinary, let raw = f.raw, raw.newMode != "160000", raw.oldMode != "160000",
+                guard !f.isBinary, !heldBack.contains(i), self.syntax[i] == nil, let raw = f.raw, raw.newMode != "160000", raw.oldMode != "160000",
                       self.encoding(file: i).encoding == .utf8,
                       let grammar = Highlighter.grammar(forPath: raw.newPath.description) else { continue }
                 async let old = Self.highlight(backend, raw.oldOID, grammar)

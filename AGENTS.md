@@ -10,7 +10,7 @@
 - `ci/bench-compare.sh` — zdd-bench byte-for-byte comparison on 2000 real commits.
 - `zdd-bench micro` and the M1-11/M1-12 tests print the measured times. CI only catches
   regressions (fails at twice a target); whether a target is met is judged on the benchmark
-  Macs (design plan §8). The M1-11/M1-12 tests run in a CI step of their own
+  Macs (design plan §8). The M1-11/M1-12 tests and the M2-06 50 MB test run in CI steps of their own
   (`ZDD_TIMINGS=alone` leaves them out of the parallel run).
 - `ci/fuzz.sh [seconds]` — libFuzzer on DiffCore (M2-20): 2 minutes per push, 30 minutes
   nightly or with `[fuzz30]` in the commit message. `MutatedPatchTests` is its short form.
