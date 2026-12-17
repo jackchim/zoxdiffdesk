@@ -3,6 +3,7 @@ import DiffCore
 import GitKit
 import ReviewStore
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// The main window (design plan §7.1): repositories and refs, the commit list, and the
 /// selected commit's diff with its file tree. Folders can be dropped anywhere on it (M1-10).
@@ -32,10 +33,15 @@ public struct RootView: View {
             return true
         }
         .alert(promptTitle, isPresented: promptShown) { promptButtons } message: { Text(promptMessage) }
-        .alert(L("Can't open the repository"), isPresented: errorShown) {
+        .alert(model.errorTitle ?? L("Can't open the repository"), isPresented: errorShown) {
             Button(L("OK")) { model.dismissError() }
         } message: {
             Text(model.errorMessage ?? "")
+        }
+        .alert(L("Import finished"), isPresented: noticeShown) {
+            Button(L("OK")) { model.dismissNotice() }
+        } message: {
+            Text(model.notice ?? "")
         }
         .task {
             guard !restored else { return }
@@ -95,6 +101,11 @@ public struct RootView: View {
         Binding(get: { model.errorMessage != nil && model.prompt == nil }, set: { if !$0 { model.dismissError() } })
     }
 
+    private var noticeShown: Binding<Bool> {
+        Binding(get: { model.notice != nil && model.errorMessage == nil && model.prompt == nil },
+                set: { if !$0 { model.dismissNotice() } })
+    }
+
     private var promptTitle: String {
         switch model.prompt {
         case .trust?: L("This repository runs its own commands")
@@ -146,6 +157,53 @@ public enum RootActions {
         panel.message = L("Choose a folder inside a git repository")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         Task { await model.open(url) }
+    }
+
+    /// Review > Export: the commit or session on screen as Markdown or JSON (M2-15).
+    public static func export(_ model: RepositoryModel, _ format: RepositoryModel.ExportFormat) {
+        Task {
+            do {
+                let file = try await model.exportCurrent(format)
+                save(file.data, name: file.name, type: format == .json ? .json : markdownType, model: model)
+            } catch {
+                model.show(error: error)
+            }
+        }
+    }
+
+    /// Every review of the open repository as JSON.
+    public static func exportAll(_ model: RepositoryModel) {
+        Task {
+            do {
+                let file = try await model.exportAll()
+                save(file.data, name: file.name, type: .json, model: model)
+            } catch {
+                model.show(error: error)
+            }
+        }
+    }
+
+    /// Adds reviews from a JSON export (US-15).
+    public static func importPanel(_ model: RepositoryModel) {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        panel.allowsMultipleSelection = false
+        panel.prompt = L("Import")
+        panel.message = L("Choose a review export (.json) made by ZoxDiffDesk")
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        Task {
+            do { try await model.importReviews(from: try Data(contentsOf: url)) } catch { model.show(error: error) }
+        }
+    }
+
+    private static let markdownType = UTType(filenameExtension: "md") ?? .plainText
+
+    private static func save(_ data: Data, name: String, type: UTType, model: RepositoryModel) {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = name
+        panel.allowedContentTypes = [type]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do { try data.write(to: url, options: .atomic) } catch { model.show(error: error) }
     }
 }
 

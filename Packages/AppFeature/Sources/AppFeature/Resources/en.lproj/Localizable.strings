@@ -121,3 +121,28 @@
 "Base" = "Base";
 "Head" = "Head";
 "Start Review" = "Start Review";
+
+/* Export and import (M2-15) */
+"Can't export or import reviews" = "Can't export or import reviews";
+"Imported %d reviews: %d comment threads with %d comments, and %d viewed files." = "Imported %d reviews: %d comment threads with %d comments, and %d viewed files.";
+"Open a commit or a review session first." = "Open a commit or a review session first.";
+"Code review: %@" = "Code review: %@";
+"Exported %@." = "Exported %@.";
+"Status:" = "Status:";
+"Files viewed:" = "Files viewed:";
+"Unresolved:" = "Unresolved:";
+"%@ of %@" = "%@ of %@";
+"Line %@" = "Line %@";
+"old side" = "old side";
+"new side" = "new side";
+"This file is not a ZoxDiffDesk review export, or it is damaged." = "This file is not a ZoxDiffDesk review export, or it is damaged.";
+"This export uses format %d; this version of ZoxDiffDesk reads up to format %d. Update the app to import it." = "This export uses format %d; this version of ZoxDiffDesk reads up to format %d. Update the app to import it.";
+"This export uses format %d, which this version of ZoxDiffDesk no longer reads." = "This export uses format %d, which this version of ZoxDiffDesk no longer reads.";
+"Can't open this review" = "Can't open this review";
+"Import finished" = "Import finished";
+"Import" = "Import";
+"Choose a review export (.json) made by ZoxDiffDesk" = "Choose a review export (.json) made by ZoxDiffDesk";
+"Export as Markdown…" = "Export as Markdown…";
+"Export as JSON…" = "Export as JSON…";
+"Export All Reviews…" = "Export All Reviews…";
+"Import Reviews…" = "Import Reviews…";

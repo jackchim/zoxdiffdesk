@@ -121,3 +121,28 @@
 "Base" = "Base";
 "Head" = "Head";
 "Start Review" = "开始评审";
+
+/* Export and import (M2-15) */
+"Can't export or import reviews" = "无法导出或导入评审";
+"Imported %d reviews: %d comment threads with %d comments, and %d viewed files." = "导入了 %d 项评审：%d 个评论线程，共 %d 条评论，以及 %d 个已看过的文件。";
+"Open a commit or a review session first." = "请先打开一个提交或评审会话。";
+"Code review: %@" = "代码评审：%@";
+"Exported %@." = "导出于 %@。";
+"Status:" = "状态：";
+"Files viewed:" = "已看过的文件：";
+"Unresolved:" = "未解决：";
+"%@ of %@" = "%2$@ 个中的 %1$@ 个";
+"Line %@" = "第 %@ 行";
+"old side" = "旧版本";
+"new side" = "新版本";
+"This file is not a ZoxDiffDesk review export, or it is damaged." = "这个文件不是 ZoxDiffDesk 的评审导出文件，或者已经损坏。";
+"This export uses format %d; this version of ZoxDiffDesk reads up to format %d. Update the app to import it." = "这个导出文件使用格式 %1$d，当前版本的 ZoxDiffDesk 最多只能读取格式 %2$d。请更新应用后再导入。";
+"This export uses format %d, which this version of ZoxDiffDesk no longer reads." = "这个导出文件使用格式 %d，当前版本的 ZoxDiffDesk 已经不再读取。";
+"Can't open this review" = "无法打开这次评审";
+"Import finished" = "导入完成";
+"Import" = "导入";
+"Choose a review export (.json) made by ZoxDiffDesk" = "选择 ZoxDiffDesk 导出的评审文件（.json）";
+"Export as Markdown…" = "导出为 Markdown…";
+"Export as JSON…" = "导出为 JSON…";
+"Export All Reviews…" = "导出全部评审…";
+"Import Reviews…" = "导入评审…";

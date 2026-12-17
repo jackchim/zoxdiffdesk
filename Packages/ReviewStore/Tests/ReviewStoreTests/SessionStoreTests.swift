@@ -66,7 +66,7 @@ struct SessionStoreTests {
         #expect(try await store.appliedMigrations() == ["v1", "v2", "v3"])
         let snapshot = try #require(store.lastSnapshot)
         #expect(snapshot.deletingLastPathComponent().lastPathComponent == "Backups")
-        #expect(snapshot.lastPathComponent.hasPrefix("review-before-v3-"))
+        #expect(snapshot.lastPathComponent == "pre-migration-v2-v3.sqlite")
 
         // The snapshot is the v2 database as it was; the upgraded one has the same rows.
         let old = try DatabaseQueue(path: snapshot.path)

@@ -25,6 +25,10 @@ public final class RepositoryModel {
     public private(set) var prompt: Prompt?
     /// Why the folder could not be opened or read.
     public private(set) var errorMessage: String?
+    /// The error alert's title when it is not about opening a repository.
+    public private(set) var errorTitle: String?
+    /// A note for the user after an action that has no other visible result, like an import.
+    public private(set) var notice: String?
     public private(set) var recents: RecentRepositories
     public private(set) var refs: [Ref] = []
     /// What the history shows: a branch, a tag, a commit or a range such as `main..feature`.
@@ -82,6 +86,13 @@ public final class RepositoryModel {
         let paths = AppPaths.standard
         try? FileManager.default.createDirectory(at: paths.directory, withIntermediateDirectories: true)
         let store = try? ReviewStore(url: paths.reviewDatabase)
+        // The day's backup (M2-25), in the background; reviews go on while it runs.
+        // A database that fails quick_check is not copied over a good backup.
+        if let store {
+            Task.detached(priority: .background) {
+                if (try? await store.quickCheck()) == true { _ = try? await store.dailyBackup() }
+            }
+        }
         return RepositoryModel(store: store, paths: paths)
     }
 
@@ -173,7 +184,9 @@ public final class RepositoryModel {
         if let paths { try? recents.save(to: paths.recentRepositories) }
     }
 
-    public func dismissError() { errorMessage = nil }
+    public func dismissError() { errorMessage = nil; errorTitle = nil }
+
+    public func dismissNotice() { notice = nil }
 
     static func message(for error: any Error, url: URL) -> String {
         switch error as? GitError {
@@ -271,9 +284,9 @@ public final class RepositoryModel {
     public func openSession(base: String, head: String) async {
         let base = base.trimmingCharacters(in: .whitespaces), head = head.trimmingCharacters(in: .whitespaces)
         guard let repo = repository, !base.isEmpty, !head.isEmpty else { return }
-        guard let store, let repoID else { errorMessage = L("Review sessions need the review database."); return }
+        guard let store, let repoID else { errorTitle = L("Can't open this review"); errorMessage = L("Review sessions need the review database."); return }
         guard let backend = repo.backend as? any ExtendedGitBackend else {
-            errorMessage = L("This repository can't compare branches."); return
+            errorTitle = L("Can't open this review"); errorMessage = L("This repository can't compare branches."); return
         }
         let gen = generation
         do {
@@ -281,7 +294,7 @@ public final class RepositoryModel {
             let headOid = try await backend.resolve(head)
             guard let mergeBase = try await backend.mergeBase(baseOid, headOid) else {
                 guard gen == generation else { return }
-                errorMessage = L("“%@” and “%@” share no history.", base, head); return
+                errorTitle = L("Can't open this review"); errorMessage = L("“%@” and “%@” share no history.", base, head); return
             }
             guard let headCommit = try await backend.log([headOid.hex], paths: [], skip: 0, limit: 1).first else {
                 throw GitError.corrupt("no commit at \(headOid.hex)")
@@ -302,6 +315,7 @@ public final class RepositoryModel {
             r.start()
         } catch {
             guard gen == generation else { return }
+            errorTitle = L("Can't open this review")
             errorMessage = Self.message(for: error, url: repo.url)
         }
     }
@@ -326,5 +340,112 @@ public final class RepositoryModel {
     private func sessionStatusDidChange(_ id: Int64, _ status: ReviewStatus) {
         if let i = sessions.firstIndex(where: { $0.id == id }) { sessions[i].status = status }
         if activeSession?.id == id { activeSession?.status = status }
+    }
+
+    // MARK: Export and import (M2-15)
+
+    /// What a review is exported as.
+    public enum ExportFormat: Sendable {
+        /// For reading, grouped by file with the commented code (§7.6).
+        case markdown
+        /// For keeping or moving to another Mac; can be imported again.
+        case json
+    }
+
+    /// The version written into JSON exports.
+    static var appVersion: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
+    }
+
+    /// Shows a message in the error alert.
+    public func show(error: any Error) {
+        errorTitle = L("Can't export or import reviews")
+        errorMessage = (error as? ReviewExport.ImportError)?.localizedMessage ?? String(describing: error)
+    }
+
+    /// The commit or session on screen as a file, with a file name to suggest.
+    public func exportCurrent(_ format: ExportFormat) async throws -> (data: Data, name: String) {
+        guard let review, let store, let repoID else { throw ExportFailure.nothingToExport }
+        let doc: ReviewExport
+        let name: String
+        if let s = review.session {
+            doc = try await store.export(session: s.id, appVersion: Self.appVersion)
+            name = "\(s.baseRef)...\(s.headRef)".replacingOccurrences(of: "/", with: "-")
+        } else {
+            doc = try await store.export(repo: repoID, commit: review.commit.oid, appVersion: Self.appVersion)
+            name = String(review.commit.oid.hex.prefix(10))
+        }
+        switch format {
+        case .json:
+            return (try doc.jsonData(), "review-\(name).json")
+        case .markdown:
+            let snippets = await review.snippets(for: doc.reviews.flatMap(\.threads))
+            let text = ReviewMarkdown.render(doc, template: Self.markdownTemplate()) { _, t in snippets[SnippetKey(t)] }
+            return (Data(text.utf8), "review-\(name).md")
+        }
+    }
+
+    /// Every review of the open repository as JSON, for keeping or moving to another Mac.
+    public func exportAll() async throws -> (data: Data, name: String) {
+        guard let store, let repoID, let repo = repository else { throw ExportFailure.nothingToExport }
+        let doc = try await store.exportAll(repo: repoID, appVersion: Self.appVersion)
+        return (try doc.jsonData(), "reviews-\(repo.displayName).json")
+    }
+
+    /// Adds the reviews in a JSON export, then shows them (US-15).
+    @discardableResult
+    public func importReviews(from data: Data) async throws -> ImportSummary {
+        guard let store else { throw ExportFailure.nothingToExport }
+        let summary = try await store.importReviews(try ReviewExport.decode(data))
+        notice = L("Imported %d reviews: %d comment threads with %d comments, and %d viewed files.",
+                   summary.reviews, summary.threads, summary.comments, summary.viewed)
+        guard repository != nil else { return summary }
+        await reloadSessions()
+        statuses = [:]
+        await loadStatuses(commits)
+        if let s = activeSession {
+            await openSession(base: s.baseRef, head: s.headRef)
+        } else {
+            select()
+        }
+        return summary
+    }
+
+    /// Why nothing could be exported.
+    public enum ExportFailure: Error, CustomStringConvertible {
+        case nothingToExport
+        public var description: String { L("Open a commit or a review session first.") }
+    }
+
+    /// The Markdown wording in the app's language.
+    static func markdownTemplate() -> MarkdownTemplate {
+        MarkdownTemplate(
+            document: "# " + L("Code review: %@", "{{repository}}") + "\n\n" + L("Exported %@.", "{{date}}") + "\n",
+            review: "## {{title}}\n\n**" + L("Status:") + "** {{status}} · **" + L("Files viewed:") + "** {{viewed}} · **"
+                + L("Unresolved:") + "** " + L("%@ of %@", "{{unresolved}}", "{{threads}}") + "\n",
+            file: "### `{{path}}`\n",
+            thread: "**" + L("Line %@", "{{lines}}") + "** ({{side}}){{state}}\n\n{{snippet}}",
+            comment: "> **{{author}}** · {{date}}\n>\n{{body}}\n",
+            statusNames: Dictionary(uniqueKeysWithValues: ReviewStatus.allCases.map { ($0.rawValue, StatusBadge.title($0)) }),
+            oldSide: L("old side"), newSide: L("new side"), resolved: " · " + L("Resolved"), open: "")
+    }
+}
+
+/// A thread's place, for looking up its code when exporting.
+struct SnippetKey: Hashable {
+    var path: String, side: String, start: Int, end: Int
+    init(_ t: ReviewExport.Thread) { path = t.path; side = t.side; start = t.lineStart; end = t.lineEnd }
+}
+
+extension ReviewExport.ImportError {
+    /// The message in the app's language.
+    var localizedMessage: String {
+        switch self {
+        case .unreadable: L("This file is not a ZoxDiffDesk review export, or it is damaged.")
+        case .newerVersion(let found, let supported):
+            L("This export uses format %d; this version of ZoxDiffDesk reads up to format %d. Update the app to import it.", found, supported)
+        case .olderVersion(let found, _):
+            L("This export uses format %d, which this version of ZoxDiffDesk no longer reads.", found)
+        }
     }
 }

@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "zoxdiffdesk-review-export-v1",
+  "title": "ZoxDiffDesk review export, schemaVersion 1",
+  "description": "Written by Review > Export as JSON (M2-15). Adding optional fields keeps schemaVersion; removing, renaming or changing the meaning of a field raises it. Readers ignore unknown fields. Import accepts the current and the previous major version. Times are UTC ISO 8601 to the millisecond.",
+  "type": "object",
+  "required": ["schemaVersion", "appVersion", "exportedAt", "repository", "reviews"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "appVersion": { "type": "string" },
+    "exportedAt": { "$ref": "#/$defs/time" },
+    "repository": {
+      "type": "object",
+      "required": ["identity", "displayName"],
+      "properties": {
+        "identity": { "type": "string", "description": "SHA-256 of the sorted root commit names (design plan §5.3)." },
+        "displayName": { "type": "string" }
+      }
+    },
+    "reviews": { "type": "array", "items": { "$ref": "#/$defs/review" } }
+  },
+  "$defs": {
+    "time": { "type": "string", "format": "date-time", "examples": ["2027-01-15T08:00:07.750Z"] },
+    "oid": { "type": "string", "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$" },
+    "status": { "enum": ["unreviewed", "in_progress", "approved", "changes_requested"] },
+    "review": {
+      "type": "object",
+      "required": ["kind", "status", "viewed", "threads"],
+      "properties": {
+        "kind": { "enum": ["commit", "range", "worktree"] },
+        "commit": { "$ref": "#/$defs/oid", "description": "For kind commit." },
+        "baseRef": { "type": "string", "description": "For range and worktree, e.g. main." },
+        "headRef": { "type": "string", "description": "For range, e.g. feature." },
+        "baseOid": { "$ref": "#/$defs/oid", "description": "Merge base when the session was last opened." },
+        "headOid": { "$ref": "#/$defs/oid", "description": "Head commit when the session was last opened." },
+        "status": { "$ref": "#/$defs/status" },
+        "viewed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["path", "viewedAt"],
+            "properties": {
+              "path": { "type": "string" },
+              "blob": { "$ref": "#/$defs/oid", "description": "The file's blob when marked; the mark no longer counts once the file changes." },
+              "viewedAt": { "$ref": "#/$defs/time" }
+            }
+          }
+        },
+        "threads": { "type": "array", "items": { "$ref": "#/$defs/thread" } }
+      }
+    },
+    "thread": {
+      "type": "object",
+      "required": ["path", "side", "lineStart", "lineEnd", "anchorHash", "resolved", "createdAt", "comments"],
+      "properties": {
+        "path": { "type": "string" },
+        "side": { "enum": ["old", "new"] },
+        "lineStart": { "type": "integer", "minimum": 1 },
+        "lineEnd": { "type": "integer", "minimum": 1 },
+        "anchorHash": { "type": "string", "description": "Fingerprint of the line and three lines either side (design plan §5.6)." },
+        "resolved": { "type": "boolean" },
+        "createdAt": { "$ref": "#/$defs/time" },
+        "baseOid": { "$ref": "#/$defs/oid" },
+        "headOid": { "$ref": "#/$defs/oid" },
+        "comments": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["author", "body", "createdAt"],
+            "properties": {
+              "author": { "type": "string" },
+              "body": { "type": "string", "description": "Markdown." },
+              "createdAt": { "$ref": "#/$defs/time" },
+              "editedAt": { "$ref": "#/$defs/time" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -101,16 +101,20 @@ SQLite（GRDB 7，WAL 模式，外键开启），迁移 `v1` 的建表语句与�
 | `comments(thread:)`、`addComment`、`editComment`、`deleteComment` | 评论；删掉线程的最后一条评论时线程一起删除 |
 | `setResolved(_:thread:)` | 标记线程已解决 |
 | `setEncoding(_:repo:path:)`、`encodings(repo:)` | 迁移 v2：每个文件手动选的编码，按仓库加路径记录，所有提交通用 |
-
-**迁移 v2（2026-12-17 05:23 UTC 负责人批准）**：新增 `file_encoding` 表（`repo_id`、`path`、`encoding`、`updated_at`，
-`(repo_id, path)` 唯一，删除仓库时级联删除），用来保存 M1-27 的单文件编码选择（规划 §6.2）。`encoding` 存
-`TextDecoding.choices` 的标识，比如 `GB18030`。v1 的五张表不变，旧数据库打开时自动升级。
-
 | `session(repo:kind:base:head:)`、`sessions(repo:)`、`deleteSession(_:)` | 迁移 v3：审阅会话，按分支名取或建，最近用过的在前 |
 | `recordOpened(base:head:session:)`、`setStatus(_:session:)` | 会话打开时解析到的合并基与 head；会话审阅状态 |
 | `setViewed(_:session:path:blob:)`、`viewedFiles(session:)` | 会话里的“已查看”，记下 blob，head 移动后文件变了自动失效 |
 | `addThread(_:repo:session:base:)`、`threads(session:)` | 会话评论；`commit_oid` 为空，`head_oid`/`base_oid` 记下写评论时的区间，指纹按整份文件算 |
 | `lastSnapshot`、`backupDirectory(for:)` | 已有数据的数据库在执行新迁移前先整库复制到旁边的 `Backups/`（M2-25 的迁移前快照） |
+| `exportAll(repo:appVersion:)`、`export(repo:commit:appVersion:)`、`export(session:appVersion:)` | M2-15：导出为 `ReviewExport`（JSON 格式定义见 `docs/export-schema-v1.json`，带 `schemaVersion`） |
+| `importReviews(_:)` | M2-15：把导出文件并入数据库，按仓库身份合并；同一文件导入两次不会重复 |
+| `url`、`quickCheck()`、`close()` | M2-25：数据库位置；启动时 `PRAGMA quick_check`；恢复前关闭连接 |
+| `dailyBackup(calendar:)` | M2-25：每天一份 `Backups/daily-<日期>.sqlite`，保留 7 份；每 7 天做一次 `PRAGMA integrity_check` |
+| `ReviewStore.backups(for:)`、`ReviewStore.restore(_:to:now:)` | M2-25：列出备份；从备份恢复，先把当前库移到 `Backups/replaced-<时间>.sqlite`，失败就放回原库 |
+
+**迁移 v2（2026-12-17 05:23 UTC 负责人批准）**：新增 `file_encoding` 表（`repo_id`、`path`、`encoding`、`updated_at`，
+`(repo_id, path)` 唯一，删除仓库时级联删除），用来保存 M1-27 的单文件编码选择（规划 §6.2）。`encoding` 存
+`TextDecoding.choices` 的标识，比如 `GB18030`。v1 的五张表不变，旧数据库打开时自动升级。
 
 **迁移 v3（2026-12-17 08:41 UTC 负责人批准，提案见 `docs/C3-v3-proposal.md`）**：新增 `review_session`、
 `session_file_view` 两张表，`thread` 加可空列 `session_id`（删除会话时级联删除）和索引 `thread_session`。

@@ -264,6 +264,35 @@ public final class CommitReview: DiffTableSource {
         return lines
     }
 
+    /// The commented lines of each thread that is in this diff, for the Markdown export. A
+    /// session comment is quoted where it is now; an outdated one is left without code.
+    func snippets(for threads: [ReviewExport.Thread]) async -> [SnippetKey: [String]] {
+        var out: [SnippetKey: [String]] = [:]
+        for t in threads {
+            guard let side = DiffSide(rawValue: t.side), let f = fileIndex(path: t.path, side: side), !files[f].isBinary,
+                  let text = await sideLines(f, side) else { continue }
+            var end = t.lineEnd
+            if session != nil {
+                guard let stored = self.threads.first(where: { $0.path == t.path && $0.side == side && $0.lineEnd == t.lineEnd
+                                                               && $0.anchorHash == t.anchorHash }),
+                      let now = anchorLine(stored) else { continue }
+                end = now
+            }
+            let start = max(1, end - (t.lineEnd - t.lineStart))
+            guard end <= text.count else { continue }
+            out[SnippetKey(t)] = text[(start - 1)..<end].map { decodeLine($0, file: f) }
+        }
+        return out
+    }
+
+    /// One line as text, in the file's encoding, without its line ending.
+    private func decodeLine(_ bytes: ArraySlice<UInt8>, file f: Int) -> String {
+        var b = bytes
+        while let last = b.last, last == 0x0A || last == 0x0D { b = b.dropLast() }
+        let enc = encoding(file: f).encoding
+        return enc == .utf8 ? String(decoding: b, as: UTF8.self) : (String(bytes: b, encoding: enc) ?? String(decoding: b, as: UTF8.self))
+    }
+
     // MARK: Rows
 
     func path(_ file: Int) -> String {

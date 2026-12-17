@@ -76,6 +76,15 @@ public struct AppCommands: Commands {
             Button(L("Approve (⌥A)")) { if let r = model.review { Task { await r.setStatus(.approved) } } }
             Button(L("Request Changes (⌥R)")) { if let r = model.review { Task { await r.setStatus(.changesRequested) } } }
             Button(L("Mark Unreviewed")) { if let r = model.review { Task { await r.setStatus(.unreviewed) } } }
+            Divider()
+            Button(L("Export as Markdown…")) { RootActions.export(model, .markdown) }
+                .keyboardShortcut("e", modifiers: [.command, .shift])
+                .disabled(model.review == nil)
+            Button(L("Export as JSON…")) { RootActions.export(model, .json) }
+                .disabled(model.review == nil)
+            Button(L("Export All Reviews…")) { RootActions.exportAll(model) }
+                .disabled(model.repository == nil)
+            Button(L("Import Reviews…")) { RootActions.importPanel(model) }
         }
     }
 }

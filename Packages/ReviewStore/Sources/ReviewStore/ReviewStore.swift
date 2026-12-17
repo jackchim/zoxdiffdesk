@@ -10,8 +10,8 @@ import DiffCore
 /// The review database (design plan §5.5): one SQLite file in WAL mode, all access through
 /// this actor. `now` is injectable so tests get stable timestamps.
 public actor ReviewStore {
-    private let db: any DatabaseWriter
-    private let now: @Sendable () -> Date
+    let db: any DatabaseWriter
+    let now: @Sendable () -> Date
 
     /// Opens (creating if needed) the database at `url` and runs pending migrations. A database
     /// that already holds data is copied to `Backups/` beside it before any migration runs
@@ -25,7 +25,11 @@ public actor ReviewStore {
         try ReviewStoreSchema.migrator.migrate(pool)
         db = pool
         self.now = now
+        self.url = url
     }
+
+    /// The database file; nil in memory.
+    public nonisolated let url: URL?
 
     /// The copy made before the last migration on open, if one was needed.
     public nonisolated let lastSnapshot: URL?
@@ -44,9 +48,14 @@ public actor ReviewStore {
         guard !applied.isEmpty, let next = pending.first else { return nil }
         let dir = backupDirectory(for: url)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let stamp = Int(date.timeIntervalSince1970)
-        let name = url.deletingPathExtension().lastPathComponent
-        let target = dir.appendingPathComponent("\(name)-before-\(next)-\(stamp).sqlite")
+        // Design plan §10b: Backups/pre-migration-<from>-<to>.sqlite, where <from> is the last
+        // applied migration and <to> the last one this build knows.
+        let from = migrator.migrations.last(where: applied.contains) ?? next
+        let to = migrator.migrations.last ?? next
+        var target = dir.appendingPathComponent("pre-migration-\(from)-\(to).sqlite")
+        if FileManager.default.fileExists(atPath: target.path) {
+            target = dir.appendingPathComponent("pre-migration-\(from)-\(to)-\(Int(date.timeIntervalSince1970)).sqlite")
+        }
         let copy = try DatabaseQueue(path: target.path)
         try pool.backup(to: copy)
         try copy.close()
@@ -62,6 +71,7 @@ public actor ReviewStore {
         db = queue
         self.now = now
         lastSnapshot = nil
+        url = nil
     }
 
     /// Names of the applied migrations, oldest first.
