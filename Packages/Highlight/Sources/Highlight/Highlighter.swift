@@ -77,6 +77,8 @@ public actor Highlighter {
     private var cacheOrder: [String] = []
     private let cacheLimit: Int
     public private(set) var cacheHits = 0
+    /// Time spent in each phase of the last uncached call (for the benchmark).
+    public private(set) var lastPhases = HighlightPhases()
 
     public init(cacheLimit: Int = 256) {
         self.cacheLimit = cacheLimit
@@ -101,10 +103,13 @@ public actor Highlighter {
         guard bytes.count <= Self.maxBytes else { return nil }
         guard let grammar = Grammar.byID[id] else { throw HighlightError.unknownGrammar(id) }
 
+        let clock = ContinuousClock()
+        let t0 = clock.now
         var paint = [UInt8](repeating: TokenKind.plain.rawValue, count: bytes.count)
         var captures: [Capture] = []
         guard let tree = try parse(bytes, grammar: grammar, ranges: nil) else { return nil }
         defer { ts_tree_delete(tree) }
+        let t1 = clock.now
         let query = try compiled(grammar)
         query.collect(tree: tree, bytes: bytes, patternBase: 0, into: &captures)
 
@@ -120,6 +125,7 @@ public actor Highlighter {
             }
         }
 
+        let t2 = clock.now
         // Innermost capture wins; for the same range, the later pattern wins. The bundled
         // queries rely on this: each starts with a catch-all such as `(identifier) @variable`
         // and refines it further down.
@@ -131,6 +137,7 @@ public actor Highlighter {
             for i in c.start..<c.end { paint[i] = c.kind }
         }
         let result = HighlightedText.build(bytes: bytes, paint: paint)
+        lastPhases = HighlightPhases(parse: t1 - t0, query: t2 - t1, paint: clock.now - t2, captures: captures.count)
         if let key { store(key, result) }
         return result
     }
@@ -207,6 +214,14 @@ public actor Highlighter {
         }
         return out
     }
+}
+
+/// Where the time of one `Highlighter.highlight` call went.
+public struct HighlightPhases: Hashable, Sendable {
+    public var parse: Duration = .zero
+    public var query: Duration = .zero
+    public var paint: Duration = .zero
+    public var captures = 0
 }
 
 /// Owns the parsers so they are freed with the highlighter.

@@ -128,6 +128,52 @@ struct TextDecodingTests {
     }
     #endif
 
+    @Test func attributeMeansUTF8InTheDiff() {
+        // git stores files with working-tree-encoding as UTF-8, so the diff bytes are UTF-8.
+        let e = td.detect(Array("你好".utf8), attribute: "GB18030")
+        #expect(e.source == .attribute && e.encoding == .utf8)
+        // Bytes committed before the attribute existed are decoded with it.
+        let legacy = td.detect([0x81, 0x30, 0x81, 0x30], attribute: "ISO-8859-1")
+        #expect(legacy.source == .attribute && legacy.encoding == .isoLatin1)
+    }
+
+    @Test func manualChoiceWins() {
+        let e = td.detect(Array("abc".utf8), attribute: "UTF-16LE", override: .isoLatin1)
+        #expect(e.source == .manual && e.encoding == .isoLatin1)
+    }
+
+    @Test func menuChoices() {
+        let ids = TextDecoding.choices.map(\.id)
+        #expect(ids.first == "UTF-8")
+        #expect(ids.contains("Shift_JIS") && ids.contains("ISO-8859-1"))
+        #expect(TextDecoding.choice(id: "shift_jis")?.encoding == .shiftJIS)
+        #if canImport(Darwin)
+        #expect(ids.contains("GB18030") && ids.contains("Big5") && ids.contains("EUC-KR"))
+        #endif
+    }
+
+    #if canImport(Darwin)
+    /// M1-27 acceptance samples: GB18030 (with a four-byte sequence), Big5 and Shift-JIS.
+    @Test func cjkSamples() throws {
+        let gb: [UInt8] = [196, 227, 186, 195, 163, 172, 202, 192, 189, 231, 162, 227, 148, 57, 252, 54]
+        let eGB = TextDecoding(preferredLanguage: "zh-Hans").detect(gb)
+        #expect(eGB.source == .candidate)
+        #expect(TextDecoding.decode(gb, as: eGB) == "你好，世界€😀")
+
+        let big5: [UInt8] = [193, 99, 197, 233, 164, 164, 164, 229]
+        let eBig5 = TextDecoding(preferredLanguage: "zh-Hant-TW").detect(big5)
+        #expect(TextDecoding.decode(big5, as: eBig5) == "繁體中文")
+
+        let sjis: [UInt8] = [147, 250, 150, 123, 140, 234, 131, 101, 131, 76, 131, 88, 131, 103]
+        let eSJIS = TextDecoding(preferredLanguage: "ja-JP").detect(sjis)
+        #expect(TextDecoding.decode(sjis, as: eSJIS) == "日本語テキスト")
+
+        // A Big5 file seen with the simplified-Chinese default is fixed by picking Big5 by hand.
+        let manual = TextDecoding(preferredLanguage: "zh-Hans").detect(big5, override: try #require(TextDecoding.choice(id: "Big5")).encoding)
+        #expect(TextDecoding.decode(big5, as: manual) == "繁體中文")
+    }
+    #endif
+
     @Test func defaultCandidatesByLanguage() {
         #expect(TextDecoding.defaultCandidates(for: "ja-JP") == [.shiftJIS])
         #expect(TextDecoding.defaultCandidates(for: "en-US").isEmpty)

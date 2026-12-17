@@ -47,10 +47,11 @@ enum Micro {
             highlightTimes.append(clock.now - start)
         }
         let highlight = highlightTimes.sorted()[10]
+        let phases = await highlighter.lastPhases
 
         print("MICRO-BENCH rows_unified=\(unifiedCount) unified_ms=\(ms(unified)) split_ms=\(ms(split)) target_ms=5")
         print("MICRO-BENCH word_pairs=5000 emphasised_lines=\(emphasised) word_ms=\(ms(words))")
-        print("MICRO-BENCH highlight_lines=\(highlightedLines) bytes=\(source.count) highlight_ms=\(ms(highlight)) target_ms=80")
+        print("MICRO-BENCH highlight_lines=\(highlightedLines) bytes=\(source.count) highlight_ms=\(ms(highlight)) target_ms=80 (last run: parse_ms=\(ms(phases.parse)) query_ms=\(ms(phases.query)) paint_ms=\(ms(phases.paint)) captures=\(phases.captures))")
         let ok = unified < .milliseconds(5) && split < .milliseconds(5) && emphasised == 10_000
             && highlight < .milliseconds(80) && highlightedLines >= 5000
         if !ok { print("MICRO-BENCH FAILED") }
