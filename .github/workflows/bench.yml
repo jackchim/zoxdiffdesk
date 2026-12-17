@@ -32,10 +32,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo xcode-select -s /Applications/Xcode_16.4.app || true
+      - run: swift --version && git --version
+      - name: Build zdd-bench (release)
+        run: swift package resolve && swift build -c release --product zdd-bench
       - name: Machine (design plan §8 conditions, printed only)
         run: Tools/bench-machine-check.sh
-      - name: Build zdd-bench (release)
-        run: swift build -c release --product zdd-bench
       - uses: actions/cache/restore@v4
         id: repos
         with:
