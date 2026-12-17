@@ -211,7 +211,8 @@ struct UserStoryTests {
         let thread = try #require(review.threads.first?.id)
         let comment = try #require(review.comments[thread]?.first)
         review.setEditing(comment, true)
-        review.edits[try #require(comment.id)] = "Is 42 right? Checked."
+        let commentID = try #require(comment.id)
+        review.edits[commentID] = "Is 42 right? Checked."
         await review.saveEdit(comment)
         await review.setResolved(true, thread: thread)
 
@@ -220,10 +221,11 @@ struct UserStoryTests {
         #expect(after.threads.count == 1)
         #expect(saved.lineStart == 42 && saved.lineEnd == 42 && saved.side == .new && saved.path == "a.txt")
         #expect(saved.resolved)
-        #expect(after.comments[try #require(saved.id)]?.map(\.bodyMd) == ["Is 42 right? Checked."])
-        #expect(after.comments[try #require(saved.id)]?.first?.editedAt != nil)
+        let savedID = try #require(saved.id)
+        #expect(after.comments[savedID]?.map(\.bodyMd) == ["Is 42 right? Checked."])
+        #expect(after.comments[savedID]?.first?.editedAt != nil)
         // Still shown under line 42.
-        let row = try #require(after.rows.firstIndex(of: .thread(try #require(saved.id))))
+        let row = try #require(after.rows.firstIndex(of: .thread(savedID)))
         guard case .unified(let ref) = after.rows[row - 1] else { throw TestFailure("thread not under a line") }
         #expect(after.files[0].hunks[ref.hunk].lines[ref.line].newNumber == 42)
     }

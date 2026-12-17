@@ -112,7 +112,7 @@ enum HighlightFixture {
         for i in 0..<lines {
             switch i % 5 {
             case 0: out += "func f\(i)(_ x: Int) -> Int {\n"
-            case 1: out += "    let y = x * \i // value\n"
+            case 1: out += "    let y = x * \(i) // value\n"
             case 2: out += "    if y > \(i) { return y - 1 }\n"
             case 3: out += "    return \"text \(i)\".count + y\n"
             default: out += "}\n"
