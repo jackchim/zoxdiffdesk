@@ -12,6 +12,9 @@ from the generator or if any proposed syntax colour drops below 4.5:1 on a line 
 | `syntax-colours.svg` | Proposed syntax colours with their worst-case contrast |
 | `icon-directions.svg` | Icon directions A, B and C at 1024, 128, 64, 32 and 16 px |
 | `high-contrast.svg` | M2-18 "Increase contrast" palettes with every checked contrast (awaiting review) |
+| `search-*.svg` | M2-17 commit search in the toolbar, path and status filters, find in diff (awaiting review) |
+| `command-palette-*.svg` | M2-17 command palette (⇧⌘P) over the main window (awaiting review) |
+| `settings-*.svg` | M2-17 Settings window: Appearance and Data tabs (awaiting review) |
 
 **Approved by the owner on 2026-12-17 05:23 UTC** ("通过，选 A，迁移做"): the mockups as shown,
 including the dark background `#111418`, the +/− column in both views, the Chinese trust-alert
@@ -23,3 +26,23 @@ and icon A (`Design/icon/AppIcon.svg`) to `App/Resources/Assets.xcassets`.
 
 M2-18 adds the "Increase contrast" variants (`high-contrast.svg`, `Design/specimen-*-hc.svg`);
 the asset export writes them as the `contrast: high` appearance of each named colour.
+
+## M2-17 proposals (awaiting the owner's design review)
+
+These mockups differ from the current build in a few places; each needs the owner's yes
+before it is built.
+
+1. **Commit search moves to the toolbar** (§7 "工具栏只放仓库、范围选择、视图切换与搜索",
+   as in the approved M1-19 mockups). The path filter becomes a removable token above the
+   commit list next to the status filter. Matches are bold in titles; a line under the list
+   says how many of the loaded commits match, with "搜索更早的提交".
+2. **The toolbar hint is ⌥⌘F**, not ⌘F: ⌘F is find in the diff. The M1-19 mockups showed ⌘F.
+3. **Find in diff** highlights every match and outlines the current one; code text keeps
+   4.5:1 on both highlights (`find_contrast()` in the generator checks it).
+4. **The command palette** is a floating panel near the top of the window rather than a plain
+   sheet: matched characters in bold, shortcuts as key caps, key hints at the bottom.
+5. **Settings > Appearance** gains the plan's font and word-wrap settings and says that
+   "Increase contrast" follows the system. **Settings > Data** lists each backup with its
+   repositories, comment count and size, and shows where review data is kept.
+6. **Wording**: the app mixes 评审 and 审阅, and says 左右对比 where the M1-19 mockups say 并排.
+   The mockups use 审阅 and 并排 throughout.

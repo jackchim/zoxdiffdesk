@@ -228,7 +228,7 @@ def code_text(svg, x, y, pieces, mode, p):
         spans.append(f'<tspan fill="{col}">{escape(text)}</tspan>')
     svg.add(f'<text x="{x:.1f}" y="{y:.1f}" font-family="{MONO}" font-size="{FS}" xml:space="preserve">{"".join(spans)}</text>')
 
-def diff_row(svg, x, y, w, kind, old, new, pieces, words, mode, p, gutter=40, split_side=None):
+def diff_row(svg, x, y, w, kind, old, new, pieces, words, mode, p, gutter=40, split_side=None, marks=()):
     """One unified-view row. Returns nothing; draws at y (top)."""
     base = p["background"] >> 8
     line_bg = {"ctx": None, "del": p["deletionBackground"], "add": p["additionBackground"]}[kind]
@@ -240,6 +240,10 @@ def diff_row(svg, x, y, w, kind, old, new, pieces, words, mode, p, gutter=40, sp
     tx = x + gutter * ncols + 22
     for s, e in words:
         svg.rect(tx + s * CH, y + 1, (e - s) * CH, ROW - 2, rgba(word_bg), rx=2)
+    for s, e, current in marks:   # M2-17 find-in-diff matches
+        fill = FIND_CURRENT[mode] if current else FIND_MATCH[mode]
+        svg.rect(tx + s * CH - 1, y + 1, (e - s) * CH + 2, ROW - 2, fill, rx=2,
+                 stroke=FIND_STROKE[mode] if current else None)
     nums = (old, new) if split_side is None else ((old,) if split_side == "old" else (new,))
     for i, n in enumerate(nums):
         if n is not None:
@@ -254,7 +258,9 @@ def hunk_row(svg, x, y, w, hunk, p, indent):
 
 # ---------------------------------------------------------------- main window
 
-def main_window(mode, layout="unified"):
+def main_window(mode, layout="unified", variant=None):
+    """variant: None (M1-19), "search" (M2-17 commit search and find in diff) or "palette"
+    (M2-17 command palette over the window)."""
     p, ch = PALETTES[mode], CHROME[mode]
     W, H = 1440, 900
     svg = SVG(W, H)
@@ -312,23 +318,35 @@ def main_window(mode, layout="unified"):
     svg.text(sx + 98, 30.5, "并排", 12, T if on == 1 else S2, 500, anchor="middle")
     # search field
     fx = W - 318
-    svg.rect(fx, 13, 300, 26, hx(ch["field"]), rx=7)
-    symbol(svg, "search", fx + 9, 19, S2, 14)
-    svg.text(fx + 30, 30.5, "搜索提交、作者、OID", 12, hx(ch["tertiary"]))
-    svg.text(fx + 288, 30.5, "⌘F", 11, hx(ch["tertiary"]), anchor="end")
+    if variant == "search":
+        svg.rect(fx - 3, 10, 306, 32, hx(ch["accent"]) + "55", rx=9)
+        svg.rect(fx, 13, 300, 26, hx(ch["card"]), rx=7)
+        symbol(svg, "search", fx + 9, 19, S2, 14)
+        svg.text(fx + 30, 30.5, "pipeline", 12, T)
+        svg.add(f'<circle cx="{fx + 284}" cy="26" r="7" fill="{hx(ch["tertiary"])}"/>')
+        svg.add(f'<path d="M{fx + 281} 23 l6 6 M{fx + 287} 23 l-6 6" stroke="{hx(ch["card"])}" stroke-width="1.5"/>')
+    else:
+        svg.rect(fx, 13, 300, 26, hx(ch["field"]), rx=7)
+        symbol(svg, "search", fx + 9, 19, S2, 14)
+        svg.text(fx + 30, 30.5, "搜索提交、作者、OID", 12, hx(ch["tertiary"]))
+        svg.text(fx + 288, 30.5, "⌥⌘F" if variant else "⌘F", 11, hx(ch["tertiary"]), anchor="end")
 
     # commit list
     x0 = SB
     svg.rect(x0, TB + 1, CL, H - TB, hx(ch["list"]))
     y = TB + 1
-    for i, (title, author, when, oid, status) in enumerate(COMMITS):
+    commits = COMMITS
+    if variant == "search":
+        y = search_header(svg, x0, y, CL, mode, ch)
+        commits = SEARCH_COMMITS
+    for i, (title, author, when, oid, status) in enumerate(commits):
         h = 62
         if i == 0:
             svg.rect(x0 + 8, y + 4, CL - 16, h - 8, hx(ch["accent"]), rx=7)
             tc, sc = "#FFFFFF", "rgba(255,255,255,0.78)"
         else:
             tc, sc = T, S2
-        svg.text(x0 + 20, y + 25, escape(title), 13, tc, 500)
+        svg.text(x0 + 20, y + 25, emphasise(title, "pipeline") if variant == "search" else escape(title), 13, tc, 500)
         svg.text(x0 + 20, y + 44, f"{escape(author)} · {when} · <tspan font-family=\"{MONO}\">{oid}</tspan>", 11, sc)
         if status:
             label, colname = status
@@ -342,6 +360,11 @@ def main_window(mode, layout="unified"):
                 badge(svg, bx, y + 33, label, col, mode)
         if i > 0: svg.line(x0 + 20, y, x0 + CL - 12, y, BORDER)
         y += h
+    if variant == "search":
+        svg.line(x0 + 20, y, x0 + CL - 12, y, BORDER)
+        svg.text(x0 + CL / 2, y + 30, "已在最近 600 个提交中找到 4 个", 11.5, S2, anchor="middle")
+        svg.rect(x0 + CL / 2 - 70, y + 44, 140, 26, hx(ch["field"]), rx=7)
+        svg.text(x0 + CL / 2, y + 61.5, "搜索更早的提交", 12.5, T, 500, anchor="middle")
     svg.line(x0 + CL, TB, x0 + CL, H, BORDER)
 
     # detail: commit header
@@ -399,6 +422,8 @@ def main_window(mode, layout="unified"):
     ax = dx + FT + 1
     AW = W - ax
     ay = fy
+    if variant == "search":
+        ay = find_bar(svg, ax, ay, AW, mode, p, ch)
     # sticky file header
     svg.rect(ax, ay, AW, 36, rgba(p["fileHeaderBackground"]))
     svg.line(ax, ay + 36, W, ay + 36, rgba(p["separator"]))
@@ -413,9 +438,10 @@ def main_window(mode, layout="unified"):
         for i, row in enumerate(LINES1):
             kind, old, new, pieces = row[:4]
             words = row[4] if len(row) > 4 else []
-            diff_row(svg, ax, y, AW, kind, old, new, pieces, words, mode, p)
+            marks = find_marks(pieces, "context", current=(i == 3)) if variant == "search" else ()
+            diff_row(svg, ax, y, AW, kind, old, new, pieces, words, mode, p, marks=marks)
             y += ROW
-            if i == COMMENT_AFTER:
+            if i == COMMENT_AFTER and variant != "search":
                 y = thread(svg, ax, y, AW, mode, p, ch) + 2
         # collapsed context
         svg.rect(ax, y, AW, 26, rgba(p["gutterBackground"]))
@@ -440,6 +466,8 @@ def main_window(mode, layout="unified"):
             f'<feDropShadow dx="0" dy="1" stdDeviation="1" flood-color="black" flood-opacity="{0.18 if mode == "light" else 0.5}"/>'
             '</filter></defs>')
     svg.o.insert(0, defs)
+    if variant == "palette":
+        command_palette(svg, W, mode, ch)
     return svg.done(hx(ch["window"]))
 
 def thread(svg, x, y, w, mode, p, ch):
@@ -671,6 +699,256 @@ def syntax_sheet():
             svg.text(x + 600, y, f"{ratio:.2f}:1", 12, rgba(p["text"]) if ratio >= 4.5 else "#CF222E", 600, family=MONO, anchor="end")
     return svg.done("#FFFFFF")
 
+# ---------------------------------------------------------------- M2-17 search, palette, settings
+
+SEARCH_COMMITS = [
+    ("ChannelPipeline：修复 handler 移除时的竞态", "Lin Mei", "12 分钟前", "a3f9c21", ("审阅中", "blue")),
+    ("ChannelPipeline：允许 handler 移除自身", "Chen Hao", "3 天前", "4be81c0", None),
+    ("Pipeline 测试：覆盖并发 add / remove", "Jonas Berg", "1 周前", "d03a77e", ("已通过", "green")),
+    ("Docs: ChannelPipeline lifetime notes", "Priya N.", "2 周前", "8c51f2b", None),
+]
+
+# Find-in-diff highlights: every match, and the current one with an outline. Code text keeps
+# at least 4.5:1 on both (checked in find_contrast()).
+FIND_MATCH = {"light": "#FFF1A8", "dark": "rgba(187,128,9,0.25)"}
+FIND_CURRENT = {"light": "#FFD33D", "dark": "rgba(187,128,9,0.42)"}
+FIND_STROKE = {"light": "#BF8700", "dark": "#E3B341"}
+
+def emphasise(title, query):
+    """The title with each case-insensitive match of `query` in bold."""
+    out, i, low = [], 0, title.lower()
+    while True:
+        j = low.find(query, i)
+        if j < 0:
+            out.append(escape(title[i:])); break
+        out.append(escape(title[i:j]))
+        out.append(f'<tspan font-weight="700">{escape(title[j:j + len(query)])}</tspan>')
+        i = j + len(query)
+    return "".join(out)
+
+def search_header(svg, x, y, w, mode, ch):
+    """Filters above the commit list: the path filter as a removable token, and status."""
+    T, S2 = hx(ch["text"]), hx(ch["secondary"])
+    svg.rect(x, y, w, 44, hx(ch["list"]))
+    svg.rect(x + 12, y + 10, 196, 24, hx(ch["accent"]) + "22", rx=12)
+    symbol(svg, "folder", x + 20, y + 15, hx(ch["accent"]), 13)
+    svg.text(x + 40, y + 26.5, f'路径 <tspan font-family="{MONO}">Sources/NIOCore</tspan>', 11.5, T)
+    svg.add(f'<path d="M{x + 192} {y + 18} l7 7 M{x + 199} {y + 18} l-7 7" stroke="{S2}" stroke-width="1.4"/>')
+    svg.rect(x + w - 92, y + 10, 80, 24, hx(ch["field"]), rx=6)
+    svg.text(x + w - 82, y + 26.5, "全部状态", 11.5, T)
+    symbol(svg, "chevron", x + w - 28, y + 19, S2)
+    svg.line(x, y + 44, x + w, y + 44, hx(ch["border"]))
+    return y + 45
+
+def find_bar(svg, x, y, w, mode, p, ch):
+    """⌘F bar above the diff; returns the y under it."""
+    T, S2 = hx(ch["text"]), hx(ch["secondary"])
+    svg.rect(x, y, w, 40, hx(ch["toolbar"]))
+    svg.line(x, y + 40, x + w, y + 40, hx(ch["border"]))
+    symbol(svg, "search", x + 14, y + 13, S2, 14)
+    svg.rect(x + 36, y + 7, 220, 26, hx(ch["card"]), rx=6, stroke=hx(ch["accent"]))
+    svg.text(x + 46, y + 24.5, "context", 12.5, T)
+    svg.text(x + 268, y + 24.5, "第 3 个，共 14 个", 12, S2)
+    for i, d in enumerate(("M0 6 l5 -5 l5 5", "M0 0 l5 5 l5 -5")):
+        bx = x + w - 140 + i * 30
+        svg.rect(bx, y + 8, 26, 24, hx(ch["field"]), rx=6)
+        svg.add(f'<path d="{d}" transform="translate({bx + 8} {y + 17})" stroke="{T}" fill="none" stroke-width="1.5"/>')
+    svg.rect(x + w - 70, y + 8, 56, 24, hx(ch["field"]), rx=6)
+    svg.text(x + w - 42, y + 24.5, "完成", 12.5, T, 500, anchor="middle")
+    return y + 41
+
+def find_marks(pieces, query, current=False):
+    """(start, end, current) character ranges of `query` in a code line."""
+    text = "".join(t for t, _ in pieces)
+    out, i = [], text.find(query)
+    while i >= 0:
+        out.append((i, i + len(query), current and not out))
+        i = text.find(query, i + len(query))
+    return out
+
+def find_contrast():
+    """Worst contrast of code text on the find highlights, per appearance."""
+    def parse(c, base):
+        if c.startswith("#"): return int(c[1:], 16)
+        r, g, b, a = c[5:-1].split(",")
+        return over(int(r) << 24 | int(g) << 16 | int(b) << 8 | round(float(a) * 255), base)
+    out = []
+    for mode in ("light", "dark"):
+        p = PALETTES[mode]
+        base = p["background"] >> 8
+        for name, c in (("match", FIND_MATCH[mode]), ("current", FIND_CURRENT[mode])):
+            bg = parse(c, base)
+            out.append((mode, name, min(contrast(col, bg) for col in [p["text"] >> 8] + list(SYNTAX[mode].values()))))
+    return out
+
+PALETTE_RESULTS = [  # query "提交": title with the match, shortcut, enabled
+    ("下一个提交", "J", True), ("上一个提交", "K", True), ("搜索提交", "⌥⌘F", True),
+]
+
+def command_palette(svg, W, mode, ch):
+    """⇧⌘P over the main window: a field, results with their shortcuts, and key hints."""
+    T, S2, BORDER = hx(ch["text"]), hx(ch["secondary"]), hx(ch["border"])
+    svg.rect(0, 0, W, 900, "rgba(0,0,0,0.10)" if mode == "light" else "rgba(0,0,0,0.35)")
+    pw, px, py = 600, (W - 600) / 2, 92
+    rows = PALETTE_RESULTS
+    ph = 56 + len(rows) * 36 + 16 + 34
+    svg.rect(px, py, pw, ph, hx(ch["card"]), rx=12, stroke=BORDER, extra='filter="url(#pal)"')
+    symbol(svg, "search", px + 18, py + 19, S2, 18)
+    svg.text(px + 48, py + 34, "提交", 18, T)
+    svg.add(f'<line x1="{px + 85}" y1="{py + 18}" x2="{px + 85}" y2="{py + 40}" stroke="{hx(ch["accent"])}" stroke-width="1.5"/>')
+    svg.text(px + pw - 18, py + 34, "⇧⌘P", 11, hx(ch["tertiary"]), anchor="end")
+    svg.line(px, py + 56, px + pw, py + 56, BORDER)
+    y = py + 64
+    for i, (title, key, enabled) in enumerate(rows):
+        sel = i == 0
+        if sel: svg.rect(px + 8, y, pw - 16, 32, hx(ch["accent"]), rx=7)
+        tc = "#FFFFFF" if sel else (T if enabled else S2)
+        kc = "rgba(255,255,255,0.8)" if sel else S2
+        svg.text(px + 22, y + 21, emphasise(title, "提交"), 13.5, tc)
+        if key:
+            kw = 12 + len(key) * 8
+            svg.rect(px + pw - 22 - kw, y + 7, kw, 18, "rgba(255,255,255,0.18)" if sel else hx(ch["field"]), rx=4)
+            svg.text(px + pw - 22 - kw / 2, y + 20, key, 11, kc, 500, family=MONO, anchor="middle")
+        y += 36
+    y += 8
+    svg.line(px, y, px + pw, y, BORDER)
+    svg.text(px + 18, y + 22, "↑ ↓ 选择 · ↩ 运行 · esc 关闭 · 输入 : 加行号跳转到行", 11.5, S2)
+    svg.o.insert(0, '<defs><filter id="pal" x="-10%" y="-10%" width="120%" height="140%">'
+                    f'<feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="black" flood-opacity="{0.25 if mode == "light" else 0.6}"/>'
+                    '</filter></defs>')
+
+def settings_glyph(svg, kind, x, y, color):
+    c = f'stroke="{color}" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"'
+    if kind == "gear":
+        svg.add(f'<circle cx="{x + 10}" cy="{y + 10}" r="7" {c}/><circle cx="{x + 10}" cy="{y + 10}" r="2.5" {c}/>')
+        for a in range(0, 360, 45):
+            import math
+            dx, dy = math.cos(math.radians(a)), math.sin(math.radians(a))
+            svg.add(f'<path d="M{x + 10 + 7 * dx:.1f} {y + 10 + 7 * dy:.1f} L{x + 10 + 9.5 * dx:.1f} {y + 10 + 9.5 * dy:.1f}" {c}/>')
+    elif kind == "palette":
+        svg.add(f'<path d="M{x + 10} {y + 1} a9 9 0 1 0 0 18 c2 0 2 -3 0 -4 c-2 -2 0 -4 3 -4 h3 a3 3 0 0 0 3 -3 a8 8 0 0 0 -9 -7 z" {c}/>')
+        for cx, cy in ((6, 8), (10, 5), (14, 8)):
+            svg.add(f'<circle cx="{x + cx}" cy="{y + cy}" r="1.3" fill="{color}"/>')
+    elif kind == "branch":
+        symbol(svg, "branch", x + 2, y + 2, color, 16)
+    elif kind == "review":
+        symbol(svg, "review", x + 1, y + 2, color, 18)
+    elif kind == "lock":
+        svg.add(f'<rect x="{x + 3}" y="{y + 9}" width="14" height="10" rx="2" {c}/><path d="M{x + 6} {y + 9} v-3 a4 4 0 0 1 8 0 v3" {c}/>')
+    elif kind == "disk":
+        svg.add(f'<ellipse cx="{x + 10}" cy="{y + 4}" rx="7" ry="3" {c}/><path d="M{x + 3} {y + 4} v12 a7 3 0 0 0 14 0 v-12 M{x + 3} {y + 10} a7 3 0 0 0 14 0" {c}/>')
+
+SETTINGS_TABS = [("gear", "常规"), ("palette", "外观"), ("branch", "Git"), ("review", "审阅"), ("lock", "隐私"), ("disk", "数据")]
+
+def popup(svg, x, y, w, label, ch):
+    svg.rect(x, y, w, 22, hx(ch["card"]), rx=5, stroke=hx(ch["border"]))
+    svg.text(x + 9, y + 15.5, label, 12.5, hx(ch["text"]))
+    svg.add(f'<path d="M{x + w - 14} {y + 9} l3 -3 l3 3 M{x + w - 14} {y + 13} l3 3 l3 -3" stroke="{hx(ch["secondary"])}" fill="none" stroke-width="1.2"/>')
+
+def stepper(svg, x, y, ch):
+    svg.rect(x, y, 16, 22, hx(ch["card"]), rx=4, stroke=hx(ch["border"]))
+    svg.line(x, y + 11, x + 16, y + 11, hx(ch["border"]))
+    svg.add(f'<path d="M{x + 5} {y + 7} l3 -3 l3 3 M{x + 5} {y + 15} l3 3 l3 -3" stroke="{hx(ch["secondary"])}" fill="none" stroke-width="1.2"/>')
+
+def toggle(svg, x, y, on, ch):
+    svg.rect(x, y, 32, 18, hx(ch["accent"]) if on else hx(ch["field"]), rx=9, stroke=None if on else hx(ch["border"]))
+    svg.add(f'<circle cx="{x + (23 if on else 9)}" cy="{y + 9}" r="7.5" fill="#FFFFFF" stroke="rgba(0,0,0,0.12)"/>')
+
+def settings_window(svg, x, y, tab, mode, body):
+    """A Settings window (⌘,) with its tab toolbar; `body(svg, x, y, w, ch)` draws the form."""
+    ch = CHROME[mode]
+    T, S2 = hx(ch["text"]), hx(ch["secondary"])
+    w, h = 640, 520
+    svg.rect(x, y, w, h, hx(ch["window"]), rx=12, stroke=hx(ch["border"]), extra='filter="url(#win)"')
+    svg.rect(x, y, w, 92, hx(ch["toolbar"]), rx=12)
+    svg.rect(x, y + 80, w, 12, hx(ch["toolbar"]))
+    svg.line(x, y + 92, x + w, y + 92, hx(ch["border"]))
+    traffic_lights(svg, x + 22, y + 20)
+    svg.text(x + w / 2, y + 24, tab, 13, T, 600, anchor="middle")
+    tw = 62
+    tx = x + (w - tw * len(SETTINGS_TABS)) / 2
+    for i, (glyph, label) in enumerate(SETTINGS_TABS):
+        cx = tx + i * tw
+        on = label == tab
+        if on: svg.rect(cx + 4, y + 38, tw - 8, 48, hx(ch["field"]), rx=7)
+        settings_glyph(svg, glyph, cx + tw / 2 - 10, y + 43, hx(ch["accent"]) if on else S2)
+        svg.text(cx + tw / 2, y + 79, label, 11, T if on else S2, 500 if on else 400, anchor="middle")
+    svg.rect(x, y + 93, w, h - 93 - 12, hx(ch["sidebar"]) if mode == "light" else hx(ch["window"]))
+    svg.rect(x, y + h - 24, w, 24, hx(ch["sidebar"]) if mode == "light" else hx(ch["window"]), rx=12)
+    body(svg, x + 24, y + 113, w - 48, mode, ch)
+
+def form_section(svg, x, y, w, rows, ch, header=None, footer=None):
+    """Grouped form: rows of (label, draw_control or None, detail). Returns the y under it."""
+    T, S2 = hx(ch["text"]), hx(ch["secondary"])
+    if header:
+        svg.text(x + 10, y + 12, header, 12, S2, 600); y += 22
+    rh = [44 if r[2] else 36 for r in rows]
+    svg.rect(x, y, w, sum(rh), hx(ch["card"]), rx=8, stroke=hx(ch["border"]))
+    yy = y
+    for i, ((label, draw, detail), hh) in enumerate(zip(rows, rh)):
+        if i: svg.line(x + 12, yy, x + w - 12, yy, hx(ch["border"]))
+        if detail:
+            svg.text(x + 14, yy + 19, label, 13, T)
+            svg.text(x + 14, yy + 35, detail, 11, S2)
+        else:
+            svg.text(x + 14, yy + 23, label, 13, T if draw is not None or not label.startswith("删除") else hx(ch["red"]))
+        if draw: draw(x + w - 14, yy + hh / 2)
+        yy += hh
+    y = yy
+    if footer:
+        for j, line in enumerate(footer):
+            svg.text(x + 10, y + 18 + j * 16, line, 11.5, S2)
+        y += 10 + 16 * len(footer)
+    return y + 14
+
+def appearance_body(svg, x, y, w, mode, ch):
+    T, S2 = hx(ch["text"]), hx(ch["secondary"])
+    y = form_section(svg, x, y, w, [
+        ("主题", lambda rx, cy: popup(svg, rx - 120, cy - 11, 120, "跟随系统", ch), None),
+        ("增强对比度", lambda rx, cy: svg.text(rx, cy + 4.5, "跟随系统", 12.5, S2, anchor="end"),
+         "在“系统设置 > 辅助功能 > 显示”中打开，对比度 ≥7:1"),
+    ], ch)
+    y = form_section(svg, x, y, w, [
+        ("字体", lambda rx, cy: popup(svg, rx - 160, cy - 11, 160, "SF Mono", ch), None),
+        ("差异字号：12 pt", lambda rx, cy: stepper(svg, rx - 16, cy - 11, ch), None),
+        ("Tab 宽度：4 个空格", lambda rx, cy: stepper(svg, rx - 16, cy - 11, ch), None),
+        ("自动换行", lambda rx, cy: toggle(svg, rx - 32, cy - 9, False, ch), "关闭时，左右对比视图的两栏各自横向滚动"),
+    ], ch)
+    svg.text(x + 10, y + 4, "预览", 12, S2, 600)
+    p = PALETTES[mode]
+    py = y + 14
+    svg.rect(x, py, w, ROW * 3 + 2, rgba(p["background"]), rx=6, stroke=hx(ch["border"]))
+    for i, row in enumerate(LINES1[2:5]):
+        kind, old, new, pieces = row[:4]
+        diff_row(svg, x + 1, py + 1 + i * ROW, w - 2, kind, old, new, pieces, row[4] if len(row) > 4 else [], mode, p)
+
+def data_body(svg, x, y, w, mode, ch):
+    T, S2 = hx(ch["text"]), hx(ch["secondary"])
+    def restore(rx, cy):
+        svg.rect(rx - 64, cy - 11, 64, 22, hx(ch["card"]), rx=5, stroke=hx(ch["border"]))
+        svg.text(rx - 32, cy + 4.5, "恢复…", 12.5, T, anchor="middle")
+    y = form_section(svg, x, y, w, [
+        ("每日备份，2026年12月17日 09:02", restore, "3 个仓库 · 41 条评论 · 1.2 MB"),
+        ("每日备份，2026年12月16日 08:55", restore, "3 个仓库 · 37 条评论 · 1.1 MB"),
+        ("升级前备份，2026年12月15日 18:40", restore, "2 个仓库 · 30 条评论 · 0.9 MB"),
+    ], ch, header="从备份恢复", footer=["当前的审阅会保留为备份，所以恢复可以撤销。"])
+    y = form_section(svg, x, y, w, [
+        ("导出全部审阅…", lambda rx, cy: None, None),
+        ("删除所有审阅数据…", None, None),
+    ], ch, footer=["删除会清除所有仓库的评论、状态和已查看标记；备份会保留。"])
+    svg.text(x + 10, y + 10, f'审阅数据保存在 <tspan font-family="{MONO}">~/Library/Application Support/ZoxDiffDesk</tspan>', 11.5, S2)
+
+def settings_sheet(mode):
+    ch = CHROME[mode]
+    W, H = 1440, 600
+    svg = SVG(W, H)
+    svg.add('<defs><filter id="win" x="-10%" y="-10%" width="120%" height="130%">'
+            f'<feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="black" flood-opacity="{0.2 if mode == "light" else 0.55}"/>'
+            '</filter></defs>')
+    settings_window(svg, 40, 40, "外观", mode, appearance_body)
+    settings_window(svg, 760, 40, "数据", mode, data_body)
+    return svg.done("#E8E8ED" if mode == "light" else "#0B0B0D")
+
 # ---------------------------------------------------------------- M2-18 increased contrast
 
 def contrast_sheet():
@@ -720,11 +998,16 @@ if __name__ == "__main__":
     files["icon-directions.svg"] = icon_sheet()
     files["syntax-colours.svg"] = syntax_sheet()
     files["high-contrast.svg"] = contrast_sheet()
+    for mode in ("light", "dark"):
+        files[f"search-{mode}.svg"] = main_window(mode, "unified", "search")
+        files[f"command-palette-{mode}.svg"] = main_window(mode, "unified", "palette")
+        files[f"settings-{mode}.svg"] = settings_sheet(mode)
     for name, body in files.items():
         with open(os.path.join(out, name), "w", encoding="utf-8") as f:
             f.write(body)
     bad = [r for r in contrast_table() if r[4] < 4.5]
     bad += [(m,) + c for m in HC_MODES for c in hc_checks(m) if c[3] < c[4]]
+    bad += [r for r in find_contrast() if r[2] < 4.5]
     for r in bad: print("LOW CONTRAST", r)
     print("wrote", len(files), "files to", out)
     sys.exit(1 if bad else 0)
