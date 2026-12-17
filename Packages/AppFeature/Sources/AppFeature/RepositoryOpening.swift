@@ -85,6 +85,8 @@ public enum PreferenceKey {
     public static let fontSize = "diffFontSize"
     /// Settings > Appearance > Font: a monospaced font family; empty is SF Mono.
     public static let fontFamily = "diffFontFamily"
+    /// Settings > Appearance > Word wrap; off by default.
+    public static let wrapLines = "diffWrapLines"
     /// Name shown as the author of comments.
     public static let authorName = "reviewAuthorName"
 }

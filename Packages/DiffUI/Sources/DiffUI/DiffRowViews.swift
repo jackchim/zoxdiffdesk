@@ -97,7 +97,9 @@ final class LineRowView: NSView {
         cell.gutterFill.setFill()
         NSRect(x: rect.minX, y: 0, width: gw, height: rect.height).fill()
         let attrs: [NSAttributedString.Key: Any] = [.font: geometry.font, .foregroundColor: cell.numberColor]
-        let base = geometry.baseline(rect.height)
+        // A wrapped line is several rows tall; numbers and sign stay on its first row.
+        let lineHeight = cell.text?.segments.isEmpty == false ? geometry.metrics.rowHeight : rect.height
+        let base = geometry.baseline(lineHeight)
         for (i, n) in cell.numbers.prefix(columns).enumerated() where !n.isEmpty {
             let s = NSAttributedString(string: n, attributes: attrs)
             let right = rect.minX + CGFloat(i + 1) * geometry.numberWidth - geometry.metrics.gutterPadding
@@ -108,33 +110,50 @@ final class LineRowView: NSView {
             .draw(at: NSPoint(x: signX, y: base - geometry.ascent))
         if let text = cell.text {
             let x = rect.minX + gw + geometry.signWidth
-            cell.wordFill.setFill()
-            for e in text.emphasis {
-                NSRect(x: x + e.lowerBound, y: 1, width: e.upperBound - e.lowerBound, height: rect.height - 2).fill()
+            if text.segments.isEmpty {
+                drawText(text, line: text.line, wordFill: cell.wordFill, x: x, shift: 0, clip: nil, y: 0, height: rect.height, ctx: ctx)
+            } else {
+                for (i, seg) in text.segments.enumerated() {
+                    drawText(text, line: seg.line, wordFill: cell.wordFill, x: x, shift: seg.start, clip: seg.start...seg.end,
+                             y: CGFloat(i) * lineHeight, height: lineHeight, ctx: ctx)
+                }
             }
-            // Find hits (M2-13): every match tinted, the current one stronger and outlined.
-            findMatch.setFill()
-            for e in text.found where e != text.currentFound {
-                NSRect(x: x + e.lowerBound - 1, y: 1, width: e.upperBound - e.lowerBound + 2, height: rect.height - 2).fill()
-            }
-            if let e = text.currentFound {
-                let r = NSRect(x: x + e.lowerBound - 1, y: 1, width: e.upperBound - e.lowerBound + 2, height: rect.height - 2)
-                let path = NSBezierPath(roundedRect: r.insetBy(dx: 0.5, dy: 0.5), xRadius: 2, yRadius: 2)
-                findCurrent.setFill()
-                path.fill()
-                findOutline.setStroke()
-                path.lineWidth = 1
-                path.stroke()
-            }
-            drawLine(text.line, x: x, ctx: ctx)
         }
         ctx.restoreGState()
     }
 
-    private func drawLine(_ line: CTLine, x: CGFloat, ctx: CGContext) {
+    /// Word highlights, find hits and the text of one visual line. Decorations are x ranges in
+    /// the unwrapped line: those inside `clip` are drawn moved left by `shift`.
+    private func drawText(_ text: RenderedText, line: CTLine, wordFill: NSColor, x: CGFloat, shift: CGFloat,
+                          clip: ClosedRange<CGFloat>?, y: CGFloat, height: CGFloat, ctx: CGContext) {
+        func rect(_ e: ClosedRange<CGFloat>, pad: CGFloat = 0) -> NSRect? {
+            var lo = e.lowerBound, hi = e.upperBound
+            if let clip {
+                lo = max(lo, clip.lowerBound); hi = min(hi, clip.upperBound)
+                guard hi > lo else { return nil }
+            }
+            return NSRect(x: x + lo - shift - pad, y: y + 1, width: hi - lo + 2 * pad, height: height - 2)
+        }
+        wordFill.setFill()
+        for e in text.emphasis { rect(e)?.fill() }
+        // Find hits (M2-13): every match tinted, the current one stronger and outlined.
+        findMatch.setFill()
+        for e in text.found where e != text.currentFound { rect(e, pad: 1)?.fill() }
+        if let e = text.currentFound, let r = rect(e, pad: 1) {
+            let path = NSBezierPath(roundedRect: r.insetBy(dx: 0.5, dy: 0.5), xRadius: 2, yRadius: 2)
+            findCurrent.setFill()
+            path.fill()
+            findOutline.setStroke()
+            path.lineWidth = 1
+            path.stroke()
+        }
+        drawLine(line, x: x, y: y, height: height, ctx: ctx)
+    }
+
+    private func drawLine(_ line: CTLine, x: CGFloat, y: CGFloat = 0, height: CGFloat? = nil, ctx: CGContext) {
         ctx.saveGState()
         ctx.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
-        ctx.textPosition = CGPoint(x: x, y: geometry.baseline(bounds.height))
+        ctx.textPosition = CGPoint(x: x, y: y + geometry.baseline(height ?? bounds.height))
         CTLineDraw(line, ctx)
         ctx.restoreGState()
     }

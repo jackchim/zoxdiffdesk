@@ -350,3 +350,5 @@
 "Turn it on in System Settings > Accessibility > Display; diff colours then keep 7:1." = "Turn it on in System Settings > Accessibility > Display; diff colours then keep 7:1.";
 "Font" = "Font";
 "Review data is kept in" = "Review data is kept in";
+"Word wrap" = "Word wrap";
+"When off, long lines scroll sideways in unified view and are cut at the edge in split view." = "When off, long lines scroll sideways in unified view and are cut at the edge in split view.";

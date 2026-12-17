@@ -104,7 +104,10 @@ public struct DiffTableView: NSViewRepresentable {
         /// The first line of a shift-click range.
         var anchor: (file: Int, side: DiffSide, line: Int)?
 
-        struct CacheKey: Hashable { let ref: LineRef; let appearance: PaletteAppearance }
+        /// `columns` is the wrap width in character cells, 0 when lines are not wrapped.
+        struct CacheKey: Hashable { let ref: LineRef; let appearance: PaletteAppearance; let columns: Int }
+        /// With word wrap on: each line's character cells, for row heights without layout.
+        var lineColumns: [LineRef: LineColumns] = [:]
 
         var palette: DiffPalette { .palette(appearance) }
         var syntax: SyntaxPalette { .palette(appearance) }
@@ -135,7 +138,7 @@ public struct DiffTableView: NSViewRepresentable {
             let now = currentAppearance(table)
             let appearanceChanged = now != appearance
             appearance = now
-            if force || version != self.version || metrics.fontSize != self.metrics.fontSize || metrics.tabWidth != self.metrics.tabWidth || metrics.fontFamily != self.metrics.fontFamily || appearanceChanged {
+            if force || version != self.version || metrics.fontSize != self.metrics.fontSize || metrics.tabWidth != self.metrics.tabWidth || metrics.fontFamily != self.metrics.fontFamily || metrics.wrapLines != self.metrics.wrapLines || appearanceChanged {
                 self.version = version
                 self.decorationsVersion = decorationsVersion
                 self.metrics = metrics
@@ -143,6 +146,7 @@ public struct DiffTableView: NSViewRepresentable {
                 files = source.diffFiles
                 geometry = LineGeometry(metrics: metrics, digits: Self.digits(files))
                 cache.removeAll()
+                lineColumns.removeAll()
                 threadHeights.removeAll()
                 fileVersions = Dictionary(uniqueKeysWithValues: files.indices.map { ($0, source.decorationsVersion(file: $0)) })
                 updateWidth()
@@ -179,7 +183,7 @@ public struct DiffTableView: NSViewRepresentable {
             guard let table, let scroll, let column = table.tableColumns.first else { return }
             let visible = scroll.contentView.bounds.width
             var width = visible
-            if !rows.contains(where: { if case .split = $0 { true } else { false } }) {
+            if !metrics.wrapLines, !rows.contains(where: { if case .split = $0 { true } else { false } }) {
                 var longest = 0
                 for f in files { for h in f.hunks { for l in h.lines { longest = max(longest, l.textRange.count) } } }
                 let estimate = 2 * geometry.numberWidth + geometry.signWidth + CGFloat(min(longest, 2000) + 4) * geometry.charWidth
@@ -213,6 +217,18 @@ public struct DiffTableView: NSViewRepresentable {
             let w = scroll.contentView.bounds.width
             guard abs(w - lastWidth) > 0.5 else { return }
             updateWidth()
+            if metrics.wrapLines {
+                // Wrapped lines break at the new width: every line row may change height.
+                cache.removeAll()
+                threadHeights.removeAll()
+                table.noteHeightOfRows(withIndexesChanged: IndexSet(integersIn: 0..<rows.count))
+                let visible = table.rows(in: table.visibleRect)
+                if visible.length > 0 {
+                    table.reloadData(forRowIndexes: IndexSet(integersIn: visible.location..<(visible.location + visible.length)),
+                                     columnIndexes: [0])
+                }
+                return
+            }
             // Thread rows wrap to the width, so their heights change with it.
             var threads = IndexSet()
             for (i, r) in rows.enumerated() { if case .thread = r { threads.insert(i) } }
@@ -231,9 +247,43 @@ public struct DiffTableView: NSViewRepresentable {
             case .expander: return 28
             case .placeholder: return 40
             case .hunkHeader: return line + 6
-            case .unified, .split: return line
+            case .unified(let r):
+                guard metrics.wrapLines else { return line }
+                return line * CGFloat(lineCount(r, side: nil))
+            case .split(_, let left, let right):
+                guard metrics.wrapLines else { return line }
+                let n = max(left.map { lineCount($0, side: .old) } ?? 1, right.map { lineCount($0, side: .new) } ?? 1)
+                return line * CGFloat(n)
             case .thread(let id): return threadHeight(id, width: tableView.visibleRect.width)
             }
+        }
+
+        /// With word wrap on: character cells per visual line for one side, from the cell's width
+        /// as `LineRowView` draws it. Nil when lines are not wrapped.
+        func wrapColumns(side: DiffSide?) -> Int? {
+            guard metrics.wrapLines, let table, let column = table.tableColumns.first else { return nil }
+            let width = column.width
+            let half = (width / 2).rounded(.down)
+            let cellWidth: CGFloat
+            switch side {
+            case nil: cellWidth = width
+            case .old?: cellWidth = half
+            case .new?: cellWidth = width - half - 1
+            }
+            let gutters = CGFloat(side == nil ? 2 : 1) * geometry.numberWidth
+            let text = cellWidth - gutters - geometry.signWidth - geometry.charWidth
+            return max(8, Int((text / geometry.charWidth).rounded(.down)))
+        }
+
+        /// Visual lines of one side of a line row with word wrap on.
+        func lineCount(_ r: LineRef, side: DiffSide?) -> Int {
+            guard let columns = wrapColumns(side: side) else { return 1 }
+            if let c = lineColumns[r] { return c.lineCount(columns: columns) }
+            let file = files[r.file]
+            let enc = source?.encoding(file: r.file) ?? DetectedEncoding(encoding: .utf8, source: .utf8)
+            let c = LineText.columns(file.text(of: file.hunks[r.hunk].lines[r.line]), encoding: enc, tabWidth: metrics.tabWidth)
+            lineColumns[r] = c
+            return c.lineCount(columns: columns)
         }
 
         func threadHeight(_ id: ThreadID, width: CGFloat) -> CGFloat {
@@ -315,7 +365,8 @@ public struct DiffTableView: NSViewRepresentable {
             let p = palette
             let file = files[r.file]
             let line = file.hunks[r.hunk].lines[r.line]
-            let key = CacheKey(ref: r, appearance: appearance)
+            let columns = wrapColumns(side: side)
+            let key = CacheKey(ref: r, appearance: appearance, columns: columns ?? 0)
             let text: RenderedText
             if let t = cache[r.file]?[key] {
                 text = t
@@ -323,7 +374,8 @@ public struct DiffTableView: NSViewRepresentable {
                 let deco = source?.decorations(for: r) ?? .none
                 let enc = source?.encoding(file: r.file) ?? DetectedEncoding(encoding: .utf8, source: .utf8)
                 text = LineText.render(file.text(of: line), encoding: enc, decorations: deco, font: geometry.font,
-                                       color: p.text.nsColor, syntax: syntax, tabWidth: metrics.tabWidth)
+                                       color: p.text.nsColor, syntax: syntax, tabWidth: metrics.tabWidth,
+                                       wrapColumns: columns)
                 cache[r.file, default: [:]][key] = text
             }
             func solid(_ c: RGBA) -> NSColor { c.over(p.background).nsColor }

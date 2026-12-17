@@ -11,6 +11,7 @@ struct DetailView: View {
     @Bindable var model: RepositoryModel
     @AppStorage(PreferenceKey.fontSize) private var fontSize = 12.0
     @AppStorage(PreferenceKey.fontFamily) private var fontFamily = ""
+    @AppStorage(PreferenceKey.wrapLines) private var wrapLines = false
     @AppStorage(SettingsKey.tabWidth) private var tabWidth = 4
 
     var body: some View {
@@ -81,6 +82,7 @@ struct DetailView: View {
         m.fontSize = CGFloat(min(max(fontSize, 9), 24))
         m.tabWidth = min(max(tabWidth, 1), 16)
         m.fontFamily = fontFamily
+        m.wrapLines = wrapLines
         return m
     }
 }

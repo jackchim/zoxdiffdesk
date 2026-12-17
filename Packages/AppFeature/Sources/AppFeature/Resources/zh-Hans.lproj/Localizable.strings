@@ -350,3 +350,5 @@
 "Turn it on in System Settings > Accessibility > Display; diff colours then keep 7:1." = "在“系统设置 > 辅助功能 > 显示”中打开，差异颜色的对比度 ≥7:1。";
 "Font" = "字体";
 "Review data is kept in" = "审阅数据保存在";
+"Word wrap" = "自动换行";
+"When off, long lines scroll sideways in unified view and are cut at the edge in split view." = "关闭时，统一视图中的长行横向滚动，并排视图中的长行在栏边截断。";

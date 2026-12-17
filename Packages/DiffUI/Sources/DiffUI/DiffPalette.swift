@@ -241,6 +241,9 @@ public struct DiffMetrics: Sendable {
     public var tabWidth = 4
     /// Settings > Appearance > Font: a monospaced font family, or empty for SF Mono.
     public var fontFamily = ""
+    /// Settings > Appearance > Word wrap: long lines continue on more rows instead of
+    /// scrolling sideways (design plan §7, §8: row heights then vary).
+    public var wrapLines = false
     public init() {}
     /// The diff font: `fontFamily` when it is installed, SF Mono otherwise.
     public var font: NSFont {

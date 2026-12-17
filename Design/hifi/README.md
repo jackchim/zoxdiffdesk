@@ -33,7 +33,14 @@ the asset export writes them as the `contrast: high` appearance of each named co
 "Increase contrast" palettes. The build follows them: the toolbar search field
 (`CommitSearchField`), the path token and status filter (`CommitListView.filters`), the find
 highlights (`FindPalette`), the floating command palette, and the Settings font, contrast,
-backup-size and data-location rows. Word wrap follows in its own change.
+backup-size and data-location rows.
+
+**Word wrap — decided by Claude** (the owner handed review decisions to Claude until every phase
+is done, 2026-12-17 12:53 UTC: "在完成所有阶段任务前，由你来做评审决策"). Lines break at the
+character that would pass the column, counting CJK and emoji as two cells, so row heights come
+from character counts without text layout (design plan §8). The mockup's note under the toggle
+says the split columns scroll sideways on their own; the build clips each half instead (as since
+M1-14), so the Settings note says what the build does. Per-column scrolling is left for later.
 
 1. **Commit search moves to the toolbar** (§7 "工具栏只放仓库、范围选择、视图切换与搜索",
    as in the approved M1-19 mockups). The path filter becomes a removable token above the

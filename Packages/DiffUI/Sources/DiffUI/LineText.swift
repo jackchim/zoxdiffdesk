@@ -13,6 +13,74 @@ struct RenderedText {
     var currentFound: ClosedRange<CGFloat>?
     /// Typographic width of the text.
     var width: CGFloat
+    /// With word wrap on: the visual lines, each with its x range in `line`. Empty when the
+    /// text is drawn on one line.
+    var segments: [WrappedSegment] = []
+}
+
+/// One visual line of a wrapped diff line.
+struct WrappedSegment {
+    var line: CTLine
+    /// Where this part starts and ends in the unwrapped line, so decorations can be shifted.
+    var start: CGFloat
+    var end: CGFloat
+}
+
+/// How many character cells each character of a line takes, for word wrap (design plan §8:
+/// row heights come from these counts, so they need no text layout).
+enum LineColumns: Equatable {
+    /// Every character is one cell.
+    case narrow(Int)
+    /// Some characters are two cells (CJK, emoji) or none.
+    case mixed([UInt8])
+
+    /// Cells of one character: 2 for East Asian wide characters and emoji, 1 otherwise.
+    static func width(_ ch: Character) -> UInt8 {
+        guard let s = ch.unicodeScalars.first?.value else { return 1 }
+        switch s {
+        case 0x1100...0x115F, 0x2E80...0x303E, 0x3041...0x33FF, 0x3400...0x4DBF, 0x4E00...0x9FFF,
+             0xA000...0xA4CF, 0xAC00...0xD7A3, 0xF900...0xFAFF, 0xFE30...0xFE4F, 0xFF00...0xFF60,
+             0xFFE0...0xFFE6, 0x1F300...0x1F64F, 0x1F900...0x1F9FF, 0x20000...0x3FFFD:
+            return 2
+        default:
+            return 1
+        }
+    }
+
+    init(_ s: String) {
+        var widths: [UInt8] = [], wide = false
+        for ch in s {
+            let w = Self.width(ch)
+            if w != 1 { wide = true }
+            widths.append(w)
+        }
+        self = wide ? .mixed(widths) : .narrow(widths.count)
+    }
+
+    /// The number of visual lines when each holds `columns` cells.
+    func lineCount(columns: Int) -> Int {
+        let n = max(columns, 1)
+        switch self {
+        case .narrow(let count): return max(1, (count + n - 1) / n)
+        case .mixed(let widths): return max(1, Self.breaks(widths, columns: n).count)
+        }
+    }
+
+    /// Character ranges of each visual line: a line breaks before the character that would
+    /// pass `columns` cells. Every line holds at least one character.
+    static func breaks(_ widths: [UInt8], columns: Int) -> [Range<Int>] {
+        var out: [Range<Int>] = [], start = 0, used = 0
+        for (i, w) in widths.enumerated() {
+            if used + Int(w) > columns && i > start {
+                out.append(start..<i)
+                start = i
+                used = 0
+            }
+            used += Int(w)
+        }
+        if start < widths.count || out.isEmpty { out.append(start..<widths.count) }
+        return out
+    }
 }
 
 /// Turns a line's bytes into a laid-out `CTLine` with syntax colours and word highlights.
@@ -109,8 +177,19 @@ enum LineText {
         return (String(scalars[..<cut]), scalars.count - maxDisplayedCharacters)
     }
 
+    /// The note after a line cut short.
+    static func hiddenNote(_ hidden: Int) -> String { " " + L("… %d more characters", hidden) }
+
+    /// The text drawn for a line, the note after a cut included, as word wrap counts it.
+    static func columns(_ bytes: ArraySlice<UInt8>, encoding: DetectedEncoding, tabWidth: Int) -> LineColumns {
+        let (shown, hidden) = truncated(decode(bytes, encoding: encoding, tabWidth: tabWidth).string)
+        return LineColumns(hidden > 0 ? shown + hiddenNote(hidden) : shown)
+    }
+
+    /// `wrapColumns` turns word wrap on, with that many character cells per visual line.
     static func render(_ bytes: ArraySlice<UInt8>, encoding: DetectedEncoding, decorations: LineDecorations,
-                       font: NSFont, color: NSColor, syntax: SyntaxPalette?, tabWidth: Int) -> RenderedText {
+                       font: NSFont, color: NSColor, syntax: SyntaxPalette?, tabWidth: Int,
+                       wrapColumns: Int? = nil) -> RenderedText {
         let decoded = decode(bytes, encoding: encoding, tabWidth: tabWidth)
         let (shown, hidden) = truncated(decoded.string)
         let text = NSMutableAttributedString(string: shown, attributes: [.font: font, .foregroundColor: color])
@@ -131,7 +210,7 @@ enum LineText {
             }
         }
         if hidden > 0 {
-            text.append(NSAttributedString(string: " " + L("… %d more characters", hidden),
+            text.append(NSAttributedString(string: hiddenNote(hidden),
                                            attributes: [.font: font, .foregroundColor: NSColor.secondaryLabelColor]))
         }
         let line = CTLineCreateWithAttributedString(text)
@@ -142,9 +221,29 @@ enum LineText {
             return x1 > x0 ? x0...x1 : nil
         }
         let width = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
-        return RenderedText(line: line, emphasis: decorations.emphasis.compactMap(span),
-                            found: decorations.found.compactMap(span), currentFound: decorations.currentFound.flatMap(span),
-                            width: width)
+        var out = RenderedText(line: line, emphasis: decorations.emphasis.compactMap(span),
+                               found: decorations.found.compactMap(span), currentFound: decorations.currentFound.flatMap(span),
+                               width: width)
+        if let wrapColumns { out.segments = wrap(text, line: line, columns: wrapColumns) }
+        return out
+    }
+
+    /// Splits laid-out text into visual lines of `columns` cells; empty when it fits on one.
+    static func wrap(_ text: NSAttributedString, line: CTLine, columns: Int) -> [WrappedSegment] {
+        let string = text.string
+        let widths = string.map(LineColumns.width)
+        let parts = LineColumns.breaks(widths, columns: max(columns, 1))
+        guard parts.count > 1 else { return [] }
+        // Character offsets to UTF-16 offsets.
+        var utf16: [Int] = [0]
+        utf16.reserveCapacity(widths.count + 1)
+        for ch in string { utf16.append((utf16.last ?? 0) + ch.utf16.count) }
+        return parts.map { r in
+            let lo = utf16[r.lowerBound], hi = utf16[r.upperBound]
+            let sub = CTLineCreateWithAttributedString(text.attributedSubstring(from: NSRange(location: lo, length: hi - lo)))
+            return WrappedSegment(line: sub, start: CTLineGetOffsetForStringIndex(line, lo, nil),
+                                  end: CTLineGetOffsetForStringIndex(line, hi, nil))
+        }
     }
 
     /// Lays out plain text in one colour.

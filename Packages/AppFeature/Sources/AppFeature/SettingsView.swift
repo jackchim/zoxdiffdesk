@@ -55,11 +55,12 @@ struct GeneralSettings: View {
     }
 }
 
-/// Theme, increased contrast, font, font size and tab width (design plan §7, M2-17 mockup).
+/// Theme, increased contrast, font, font size, tab width and word wrap (design plan §7, M2-17 mockup).
 struct AppearanceSettings: View {
     @AppStorage(SettingsKey.theme) private var theme = "system"
     @AppStorage(PreferenceKey.fontSize) private var fontSize = 12.0
     @AppStorage(PreferenceKey.fontFamily) private var fontFamily = ""
+    @AppStorage(PreferenceKey.wrapLines) private var wrapLines = false
     @AppStorage(SettingsKey.tabWidth) private var tabWidth = 4
     @State private var families: [String] = []
 
@@ -100,6 +101,10 @@ struct AppearanceSettings: View {
                 Stepper(value: $tabWidth, in: 1...16) {
                     Text(L("Tab width: %ld spaces", tabWidth))
                 }
+                Toggle(L("Word wrap"), isOn: $wrapLines)
+            } footer: {
+                Text(L("When off, long lines scroll sideways in unified view and are cut at the edge in split view."))
+                    .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)

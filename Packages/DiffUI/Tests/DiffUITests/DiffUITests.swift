@@ -32,6 +32,30 @@ struct DiffUITests {
         #expect(WordDiff.compare(Array(long.utf8), Array(other.utf8)) == .none)
     }
 
+    /// Word wrap: wide characters take two cells, a line breaks before the cell that would not
+    /// fit, and row heights come from the same counts as the drawn lines.
+    @Test func wordWrapBreaks() {
+        #expect(LineColumns("abc") == .narrow(3))
+        #expect(LineColumns("abc").lineCount(columns: 2) == 2)
+        #expect(LineColumns("").lineCount(columns: 10) == 1)
+        #expect(LineColumns("中文ab") == .mixed([2, 2, 1, 1]))
+        #expect(LineColumns.breaks([2, 2, 1, 1], columns: 3) == [0..<1, 1..<3, 3..<4])
+        #expect(LineColumns.breaks([2], columns: 1) == [0..<1])          // too wide still gets a line
+        let font = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
+        let enc = DetectedEncoding(encoding: .utf8, source: .utf8)
+        let text = String(repeating: "a", count: 25)
+        let bytes = ArraySlice(Array(text.utf8))
+        let wrapped = LineText.render(bytes, encoding: enc, decorations: LineDecorations(), font: font,
+                                      color: .textColor, syntax: nil, tabWidth: 4, wrapColumns: 10)
+        #expect(wrapped.segments.count == LineText.columns(bytes, encoding: enc, tabWidth: 4).lineCount(columns: 10))
+        #expect(wrapped.segments.count == 3)
+        #expect(wrapped.segments.first?.start == 0)
+        #expect(zip(wrapped.segments, wrapped.segments.dropFirst()).allSatisfy { $0.end == $1.start })
+        let fits = LineText.render(bytes, encoding: enc, decorations: LineDecorations(), font: font,
+                                   color: .textColor, syntax: nil, tabWidth: 4, wrapColumns: 40)
+        #expect(fits.segments.isEmpty)
+    }
+
     @Test func paletteHex() {
         #expect(DiffPalette.light.background.hex == "#FFFFFF")
         #expect(DiffPalette.dark.selection.hex == "#388BFD4D")
