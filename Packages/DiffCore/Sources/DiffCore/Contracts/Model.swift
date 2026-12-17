@@ -132,6 +132,9 @@ public struct FileDiff: Hashable, Sendable {
     public var headerRanges: [Range<Int>] = []
     public var hunks: [Hunk] = []
     public var isBinary = false
+    /// Set when the parser kept only the hunk headers of a large file (design plan §6.2); the
+    /// lines come later from `loadingDeferredLines()`. `nil` for every other file.
+    public var deferred: DeferredBody?
 
     public init(storage: [UInt8] = [], raw: RawEntry?) {
         self.storage = storage
@@ -142,11 +145,29 @@ public struct FileDiff: Hashable, Sendable {
     public func text(of line: DiffLine) -> ArraySlice<UInt8> { storage[line.textRange] }
     public var headerLines: [ArraySlice<UInt8>] { headerRanges.map { storage[$0] } }
 
-    public var additions: Int { hunks.reduce(0) { $0 + $1.lines.filter { $0.kind == .addition }.count } }
-    public var deletions: Int { hunks.reduce(0) { $0 + $1.lines.filter { $0.kind == .deletion }.count } }
+    public var additions: Int { deferred?.additions ?? count(.addition) }
+    public var deletions: Int { deferred?.deletions ?? count(.deletion) }
+    /// Context, added and deleted lines together, whether parsed or deferred.
+    public var lineCount: Int { deferred?.lineCount ?? hunks.reduce(0) { $0 + $1.lines.count } }
+    private func count(_ kind: DiffLine.Kind) -> Int {
+        hunks.reduce(0) { n, h in h.lines.reduce(n) { $1.kind == kind ? $0 + 1 : $0 } }
+    }
     public var oldPath: GitPath? { raw?.oldPath }
     public var newPath: GitPath? { raw?.newPath }
     public var status: FileStatus? { raw?.status }
+}
+
+/// Line counts of a file whose hunk bodies were not parsed yet (design plan §6.2: a large file
+/// records only hunk offsets until the user asks to load it).
+public struct DeferredBody: Hashable, Sendable {
+    public var additions: Int
+    public var deletions: Int
+    /// Context, added and deleted lines together.
+    public var lineCount: Int
+
+    public init(additions: Int, deletions: Int, lineCount: Int) {
+        self.additions = additions; self.deletions = deletions; self.lineCount = lineCount
+    }
 }
 
 /// Everything one diff command produced.

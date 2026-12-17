@@ -159,8 +159,9 @@ public struct DisplayRowBuilder: Sendable {
             if viewed.contains(f) { out.append(.placeholder(file: f, reason: .viewed)); continue }
             if file.isBinary { out.append(.placeholder(file: f, reason: .binary)); continue }
             if file.hunks.isEmpty { out.append(.placeholder(file: f, reason: .noContentChange)); continue }
-            let lineCount = file.hunks.reduce(0) { $0 + $1.lines.count }
-            if lineCount > maxLinesPerFile && !forceShow.contains(f) {
+            let lineCount = file.lineCount
+            // A deferred file has no lines to show until it is loaded.
+            if (lineCount > maxLinesPerFile && !forceShow.contains(f)) || file.deferred != nil {
                 out.append(.placeholder(file: f, reason: .tooLarge(lines: lineCount))); continue
             }
             var oldEnd = 1, newEnd = 1   // first line number after the previous hunk

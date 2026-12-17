@@ -27,6 +27,13 @@ public enum DiffSerializer {
         guard let g = f.gitHeaderRange else { return }
         out += f.storage[g]; out.append(10)
         for r in f.headerRanges { out += f.storage[r]; out.append(10) }
+        if f.deferred != nil, let first = f.hunks.first {
+            // No lines were parsed: the hunks are copied from the stored patch text, which
+            // starts at the line holding the first "@@".
+            let start = (f.storage[..<first.sectionRange.lowerBound].lastIndex(of: 10) ?? -1) + 1
+            out += f.storage[start...]
+            return
+        }
         for h in f.hunks {
             out += Array("@@ -\(range(h.oldStart, h.oldCount)) +\(range(h.newStart, h.newCount)) @@".utf8)
             out += f.storage[h.sectionRange]; out.append(10)

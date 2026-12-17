@@ -31,8 +31,8 @@ func parseWhole(_ bytes: [UInt8]) -> Outcome {
     catch { return .otherError("\(error)") }
 }
 
-func parseInChunks(_ bytes: [UInt8]) -> Outcome {
-    var p = DiffStreamParser()
+func parseInChunks(_ bytes: [UInt8], deferringBodiesOver limit: LargeFileLimit? = nil) -> Outcome {
+    var p = DiffStreamParser(deferringBodiesOver: limit)
     var files: [FileDiff] = []
     do {
         for c in chunks(of: bytes) { files += try p.feed(c) }
@@ -62,12 +62,31 @@ func checkDiffCore(_ bytes: [UInt8]) {
         }
     }
 
-    // 4. Encoding detection and line splitting accept any bytes.
+    // 4. With a tiny limit for deferring lines (M2-06), the parser agrees with a full parse:
+    // the same errors, the same counts, and each deferred file loads to the full file.
+    switch (whole, parseInChunks(bytes, deferringBodiesOver: LargeFileLimit(changedLines: 2, patchBytes: 300))) {
+    case (.failed(let a), .failed(let b)):
+        guard a == b else { fatalError("deferred parse fails differently") }
+    case (.parsed(let full), .parsed(let lazy)):
+        guard full.rawEntries == lazy.rawEntries, full.files.count == lazy.files.count else {
+            fatalError("deferred parse returns different files")
+        }
+        for (f, l) in zip(full.files, lazy.files) {
+            guard l.additions == f.additions, l.deletions == f.deletions, l.lineCount == f.lineCount else {
+                fatalError("deferred counts differ")
+            }
+            guard let loaded = try? l.loadingDeferredLines(), loaded == f else { fatalError("deferred file loads differently") }
+        }
+    default:
+        fatalError("deferred parse disagrees with full parse")
+    }
+
+    // 5. Encoding detection and line splitting accept any bytes.
     let decoding = TextDecoding(preferredLanguage: "zh-Hans")
     _ = TextDecoding.decode(bytes, as: decoding.detect(bytes))
     let lines = ContextExpansion.lines(of: bytes)
 
-    // 5. A comment anchored on an unchanged file stays where it was.
+    // 6. A comment anchored on an unchanged file stays where it was.
     if !lines.isEmpty {
         let line = 1 + bytes.count % lines.count
         let hash = AnchorFingerprint.hash(lines: lines, line: line)

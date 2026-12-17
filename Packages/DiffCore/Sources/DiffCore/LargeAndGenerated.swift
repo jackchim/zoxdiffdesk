@@ -9,7 +9,8 @@ public enum DiffDefaults {
 
     /// True when a file's diff is held back until the user asks for it.
     public static func isLarge(_ file: FileDiff) -> Bool {
-        !file.isBinary && (file.additions + file.deletions > largeChangedLines || file.storage.count > largePatchBytes)
+        file.deferred != nil || (!file.isBinary && LargeFileLimit.standard.isExceeded(
+            changedLines: file.additions + file.deletions, patchBytes: file.storage.count))
     }
 
     /// Lock files that tools write; they are folded unless `.gitattributes` says
@@ -27,5 +28,45 @@ public enum DiffDefaults {
         if let attribute { return attribute }
         let name = path.split(separator: "/").last.map(String.init) ?? path
         return lockFileNames.contains(name)
+    }
+}
+
+/// When the parser stops keeping a file's lines (design plan §6.2). The default matches
+/// `DiffDefaults.isLarge`, so every deferred file is also held back on screen.
+public struct LargeFileLimit: Hashable, Sendable {
+    public var changedLines: Int
+    public var patchBytes: Int
+
+    public init(changedLines: Int, patchBytes: Int) {
+        self.changedLines = changedLines; self.patchBytes = patchBytes
+    }
+
+    /// Over 5,000 changed lines or a 2 MB patch.
+    public static let standard = LargeFileLimit(changedLines: DiffDefaults.largeChangedLines,
+                                                patchBytes: DiffDefaults.largePatchBytes)
+
+    /// True once either count is past its limit.
+    public func isExceeded(changedLines: Int, patchBytes: Int) -> Bool {
+        changedLines > self.changedLines || patchBytes > self.patchBytes
+    }
+}
+
+extension FileDiff {
+    /// The file with its lines parsed, for a file the parser deferred; any other file is
+    /// returned as it is. Slow for a big file, so call it off the main thread.
+    public func loadingDeferredLines() throws -> FileDiff {
+        guard deferred != nil else { return self }
+        var parser = DiffStreamParser()
+        var parsed = try parser.feed(storage)
+        parsed += try parser.finish()
+        guard parsed.count == 1, let body = parsed.first, body.hunks.count == hunks.count else {
+            throw DiffParseError.unexpectedLine("deferred file body")
+        }
+        var out = self
+        out.hunks = body.hunks
+        out.headerRanges = body.headerRanges
+        out.isBinary = body.isBinary
+        out.deferred = nil
+        return out
     }
 }

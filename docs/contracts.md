@@ -49,6 +49,11 @@
    这是 M0-03 解析器的格式，零拷贝且能逐字节还原补丁（黄金测试依赖这一点）。
 3. **DiffLine.text**：规划是 `Substring`，实现是 `storage` 里的字节区间 `textRange`。原因同上：非 UTF-8 文件也能原样保留。
 
+**新增可选字段（M2-06，按“只允许新增可选字段”的规则）**：`FileDiff.deferred: DeferredBody?` 和
+`DiffOptions.deferLargeBodies`（默认关闭）。打开后，超过 5,000 行改动或 2 MB 补丁的文件只保留 hunk 头和计数，
+`deferred` 记下增删行数与总行数，`lines` 为空；`FileDiff.loadingDeferredLines()` 在点“加载 diff”时补齐，结果与完整解析逐项相同。
+默认行为和黄金测试不变。
+
 ## C2：显示行模型
 
 渲染层只消费展平后的 `[DisplayRow]`，一个元素对应表格一行：
@@ -61,7 +66,7 @@
 | `unified(LineRef)` | 统一视图的一行 |
 | `split(file:left:right:)` | 并排视图的一行；删除段和紧随的新增段逐行配对，多出的一侧为空 |
 | `thread(ThreadID)` | 内嵌评论线程，插在锚定行之后 |
-| `placeholder(file:reason:)` | 二进制、无内容变化、过大（默认超过 2 万行）、手动折叠、已查看折叠 |
+| `placeholder(file:reason:)` | 二进制、无内容变化、过大（默认超过 2 万行；`deferred` 的文件在加载前总是显示这张卡片）、手动折叠、已查看折叠 |
 
 `DisplayRowBuilder` 负责生成；切换统一/并排视图只重建行数组，不重新调用 git。
 

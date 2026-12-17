@@ -99,20 +99,22 @@ public struct CLIGitBackend: GitBackend {
     }
 
     public func diff(from parent: ObjectID?, to commit: ObjectID, options: DiffOptions = DiffOptions()) -> AsyncThrowingStream<FileDiff, any Error> {
-        parsedStream(Self.diffTreeArguments(from: parent, to: commit, options: options))
+        parsedStream(Self.diffTreeArguments(from: parent, to: commit, options: options),
+                     deferring: options.deferLargeBodies ? .standard : nil)
     }
 
     public func worktreeDiff(staged: Bool, options: DiffOptions = DiffOptions()) -> AsyncThrowingStream<FileDiff, any Error> {
-        parsedStream(Self.worktreeArguments(staged: staged, options: options))
+        parsedStream(Self.worktreeArguments(staged: staged, options: options),
+                     deferring: options.deferLargeBodies ? .standard : nil)
     }
 
     /// Feeds git's stdout to the parser chunk by chunk; files are yielded as soon as they are
     /// complete. Cancelling the consumer cancels the task, which terminates git.
-    func parsedStream(_ args: [String]) -> AsyncThrowingStream<FileDiff, any Error> {
+    func parsedStream(_ args: [String], deferring limit: LargeFileLimit? = nil) -> AsyncThrowingStream<FileDiff, any Error> {
         let (stream, cont) = AsyncThrowingStream<FileDiff, any Error>.makeStream()
         let runner = self.runner
         let task = Task {
-            var parser = DiffStreamParser()
+            var parser = DiffStreamParser(deferringBodiesOver: limit)
             do {
                 for try await chunk in runner.stream(args) {
                     for f in try parser.feed(chunk) { cont.yield(f) }

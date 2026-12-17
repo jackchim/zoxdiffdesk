@@ -39,7 +39,17 @@ public struct DiffStreamParser: Sendable {
 
     private var output: [FileDiff] = []
 
-    public init() {}
+    /// Past this limit the current file keeps only its hunk headers and storage (§6.2).
+    private let deferLimit: LargeFileLimit?
+    /// Counts for the current file, kept so a deferred file still knows its size.
+    private var additions = 0, deletions = 0, lineCount = 0
+
+    /// - Parameter limit: when set, a file whose changed lines or patch bytes pass the limit
+    ///   is returned with `deferred` set and no lines; `FileDiff.loadingDeferredLines()` parses
+    ///   them later. Hunk counts are still checked, so a truncated patch is still an error.
+    public init(deferringBodiesOver limit: LargeFileLimit? = nil) {
+        deferLimit = limit
+    }
 
     /// Feed the next chunk; returns files whose blocks are complete.
     public mutating func feed(_ chunk: some Sequence<UInt8>) throws -> [FileDiff] {
@@ -52,7 +62,7 @@ public struct DiffStreamParser: Sendable {
     /// Signal end of input; returns the remaining files.
     public mutating func finish() throws -> [FileDiff] {
         try drain(final: true)
-        if let c = current { try close(c) ; current = nil }
+        try closeCurrent()
         for i in unmatched where !typeChangeHalfSeen.contains(i) {
             output.append(FileDiff(raw: rawEntries[i]))
         }
@@ -155,7 +165,8 @@ public struct DiffStreamParser: Sendable {
 
     private mutating func patchLine(_ line: ArraySlice<UInt8>) throws {
         if case .header = state, line.starts(with: Self.diffGit) {
-            if let c = current { try close(c) }
+            try closeCurrent()
+            additions = 0; deletions = 0; lineCount = 0
             var f = FileDiff(raw: nil)
             let r = Self.append(line, to: &f)
             f.gitHeaderRange = r
@@ -211,19 +222,40 @@ public struct DiffStreamParser: Sendable {
     }
 
     private mutating func addLine(_ kind: DiffLine.Kind, old: Int?, new: Int?, _ range: Range<Int>) {
+        switch kind {
+        case .addition: additions += 1
+        case .deletion: deletions += 1
+        case .context: break
+        }
+        lineCount += 1
+        if current?.deferred != nil { return }
         let i = current!.hunks.count - 1
         current!.hunks[i].lines.append(DiffLine(kind: kind, oldNumber: old, newNumber: new, textRange: range))
+        if let limit = deferLimit,
+           limit.isExceeded(changedLines: additions + deletions, patchBytes: current!.storage.count) {
+            // Drop the lines parsed so far; only the counts are kept from here on.
+            current!.deferred = DeferredBody(additions: 0, deletions: 0, lineCount: 0)
+            for h in current!.hunks.indices { current!.hunks[h].lines = [] }
+        }
     }
 
     private mutating func markNoNewline() {
-        guard let hi = current?.hunks.indices.last, let li = current?.hunks[hi].lines.indices.last else { return }
+        guard current?.deferred == nil,
+              let hi = current?.hunks.indices.last, let li = current?.hunks[hi].lines.indices.last else { return }
         current!.hunks[hi].lines[li].noNewlineAtEnd = true
     }
 
-    private mutating func close(_ f: FileDiff) throws {
+    /// Emits the current file. It is taken out of `current` first, so filling in its counts
+    /// does not copy a large storage buffer.
+    private mutating func closeCurrent() throws {
+        guard var f = current else { return }
+        current = nil
         if case .hunk = state {
             state = .header
             throw DiffParseError.truncatedHunk(file: f.gitHeaderRange.map { String(decoding: f.storage[$0], as: UTF8.self) } ?? "?")
+        }
+        if f.deferred != nil {
+            f.deferred = DeferredBody(additions: additions, deletions: deletions, lineCount: lineCount)
         }
         output.append(f)
     }

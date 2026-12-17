@@ -111,7 +111,10 @@ public final class CommitReview: DiffTableSource {
         do {
             var out: [FileDiff] = []
             diffCalls += 1
-            for try await f in repo.backend.diff(from: parent, to: commit.oid, options: DiffOptions()) {
+            // Large files arrive with only their hunk headers; "load diff" parses them (§6.2).
+            var options = DiffOptions()
+            options.deferLargeBodies = true
+            for try await f in repo.backend.diff(from: parent, to: commit.oid, options: options) {
                 out.append(f)
             }
             files = out
@@ -278,10 +281,30 @@ public final class CommitReview: DiffTableSource {
             rebuild()
         case .peek(let f): toggle(&peeked, f); rebuild()
         case .toggleViewed(let f): await setViewed(!isViewed(f), file: f)
-        case .showLarge(let f): forceShow.insert(f); rebuild(); startDecorating()
+        case .showLarge(let f): await showLarge(f)
         case .comment(let f, let side, let lines): startDraft(file: f, side: side, lines: lines)
         case .setEncoding(let f, let id): await setEncoding(id, file: f)
         }
+    }
+
+    /// "Load diff" on a large file: parses its deferred lines off the main thread, then shows it.
+    private func showLarge(_ f: Int) async {
+        guard files.indices.contains(f) else { return }
+        if files[f].deferred != nil {
+            let file = files[f]
+            do {
+                let loaded = try await Task.detached(priority: .userInitiated) { try file.loadingDeferredLines() }.value
+                guard files.indices.contains(f), files[f].gitHeaderRange == file.gitHeaderRange,
+                      files[f].raw == file.raw else { return }
+                files[f] = loaded
+            } catch {
+                errorMessage = String(describing: error)
+                return
+            }
+        }
+        forceShow.insert(f)
+        rebuild()
+        startDecorating()
     }
 
     private func toggle(_ s: inout Set<Int>, _ f: Int) {
@@ -367,7 +390,7 @@ public final class CommitReview: DiffTableSource {
     }
 
     public func expand(file f: Int, gap: LineGap, direction: ContextExpansion.Direction) async {
-        guard f < files.count, let side = await newSide(f) else { return }
+        guard f < files.count, files[f].deferred == nil, let side = await newSide(f) else { return }
         files[f] = ContextExpansion.expand(files[f], gap: gap, direction: direction, newSide: side)
         emphasis[f] = Self.wordEmphasis(files[f])
         bumpDecorations(f)
@@ -377,7 +400,7 @@ public final class CommitReview: DiffTableSource {
     /// Comments saved on lines that were revealed by expanding need those lines shown again.
     private func revealThreadLines() async {
         for t in threads {
-            guard let f = fileIndex(path: t.path, side: t.side) else { continue }
+            guard let f = fileIndex(path: t.path, side: t.side), files[f].deferred == nil else { continue }
             for _ in 0..<4 {
                 let gaps = DisplayRowBuilder().gaps(in: files[f])
                 guard let g = gaps.first(where: { (t.side == .old ? $0.old : $0.new).contains(t.lineEnd) }),
@@ -392,7 +415,17 @@ public final class CommitReview: DiffTableSource {
     func detectEncoding(_ f: Int) -> DetectedEncoding {
         let file = files[f]
         var sample: [UInt8] = []
-        for h in file.hunks { for l in h.lines { sample += file.text(of: l); sample.append(0x0A); if sample.count > 65_536 { break } } }
+        if file.deferred != nil, let first = file.hunks.first {
+            // No lines yet: the patch text after the first "@@" is a good enough sample.
+            sample = Array(file.storage[first.sectionRange.upperBound...].prefix(65_536))
+        } else {
+            lines: for h in file.hunks {
+                for l in h.lines {
+                    sample += file.text(of: l); sample.append(0x0A)
+                    if sample.count > 65_536 { break lines }
+                }
+            }
+        }
         let p = path(f)
         let override = encodingChoices[p].flatMap { TextDecoding.choice(id: $0)?.encoding }
         return decoding.detect(sample, attribute: attributes[p], override: override)

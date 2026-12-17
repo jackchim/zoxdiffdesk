@@ -7,6 +7,9 @@ public struct DiffOptions: Hashable, Sendable {
     public var ignoreWhitespace = false
     public var algorithm: Algorithm = .histogram
     public var renameThreshold = 50
+    /// Keep only hunk headers and counts for files past `LargeFileLimit.standard` (design plan
+    /// §6.2); such files come back with `deferred` set. Off by default.
+    public var deferLargeBodies = false
     public enum Algorithm: String, Sendable { case myers, minimal, patience, histogram }
     public init() {}
 }
