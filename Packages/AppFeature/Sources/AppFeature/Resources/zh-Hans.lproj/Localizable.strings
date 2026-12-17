@@ -146,3 +146,7 @@
 "Export as JSON…" = "导出为 JSON…";
 "Export All Reviews…" = "导出全部评审…";
 "Import Reviews…" = "导入评审…";
+
+/* Auto refresh (M2-09) */
+"%@ has new commits." = "%@ 有新提交。";
+"Show New Commits" = "显示新提交";

@@ -146,3 +146,7 @@
 "Export as JSON…" = "Export as JSON…";
 "Export All Reviews…" = "Export All Reviews…";
 "Import Reviews…" = "Import Reviews…";
+
+/* Auto refresh (M2-09) */
+"%@ has new commits." = "%@ has new commits.";
+"Show New Commits" = "Show New Commits";

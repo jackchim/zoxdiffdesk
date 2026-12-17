@@ -2,6 +2,7 @@ import DiffCore
 import Foundation
 import GitKit
 import Observation
+import RepoWatch
 import ReviewStore
 
 /// State for one window: the open repository, its history and the commit under review
@@ -49,6 +50,8 @@ public final class RepositoryModel {
     /// True when the head branch of the active session moved since it was last opened. Viewed
     /// marks of files that changed no longer count (design plan §5.7).
     public private(set) var sessionHeadMoved = false
+    /// The head branch of the open session moved while it was open (M2-09); reloading shows it.
+    public private(set) var sessionHasNewCommits = false
 
     /// Unified or split, remembered across launches (US-04).
     public var layout: DisplayRowBuilder.Layout {
@@ -68,14 +71,19 @@ public final class RepositoryModel {
     private var repoID: Int64?
     private var trustOwner = false
     private var generation = 0
+    /// Whether opened repositories are watched for new commits (M2-09).
+    private let watchesRepository: Bool
+    private var watchTask: Task<Void, Never>?
 
     /// - Parameters:
     ///   - opener: opens a folder; tests pass one around `FakeGitBackend`.
     ///   - store: review data; nil keeps nothing (previews).
     ///   - paths: where the recent list is kept; nil keeps none.
+    ///   - watch: reload history when the repository changes on disk (M2-09).
     public init(opener: @escaping RepositoryOpening = RepositoryOpeners.live, store: ReviewStore? = nil,
-                paths: AppPaths? = nil, defaults: UserDefaults = .standard) {
+                paths: AppPaths? = nil, defaults: UserDefaults = .standard, watch: Bool = false) {
         self.opener = opener; self.store = store; self.paths = paths; self.defaults = defaults
+        watchesRepository = watch
         recents = paths.map { RecentRepositories.load(from: $0.recentRepositories) } ?? RecentRepositories()
         layout = defaults.string(forKey: PreferenceKey.layout) == "split" ? .split : .unified
         showFileTree = defaults.object(forKey: PreferenceKey.showFileTree) as? Bool ?? true
@@ -93,7 +101,7 @@ public final class RepositoryModel {
                 if (try? await store.quickCheck()) == true { _ = try? await store.dailyBackup() }
             }
         }
-        return RepositoryModel(store: store, paths: paths)
+        return RepositoryModel(store: store, paths: paths, watch: true)
     }
 
     /// The name shown on comments.
@@ -149,7 +157,8 @@ public final class RepositoryModel {
         repository = repo
         url = repo.url
         commits = []; statuses = [:]; refs = []; review = nil; selection = nil; revision = "HEAD"
-        sessions = []; activeSession = nil; sessionHeadMoved = false
+        sessions = []; activeSession = nil; sessionHeadMoved = false; sessionHasNewCommits = false
+        watchTask?.cancel(); watchTask = nil
         repoID = try? await store?.repository(identity: repo.identity, displayName: repo.displayName, path: repo.url.path)
         await reloadSessions()
         recents.opened(RecentRepositories.Item(identity: repo.identity, displayName: repo.displayName,
@@ -159,6 +168,70 @@ public final class RepositoryModel {
         refs = (try? await repo.backend.refs()) ?? []
         guard gen == generation else { return }
         await loadCommits(reset: true)
+        if watchesRepository, gen == generation { await startWatching(repo, gen: gen) }
+    }
+
+    // MARK: Auto refresh (M2-09)
+
+    /// Watches the repository's git directory and reloads history when refs or HEAD move.
+    private func startWatching(_ repo: OpenedRepository, gen: Int) async {
+        #if canImport(CoreServices)
+        guard let info = try? await repo.backend.repositoryInfo(), gen == generation else { return }
+        let watcher = RepoWatcher(layout: RepoLayout(topLevel: info.topLevel.path, gitDir: info.gitDir.path,
+                                                     commonDir: info.commonDir.path), watchWorkingTree: false)
+        watchTask = Task { [weak self] in
+            for await batch in watcher.changes {
+                guard let self, gen == self.generation else { break }
+                await self.repositoryChanged(batch)
+            }
+            watcher.stop()
+        }
+        #endif
+    }
+
+    /// Reloads what a batch of changes affects (US-10): the history, keeping the selected commit
+    /// and its review (with any comment being written) when that commit is still listed; the
+    /// branch list; and, for an open range review, whether its head branch moved.
+    public func repositoryChanged(_ changes: Set<RepoChange>) async {
+        guard let repo = repository, changes.contains(.refsChanged) || changes.contains(.headMoved) else { return }
+        let gen = generation
+        refs = (try? await repo.backend.refs()) ?? refs
+        guard gen == generation else { return }
+        await refreshHistory()
+        guard gen == generation else { return }
+        await reloadSessions()
+        if let session = activeSession, let review, let backend = repo.backend as? any ExtendedGitBackend,
+           let head = try? await backend.resolve(session.headRef), gen == generation {
+            sessionHasNewCommits = head != review.commit.oid
+        }
+    }
+
+    /// Reloads as many commits as are listed now, so the selection stays in the list.
+    private func refreshHistory() async {
+        guard let repo = repository else { return }
+        let gen = generation
+        do {
+            let limit = max(Self.pageSize, commits.count)
+            let page = try await repo.backend.log([revision], paths: [], skip: 0, limit: limit)
+            guard gen == generation else { return }
+            let known = statuses
+            let listed = Set(page.map(\.oid))
+            commits = page
+            statuses = known.filter { listed.contains($0.key) }
+            hasMore = page.count == limit
+            if activeSession == nil, selection.map({ !listed.contains($0) }) ?? true {
+                selection = page.first?.oid
+            }
+            await loadStatuses(page.filter { known[$0.oid] == nil })
+        } catch {
+            // The next change or ⌘R tries again; a half-written ref is not worth an alert.
+        }
+    }
+
+    /// Reopens the active range review at its head branch's newest commit.
+    public func reloadSession() async {
+        guard let session = activeSession else { return }
+        await open(session: session)
     }
 
     /// The user's answer to `prompt.trust`.
@@ -242,7 +315,7 @@ public final class RepositoryModel {
     // MARK: Review
 
     private func select() {
-        activeSession = nil; sessionHeadMoved = false
+        activeSession = nil; sessionHeadMoved = false; sessionHasNewCommits = false
         guard let repo = repository, let oid = selection, let commit = commits.first(where: { $0.oid == oid }) else {
             review = nil; return
         }
@@ -308,6 +381,7 @@ public final class RepositoryModel {
             selection = nil
             activeSession = record
             sessionHeadMoved = moved
+            sessionHasNewCommits = false
             let r = CommitReview(session: record, head: headCommit, mergeBase: mergeBase, repo: repo, store: store,
                                  repoID: repoID, layout: layout, author: author)
             r.sessionStatusChanged = { [weak self] id, s in self?.sessionStatusDidChange(id, s) }
@@ -332,7 +406,7 @@ public final class RepositoryModel {
             errorMessage = String(describing: error); return
         }
         if activeSession?.id == session.id {
-            activeSession = nil; sessionHeadMoved = false; review = nil
+            activeSession = nil; sessionHeadMoved = false; sessionHasNewCommits = false; review = nil
         }
         await reloadSessions()
     }

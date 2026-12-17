@@ -15,7 +15,9 @@ struct DetailView: View {
         if let review = model.review {
             VStack(spacing: 0) {
                 if let session = review.session {
-                    SessionHeader(review: review, session: session, headMoved: model.sessionHeadMoved)
+                    SessionHeader(review: review, session: session, headMoved: model.sessionHeadMoved,
+                                  hasNewCommits: model.sessionHasNewCommits,
+                                  reload: { Task { await model.reloadSession() } })
                 } else {
                     CommitHeader(review: review)
                 }
@@ -122,6 +124,9 @@ struct SessionHeader: View {
     let review: CommitReview
     let session: ReviewSessionRecord
     let headMoved: Bool
+    /// The head branch moved while the review was open (M2-09).
+    let hasNewCommits: Bool
+    let reload: () -> Void
 
     var body: some View {
         let progress = review.progress
@@ -159,6 +164,13 @@ struct SessionHeader: View {
                 Label(L("%@ has new commits since you last opened this review. Files that changed are no longer marked viewed.",
                         session.headRef), systemImage: "arrow.clockwise")
                     .font(.callout).foregroundStyle(.orange)
+            }
+            if hasNewCommits {
+                HStack(spacing: 8) {
+                    Label(L("%@ has new commits.", session.headRef), systemImage: "arrow.triangle.2.circlepath")
+                        .font(.callout).foregroundStyle(.orange)
+                    Button(L("Show New Commits"), action: reload).controlSize(.small)
+                }
             }
         }
         .padding(.horizontal, 14)

@@ -41,7 +41,7 @@ struct Launch {
     /// Held so the environment's folder, and the database in it, outlive the model.
     let env: AppEnvironment
 
-    init(env: AppEnvironment) throws {
+    init(env: AppEnvironment, watch: Bool = false) throws {
         self.env = env
         let counter = self.counter
         let opener: RepositoryOpening = { url, decision, trust in
@@ -53,7 +53,7 @@ struct Launch {
             }
         }
         model = RepositoryModel(opener: opener, store: try ReviewStore(url: env.paths.reviewDatabase),
-                                paths: env.paths, defaults: env.defaults)
+                                paths: env.paths, defaults: env.defaults, watch: watch)
     }
 
     /// Opens the repository and waits for the newest commit's diff.
