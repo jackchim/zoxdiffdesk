@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import TestSupport
 @testable import Diagnostics
 
 /// M2-24: redaction, the rolling log file, error counts and the report folder.
@@ -54,13 +55,17 @@ struct DiagnosticsTests {
         #expect(counts == ["git.timedOut": 2, "store.full": 1])
     }
 
-    @Test func reportHasNoPersonalDetails() throws {
+    @Test func reportHasNoPersonalDetails() async throws {
         let dir = try Self.tempDir()
         let home = NSHomeDirectory()
         let redactor = Redactor(home: home, salt: "salt")
         let logs = RollingLogFile(directory: dir.appendingPathComponent("Logs"))
+        await TestLock.appLog.acquire()
         AppLog.configure(file: logs, redactor: redactor)
-        defer { AppLog.configure(file: nil, redactor: redactor) }
+        defer {
+            AppLog.configure(file: nil, redactor: redactor)
+            Task { await TestLock.appLog.release() }
+        }
         AppLog.error(.git, code: "git.notARepository", "open \(AppLog.path(home + "/work/secret-project"))")
         AppLog.notice(.store, "backup written to \(home)/Library/x by me@example.org")
         AppLog.info(.watch, "info is not written to the file")

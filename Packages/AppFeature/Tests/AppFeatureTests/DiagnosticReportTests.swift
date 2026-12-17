@@ -18,8 +18,13 @@ struct DiagnosticReportTests {
         try repo.commit("Second SUBJECT-91c3")
 
         let env = try AppEnvironment()
+        // The app log is process-wide; DiagnosticsTests points it elsewhere, in parallel.
+        await TestLock.appLog.acquire()
         RepositoryModel.configureLogging(paths: env.paths, defaults: env.defaults)
-        defer { AppLog.configure(file: nil, redactor: Redactor(home: NSHomeDirectory(), salt: "")) }
+        defer {
+            AppLog.configure(file: nil, redactor: Redactor(home: NSHomeDirectory(), salt: ""))
+            Task { await TestLock.appLog.release() }
+        }
         env.defaults.set(NSHomeDirectory() + "/tools/git", forKey: SettingsKey.gitPath)
         env.defaults.set("Ann Secret-Author", forKey: PreferenceKey.authorName)
         let launch = try Launch(env: env)
