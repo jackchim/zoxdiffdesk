@@ -76,7 +76,7 @@ targets += [
     .target(name: "AppFeature", dependencies: ["GitKit", "DiffCore", "Highlight", "ReviewStore", "RepoWatch", "DiffUI"],
             path: "Packages/AppFeature/Sources/AppFeature", resources: [.process("Resources")], swiftSettings: strict),
     tests("DiffUI", deps: ["DiffUI", "DiffCore"]),
-    tests("AppFeature", deps: ["AppFeature", "DiffUI", "GitKit", "DiffCore", "ReviewStore", "TestSupport"]),
+    tests("AppFeature", deps: ["AppFeature", "DiffUI", "GitKit", "DiffCore", "ReviewStore", "RepoWatch", "TestSupport"]),
 ]
 #endif
 

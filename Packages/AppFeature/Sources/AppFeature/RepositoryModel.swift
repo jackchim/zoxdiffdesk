@@ -41,6 +41,12 @@ public final class RepositoryModel {
     public private(set) var statuses: [ObjectID: ReviewStatus] = [:]
     /// Only commits with this status are listed; nil lists all.
     public var statusFilter: ReviewStatus?
+    /// Words that listed commits contain in their message, author or object name (M2-12).
+    public var searchText = ""
+    /// Only commits that touch this path are listed; empty lists all (M2-12).
+    public private(set) var pathFilter = ""
+    /// The loaded commits, indexed for `searchText`.
+    private var searchIndex = CommitSearch()
     public var selection: ObjectID? { didSet { if selection != oldValue { select() } } }
     public private(set) var review: CommitReview?
     /// Range review sessions of the open repository, most recently used first (M2-03).
@@ -113,9 +119,22 @@ public final class RepositoryModel {
 
     /// Commits after the status filter.
     public var visibleCommits: [Commit] {
-        guard let f = statusFilter else { return commits }
-        return commits.filter { (statuses[$0.oid] ?? .unreviewed) == f }
+        let query = CommitSearch.Query(searchText)
+        var list = commits
+        if !query.isEmpty, searchIndex.count == commits.count {
+            list = searchIndex.matches(query).map { commits[$0] }
+        }
+        guard let f = statusFilter else { return list }
+        return list.filter { (statuses[$0.oid] ?? .unreviewed) == f }
     }
+
+    /// Lists only commits that touch `path` (a file or folder, relative to the top level).
+    public func show(path: String) async {
+        pathFilter = path.trimmingCharacters(in: .whitespaces)
+        await loadCommits(reset: true)
+    }
+
+    private var pathspecs: [String] { pathFilter.isEmpty ? [] : [pathFilter] }
 
     public func status(of commit: Commit) -> ReviewStatus { statuses[commit.oid] ?? .unreviewed }
 
@@ -157,6 +176,7 @@ public final class RepositoryModel {
         repository = repo
         url = repo.url
         commits = []; statuses = [:]; refs = []; review = nil; selection = nil; revision = "HEAD"
+        searchIndex.removeAll(); searchText = ""; pathFilter = ""
         sessions = []; activeSession = nil; sessionHeadMoved = false; sessionHasNewCommits = false
         watchTask?.cancel(); watchTask = nil
         repoID = try? await store?.repository(identity: repo.identity, displayName: repo.displayName, path: repo.url.path)
@@ -212,11 +232,12 @@ public final class RepositoryModel {
         let gen = generation
         do {
             let limit = max(Self.pageSize, commits.count)
-            let page = try await repo.backend.log([revision], paths: [], skip: 0, limit: limit)
+            let page = try await repo.backend.log([revision], paths: pathspecs, skip: 0, limit: limit)
             guard gen == generation else { return }
             let known = statuses
             let listed = Set(page.map(\.oid))
             commits = page
+            searchIndex = CommitSearch(page)
             statuses = known.filter { listed.contains($0.key) }
             hasMore = page.count == limit
             if activeSession == nil, selection.map({ !listed.contains($0) }) ?? true {
@@ -292,15 +313,20 @@ public final class RepositoryModel {
         loadingMore = true
         defer { loadingMore = false }
         do {
-            let page = try await repo.backend.log([revision], paths: [], skip: reset ? 0 : commits.count, limit: Self.pageSize)
+            let page = try await repo.backend.log([revision], paths: pathspecs, skip: reset ? 0 : commits.count,
+                                                  limit: Self.pageSize)
             guard gen == generation else { return }
-            if reset { commits = page; statuses = [:] } else { commits += page }
+            if reset {
+                commits = page; statuses = [:]; searchIndex = CommitSearch(page)
+            } else {
+                commits += page; searchIndex.append(page)
+            }
             hasMore = page.count == Self.pageSize
             if reset, selection == nil || !commits.contains(where: { $0.oid == selection }) { selection = commits.first?.oid }
             await loadStatuses(page)
         } catch {
             guard gen == generation else { return }
-            if reset { commits = []; hasMore = false }
+            if reset { commits = []; hasMore = false; searchIndex.removeAll() }
             errorMessage = Self.message(for: error, url: repo.url)
         }
     }

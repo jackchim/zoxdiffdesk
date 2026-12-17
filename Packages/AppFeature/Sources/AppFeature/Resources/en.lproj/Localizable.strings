@@ -150,3 +150,10 @@
 /* Auto refresh (M2-09) */
 "%@ has new commits." = "%@ has new commits.";
 "Show New Commits" = "Show New Commits";
+
+/* Commit search (M2-12) */
+"Search messages, authors and hashes" = "Search messages, authors and hashes";
+"Path" = "Path";
+"Show only commits that change this file or folder" = "Show only commits that change this file or folder";
+"Search Older Commits" = "Search Older Commits";
+"Search Commits" = "Search Commits";

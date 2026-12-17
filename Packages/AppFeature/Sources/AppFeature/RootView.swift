@@ -374,7 +374,9 @@ struct NewSessionSheet: View {
 struct CommitListView: View {
     @Bindable var model: RepositoryModel
     @State private var revisionText = ""
+    @State private var pathText = ""
     @FocusState private var revisionFocused: Bool
+    @FocusState private var searchFocused: Bool
 
     var body: some View {
         VStack(spacing: 0) {
@@ -390,6 +392,17 @@ struct CommitListView: View {
                 .labelsHidden()
                 .fixedSize()
                 .help(L("Show only commits with this review status"))
+            }
+            .padding([.horizontal, .top], 8)
+            HStack(spacing: 6) {
+                TextField(L("Search messages, authors and hashes"), text: $model.searchText)
+                    .textFieldStyle(.roundedBorder)
+                    .focused($searchFocused)
+                TextField(L("Path"), text: $pathText)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(maxWidth: 140)
+                    .onSubmit { Task { await model.show(path: pathText) } }
+                    .help(L("Show only commits that change this file or folder"))
             }
             .padding(8)
             Divider()
@@ -407,17 +420,28 @@ struct CommitListView: View {
                         CommitRow(commit: c, status: model.status(of: c)).tag(c.oid)
                             .onAppear { if c.oid == model.commits.last?.oid { Task { await model.loadMore() } } }
                     }
-                    if model.loadingMore { ProgressView().frame(maxWidth: .infinity) }
+                    if model.loadingMore {
+                        ProgressView().frame(maxWidth: .infinity)
+                    } else if model.hasMore, !model.searchText.isEmpty || model.statusFilter != nil {
+                        Button(L("Search Older Commits")) { Task { await model.loadMore() } }
+                            .frame(maxWidth: .infinity)
+                    }
                 }
                 .listStyle(.inset)
                 .overlay {
                     if model.visibleCommits.isEmpty && !model.loadingMore {
-                        ContentUnavailableView(L("No commits"), systemImage: "tray")
+                        if model.searchText.isEmpty {
+                            ContentUnavailableView(L("No commits"), systemImage: "tray")
+                        } else {
+                            ContentUnavailableView.search(text: model.searchText)
+                        }
                     }
                 }
             }
         }
         .onChange(of: model.revision) { _, r in revisionText = r == "HEAD" ? "" : r }
+        .onChange(of: model.pathFilter) { _, p in pathText = p }
+        .onReceive(NotificationCenter.default.publisher(for: .zddFocusSearch)) { _ in searchFocused = true }
         .onReceive(NotificationCenter.default.publisher(for: .zddFocusRevision)) { _ in revisionFocused = true }
     }
 }
@@ -425,6 +449,8 @@ struct CommitListView: View {
 extension Notification.Name {
     /// ⇧⌘R: focus the revision field to choose what to compare.
     static let zddFocusRevision = Notification.Name("zddFocusRevision")
+    /// ⌥⌘F: focus the commit search field.
+    static let zddFocusSearch = Notification.Name("zddFocusSearch")
 }
 
 struct CommitRow: View {

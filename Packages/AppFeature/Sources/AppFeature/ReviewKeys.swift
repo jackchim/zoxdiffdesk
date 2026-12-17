@@ -58,6 +58,8 @@ public struct AppCommands: Commands {
         CommandMenu(L("Go")) {
             Button(L("Choose Range…")) { NotificationCenter.default.post(name: .zddFocusRevision, object: nil) }
                 .keyboardShortcut("r", modifiers: [.command, .shift])
+            Button(L("Search Commits")) { NotificationCenter.default.post(name: .zddFocusSearch, object: nil) }
+                .keyboardShortcut("f", modifiers: [.command, .option])
             Button(L("Reload History")) { Task { await model.show(revision: model.revision) } }
                 .keyboardShortcut("r")
                 .disabled(model.repository == nil)
