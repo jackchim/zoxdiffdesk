@@ -62,3 +62,33 @@ decided how the benchmarks run until then, 2026-12-17.
 - **M2-26 machine check** (`Tools/bench-machine-check.sh`) prints the §8 conditions (power, low
   power mode, CPU speed limit, Spotlight, other apps) and the machine details. It reads only and
   changes no settings.
+
+## Commit list order: git's default order, not `--topo-order`
+Found by the first M2-07 benchmark run and decided by Claude, 2026-12-17.
+
+- **What the benchmark showed.** The first page of the log took about 6.9 s on the Linux
+  repository and 0.86 s on the Swift one (GitHub's shared Mac, indicative), against 8 ms on the
+  synthetic repositories. The whole log of 10,000 commits took about the same time, so nearly
+  all of it was git working before it printed anything.
+- **Cause.** `CLIGitBackend.log` passed `--topo-order`, as design plan §6 and appendix A.3 say.
+  With that option (and with `--date-order`) git walks the whole history before it prints the
+  first commit, unless it can use the generation numbers in a commit-graph file. A fresh clone
+  has no commit-graph file, and a shallow clone can't use one. Measured with git 2.43 on Linux:
+  the Swift shallow clone (114,371 commits) took 0.84 s for 200 commits with `--topo-order` and
+  0.02 s without, commit-graph or not; a full 100,000-commit linear history took 0.48 s with
+  `--topo-order` and no commit-graph, 0.02 s with one, and 0.02 s without the option either way.
+- **Decision.** The log uses git's default order (newest commit date first, streamed), for every
+  repository. The first page then costs the same whatever the size of the history, which is what
+  the 500-commit first page in §8 needs.
+- **Rejected: topological order only when a commit-graph is usable.** The order would change the
+  moment `git gc` writes the file, and `--skip` pages taken before and after would no longer
+  join up. One order everywhere is simpler to test.
+- **What it costs.** Default order follows commit dates, so in a history with clock skew a
+  parent can be listed above its child, and the commits of a side branch are interleaved with
+  the main line by date instead of being kept together. Neither matters to the list as it is
+  today; the lane graph (§6, simplified in 1.0) is not built yet. When it is, it either copes with
+  date order or asks for `--topo-order` only where `git commit-graph verify` shows it is cheap.
+- **Contract.** `GitBackend.log` keeps its signature, so C1 is unchanged; the order was never
+  part of the contract. The arguments now come from `CLIGitBackend.logArguments`, and
+  `BackendTests.logPagesStreamInDefaultOrder` checks that no ordering option comes back and that
+  pages of a merged history join up. docs/contracts.md lists this as a difference from the plan.

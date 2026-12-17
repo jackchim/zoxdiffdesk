@@ -48,6 +48,9 @@
    含状态、相似度、两个 blob 名、模式）和整段补丁字节（`storage`），行文本按字节区间引用，不复制。
    这是 M0-03 解析器的格式，零拷贝且能逐字节还原补丁（黄金测试依赖这一点）。
 3. **DiffLine.text**：规划是 `Substring`，实现是 `storage` 里的字节区间 `textRange`。原因同上：非 UTF-8 文件也能原样保留。
+4. **提交列表的顺序**（M2，2026-12-17）：规划 §6 和附录 A.3 的 `git log` 带 `--topo-order`，实现去掉了，按 git 默认顺序
+   （提交时间从新到旧，边遍历边输出）。原因：没有可用的 commit-graph 文件时（新克隆没有，浅克隆用不了），`--topo-order`
+   要先遍历全部历史才输出第一个提交，Linux 内核仓库首屏约 7 秒。方法签名不变，顺序从来不在契约里。详见 docs/M2-decisions.md。
 
 **新增可选字段（M2-06，按“只允许新增可选字段”的规则）**：`FileDiff.deferred: DeferredBody?` 和
 `DiffOptions.deferLargeBodies`（默认关闭）。打开后，超过 5,000 行改动或 2 MB 补丁的文件只保留 hunk 头和计数，

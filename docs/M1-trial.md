@@ -42,7 +42,7 @@ open build/DerivedData/Build/Products/Debug/ZoxDiffDesk.app
 - 并排视图左右两半各自截断长行，不能各自横向滚动。
 - 编码：`working-tree-encoding` 文件在 git 中按 UTF-8 存储，只有遇到非法 UTF-8 时才用属性里的编码，与设计 §6.2 第 3 条不同（见 docs/contracts.md）。
 - 性能数字都来自 CI 共享机器，波动很大；是否达标按 §8 在 M1 MacBook Air 上判定，尚未测。60 fps 滚动也待在 M1 Air 上确认。
-- 10 万提交仓库的首屏取决于仓库是否有 commit-graph 文件：没有时 `git log --topo-order` 要先遍历全部历史。
+- 10 万提交仓库的首屏取决于仓库是否有 commit-graph 文件：没有时 `git log --topo-order` 要先遍历全部历史。（M2 已改：提交列表改用 git 默认顺序，首屏不再依赖 commit-graph，见 docs/M2-decisions.md。）
 
 ## 记录问题
 

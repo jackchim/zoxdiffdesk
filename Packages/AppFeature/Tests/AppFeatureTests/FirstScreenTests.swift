@@ -92,9 +92,9 @@ struct FirstScreenTests {
                                         environment: ProcessInfo.processInfo.environment)
         #expect(r.status == 0, "\(String(decoding: r.stderr, as: UTF8.self))")
 
-        // `git log --topo-order` must walk the whole history before it prints the first commit
-        // unless the repository has a commit-graph file (git gc writes one in most clones), so
-        // the first screen is measured both ways and git's own share is printed.
+        // The log runs in git's default order, which streams; `--topo-order` would walk the whole
+        // history first whenever git can't use a commit-graph file (docs/M2-decisions.md). The
+        // first screen is measured with and without one, and git's own share is printed.
         let clock = ContinuousClock()
         var launch = try Launch(env: try AppEnvironment())
         for graph in [false, true] {
@@ -103,7 +103,7 @@ struct FirstScreenTests {
                 launch = try Launch(env: try AppEnvironment())
             }
             let logStart = clock.now
-            _ = try repo.run(["log", "-z", "--format=%H", "--topo-order", "--max-count=\(RepositoryModel.pageSize)", "HEAD", "--"])
+            _ = try repo.run(CLIGitBackend.logArguments(["HEAD"], paths: [], skip: 0, limit: RepositoryModel.pageSize))
             let gitMS = Self.ms(clock.now - logStart)
 
             let start = clock.now

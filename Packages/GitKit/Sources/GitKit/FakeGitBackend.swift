@@ -11,7 +11,7 @@ public struct FakeGitBackend: GitBackend {
     }
 
     public var info: RepositoryInfo
-    /// Newest first, in the order `log` returns them (topological).
+    /// Newest first, in the order `log` returns them (git's default order).
     public var commits: [Commit]
     public var diffs: [DiffKey: [FileDiff]]
     public var unstaged: [FileDiff]

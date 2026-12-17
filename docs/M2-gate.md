@@ -17,7 +17,7 @@ CI：分支 `claude/project-thread-jg5m89`，`ci.yml` 四个任务（golden、Li
 | M2-04 | 锚点重定位 | 完成，属性测试成功率达标 |
 | M2-05 | 按文件暂存 | 完成，负责人已审查代码（12-17 通过） |
 | M2-06 | 大文件 | 完成，50 MB 提交单独测试 |
-| M2-07 | 夜间基准 CI | 基准仓库集和夜间工作流 `bench.yml` 已建好，暂在 GitHub 共享 Mac 上跑，**数字只作参考**：超过 7 天中位数 10% 时标出，2 倍才失败。负责人 12-17 决定基准机暂不定 |
+| M2-07 | 夜间基准 CI | 基准仓库集和夜间工作流 `bench.yml` 已建好，暂在 GitHub 共享 Mac 上跑，**数字只作参考**：超过 7 天中位数 10% 时标出，2 倍才失败。负责人 12-17 决定基准机暂不定。第一次运行发现大仓库首屏慢（Linux 约 7 秒），原因是 `--topo-order`，已改为 git 默认顺序 |
 | M2-08 | 滚动卡顿（Instruments） | **需要真机**：在 M1 Air 上用 Instruments 的 Animation Hitches 看 2 万行滚动 |
 | M2-09 | 自动刷新 | 完成，US-10 测试 |
 | M2-10 | 工作区视图与暂存 | 完成，US-11 测试 |
@@ -47,4 +47,4 @@ CI：分支 `claude/project-thread-jg5m89`，`ci.yml` 四个任务（golden、Li
 
 ## 3. Claude 做的评审决定
 
-见 `docs/M2-decisions.md`（M2-17 自动换行、M2-19 测试方案、M2-07/M2-26 无基准机时的基准方案），以及 `Design/hifi/README.md`。
+见 `docs/M2-decisions.md`（M2-17 自动换行、M2-19 测试方案、M2-07/M2-26 无基准机时的基准方案、提交列表改用 git 默认顺序），以及 `Design/hifi/README.md`。

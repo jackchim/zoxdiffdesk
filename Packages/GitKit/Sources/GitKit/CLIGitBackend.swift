@@ -50,11 +50,22 @@ public struct CLIGitBackend: GitBackend {
 
     public func log(_ revs: [String], paths: [String] = [], skip: Int = 0, limit: Int = 500) async throws -> [Commit] {
         for r in revs { try Self.checkRevision(r) }
-        var args = ["log", "-z", "--format=\(Self.logFormat)", "--topo-order",
+        return try LogParser.parse(try await runner.run(Self.logArguments(revs, paths: paths, skip: skip, limit: limit)))
+    }
+
+    /// Arguments for one page of `log`, in git's default order (newest commit date first).
+    ///
+    /// No `--topo-order` or `--date-order`: both make git walk the whole history before it
+    /// prints the first commit unless it can use a commit-graph file, which a fresh clone lacks
+    /// and a shallow clone can't use. The default order streams, so the first page costs the
+    /// same in a repository of any size; it is fixed for a given set of refs, so `--skip`
+    /// pages join up (docs/M2-decisions.md).
+    public static func logArguments(_ revs: [String], paths: [String], skip: Int, limit: Int) -> [String] {
+        var args = ["log", "-z", "--format=\(logFormat)",
                     "--skip=\(skip)", "--max-count=\(limit)", "--end-of-options"]
         args += revs.isEmpty ? ["HEAD"] : revs
         args += ["--"] + paths
-        return try LogParser.parse(try await runner.run(args))
+        return args
     }
 
     public func refs() async throws -> [Ref] {

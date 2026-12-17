@@ -63,6 +63,35 @@ struct BackendTests {
         #expect(paged.map(\.oid) == [log[1].oid])
     }
 
+    /// The log streams in git's default order: no ordering option that makes git walk the whole
+    /// history first, and pages of a merged history join up with no gaps or repeats.
+    @Test func logPagesStreamInDefaultOrder() async throws {
+        let args = CLIGitBackend.logArguments(["HEAD"], paths: [], skip: 0, limit: 200)
+        #expect(!args.contains("--topo-order") && !args.contains("--date-order"))
+
+        let repo = try TestRepo()
+        try repo.write("a", "0\n"); try repo.commit("base")
+        try repo.run(["checkout", "-q", "-b", "side"])
+        try repo.write("b", "1\n"); try repo.commit("side 1")
+        try repo.run(["checkout", "-q", "-"])
+        try repo.write("a", "1\n"); try repo.commit("main 1")
+        try repo.run(["checkout", "-q", "side"])
+        try repo.write("b", "2\n"); try repo.commit("side 2")
+        try repo.run(["checkout", "-q", "-"])
+        try repo.write("a", "2\n"); try repo.commit("main 2")
+        try repo.run(["merge", "-q", "--no-ff", "-m", "merge side", "side"],
+                     env: ["GIT_AUTHOR_DATE": "1700009000 +0000", "GIT_COMMITTER_DATE": "1700009000 +0000"])
+        let b = try await backend(repo)
+        let all = try await b.log(["HEAD"], paths: [], skip: 0, limit: 100)
+        #expect(all.count == 6)
+        #expect(all.first?.subject == "merge side" && all.last?.subject == "base")
+        var paged: [Commit] = []
+        for skip in stride(from: 0, to: all.count, by: 2) {
+            paged += try await b.log(["HEAD"], paths: [], skip: skip, limit: 2)
+        }
+        #expect(paged.map(\.oid) == all.map(\.oid))
+    }
+
     @Test func refsResolveAndBlob() async throws {
         let repo = try TestRepo()
         try repo.write("f.txt", "hello\n")
