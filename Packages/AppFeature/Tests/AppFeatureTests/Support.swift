@@ -101,3 +101,21 @@ struct TestFailure: Error, CustomStringConvertible {
     var description: String
     init(_ d: String) { description = d }
 }
+
+/// Range sessions need the M2 backend features; the counter passes them through.
+extension CountingBackend: ExtendedGitBackend {
+    func untrackedFiles() async throws -> [GitPath] {
+        counter.hit("untracked")
+        return try await (inner as? any ExtendedGitBackend)?.untrackedFiles() ?? []
+    }
+    func untrackedDiff(_ paths: [GitPath], options: DiffOptions) -> AsyncThrowingStream<FileDiff, any Error> {
+        counter.hit("untrackedDiff")
+        guard let e = inner as? any ExtendedGitBackend else { return AsyncThrowingStream { $0.finish() } }
+        return e.untrackedDiff(paths, options: options)
+    }
+    func mergeBase(_ a: ObjectID, _ b: ObjectID) async throws -> ObjectID? {
+        counter.hit("mergeBase")
+        guard let e = inner as? any ExtendedGitBackend else { return nil }
+        return try await e.mergeBase(a, b)
+    }
+}

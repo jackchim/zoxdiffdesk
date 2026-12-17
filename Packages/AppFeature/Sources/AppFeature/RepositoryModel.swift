@@ -38,6 +38,13 @@ public final class RepositoryModel {
     public var statusFilter: ReviewStatus?
     public var selection: ObjectID? { didSet { if selection != oldValue { select() } } }
     public private(set) var review: CommitReview?
+    /// Range review sessions of the open repository, most recently used first (M2-03).
+    public private(set) var sessions: [ReviewSessionRecord] = []
+    /// The session `review` shows; nil while a single commit is shown.
+    public private(set) var activeSession: ReviewSessionRecord?
+    /// True when the head branch of the active session moved since it was last opened. Viewed
+    /// marks of files that changed no longer count (design plan §5.7).
+    public private(set) var sessionHeadMoved = false
 
     /// Unified or split, remembered across launches (US-04).
     public var layout: DisplayRowBuilder.Layout {
@@ -131,7 +138,9 @@ public final class RepositoryModel {
         repository = repo
         url = repo.url
         commits = []; statuses = [:]; refs = []; review = nil; selection = nil; revision = "HEAD"
+        sessions = []; activeSession = nil; sessionHeadMoved = false
         repoID = try? await store?.repository(identity: repo.identity, displayName: repo.displayName, path: repo.url.path)
+        await reloadSessions()
         recents.opened(RecentRepositories.Item(identity: repo.identity, displayName: repo.displayName,
                                                path: repo.url.path, openedAt: Date()))
         if let paths { try? recents.save(to: paths.recentRepositories) }
@@ -220,6 +229,7 @@ public final class RepositoryModel {
     // MARK: Review
 
     private func select() {
+        activeSession = nil; sessionHeadMoved = false
         guard let repo = repository, let oid = selection, let commit = commits.first(where: { $0.oid == oid }) else {
             review = nil; return
         }
@@ -235,5 +245,86 @@ public final class RepositoryModel {
         guard !list.isEmpty else { return }
         let i = list.firstIndex { $0.oid == selection } ?? (delta > 0 ? -1 : list.count)
         selection = list[max(0, min(list.count - 1, i + delta))].oid
+    }
+
+    // MARK: Review sessions (M2-03)
+
+    /// Short names of branches and tags, for choosing what a range review compares.
+    public var refNames: [String] {
+        let prefixes = ["refs/heads/", "refs/remotes/", "refs/tags/"]
+        var seen = Set<String>()
+        return refs.compactMap { ref -> String? in
+            guard !ref.name.hasSuffix("/HEAD"), let p = prefixes.first(where: { ref.name.hasPrefix($0) }) else { return nil }
+            let name = String(ref.name.dropFirst(p.count))
+            return seen.insert(name).inserted ? name : nil
+        }
+    }
+
+    private func reloadSessions() async {
+        guard let store, let repoID else { sessions = []; return }
+        sessions = (try? await store.sessions(repo: repoID)) ?? []
+    }
+
+    /// Opens the range review `base...head` (design plan §7.2): the changes on `head` since it
+    /// left `base`, which is what `git diff base...head` shows. The session is found by its ref
+    /// names, so reopening it after the branch moved keeps its comments and viewed marks.
+    public func openSession(base: String, head: String) async {
+        let base = base.trimmingCharacters(in: .whitespaces), head = head.trimmingCharacters(in: .whitespaces)
+        guard let repo = repository, !base.isEmpty, !head.isEmpty else { return }
+        guard let store, let repoID else { errorMessage = L("Review sessions need the review database."); return }
+        guard let backend = repo.backend as? any ExtendedGitBackend else {
+            errorMessage = L("This repository can't compare branches."); return
+        }
+        let gen = generation
+        do {
+            let baseOid = try await backend.resolve(base)
+            let headOid = try await backend.resolve(head)
+            guard let mergeBase = try await backend.mergeBase(baseOid, headOid) else {
+                guard gen == generation else { return }
+                errorMessage = L("“%@” and “%@” share no history.", base, head); return
+            }
+            guard let headCommit = try await backend.log([headOid.hex], paths: [], skip: 0, limit: 1).first else {
+                throw GitError.corrupt("no commit at \(headOid.hex)")
+            }
+            let found = try await store.session(repo: repoID, kind: .range, base: base, head: head)
+            let moved = found.headOid != nil && found.headOid != headOid.hex
+            try await store.recordOpened(base: mergeBase, head: headOid, session: found.id)
+            guard gen == generation else { return }
+            await reloadSessions()
+            let record = sessions.first { $0.id == found.id } ?? found
+            selection = nil
+            activeSession = record
+            sessionHeadMoved = moved
+            let r = CommitReview(session: record, head: headCommit, mergeBase: mergeBase, repo: repo, store: store,
+                                 repoID: repoID, layout: layout, author: author)
+            r.sessionStatusChanged = { [weak self] id, s in self?.sessionStatusDidChange(id, s) }
+            review = r
+            r.start()
+        } catch {
+            guard gen == generation else { return }
+            errorMessage = Self.message(for: error, url: repo.url)
+        }
+    }
+
+    /// Opens a saved session again.
+    public func open(session: ReviewSessionRecord) async {
+        await openSession(base: session.baseRef, head: session.headRef)
+    }
+
+    /// Deletes a session with its comments and viewed marks.
+    public func delete(session: ReviewSessionRecord) async {
+        guard let store else { return }
+        do { try await store.deleteSession(session.id) } catch {
+            errorMessage = String(describing: error); return
+        }
+        if activeSession?.id == session.id {
+            activeSession = nil; sessionHeadMoved = false; review = nil
+        }
+        await reloadSessions()
+    }
+
+    private func sessionStatusDidChange(_ id: Int64, _ status: ReviewStatus) {
+        if let i = sessions.firstIndex(where: { $0.id == id }) { sessions[i].status = status }
+        if activeSession?.id == id { activeSession?.status = status }
     }
 }

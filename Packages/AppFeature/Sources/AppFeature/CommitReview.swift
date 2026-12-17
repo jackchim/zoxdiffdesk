@@ -22,8 +22,12 @@ public final class CommitReview: DiffTableSource {
         public var text = ""
     }
 
+    /// The commit under review; for a session, the head commit.
     public let commit: Commit
+    /// The diff's old side: the first parent, or for a session the merge base.
     public let parent: ObjectID?
+    /// The range session this review shows (M2-03); nil for a single commit.
+    public let session: ReviewSessionRecord?
 
     public private(set) var files: [FileDiff] = []
     public private(set) var loading = true
@@ -77,6 +81,12 @@ public final class CommitReview: DiffTableSource {
     @ObservationIgnored private var encodingChoices: [String: String] = [:]
     @ObservationIgnored private var attributes: [String: String] = [:]
     @ObservationIgnored private var newSides: [Int: [ArraySlice<UInt8>]] = [:]
+    @ObservationIgnored private var oldSides: [Int: [ArraySlice<UInt8>]] = [:]
+    /// Session comments: the line each one is shown at now, after relocation (§5.6). A session
+    /// thread missing here is outdated.
+    @ObservationIgnored private var anchoredLines: [ThreadID: Int] = [:]
+    /// Called after the status of a session changes.
+    @ObservationIgnored var sessionStatusChanged: (@MainActor (Int64, ReviewStatus) -> Void)?
     @ObservationIgnored private var decorating: Task<Void, Never>?
     @ObservationIgnored private var loadTask: Task<Void, Never>?
     private let decoding = TextDecoding(preferredLanguage: Locale.preferredLanguages.first ?? "en")
@@ -88,8 +98,21 @@ public final class CommitReview: DiffTableSource {
          author: String, statusChanged: @escaping @MainActor (ObjectID, ReviewStatus) -> Void) {
         self.commit = commit
         parent = commit.parents.first
+        session = nil
         self.repo = repo; self.store = store; self.repoID = repoID; self.layout = layout
         self.author = author; self.statusChanged = statusChanged
+    }
+
+    /// A range session (M2-03): the diff from `mergeBase` to `head`, which is what
+    /// `git diff base...head` shows.
+    init(session: ReviewSessionRecord, head: Commit, mergeBase: ObjectID?, repo: OpenedRepository, store: ReviewStore?,
+         repoID: Int64?, layout: DisplayRowBuilder.Layout, author: String) {
+        commit = head
+        parent = mergeBase
+        self.session = session
+        self.repo = repo; self.store = store; self.repoID = repoID; self.layout = layout
+        self.author = author; self.statusChanged = { _, _ in }
+        status = session.status
     }
 
     // MARK: Loading
@@ -119,8 +142,12 @@ public final class CommitReview: DiffTableSource {
             }
             files = out
             if let store, let repoID {
-                status = try await store.status(repo: repoID, commit: commit.oid)
-                viewed = try await store.viewedFiles(repo: repoID, commit: commit.oid)
+                if let session {
+                    viewed = try await store.viewedFiles(session: session.id)
+                } else {
+                    status = try await store.status(repo: repoID, commit: commit.oid)
+                    viewed = try await store.viewedFiles(repo: repoID, commit: commit.oid)
+                }
                 encodingChoices = try await store.encodings(repo: repoID)
                 try await reloadThreads()
             }
@@ -163,11 +190,78 @@ public final class CommitReview: DiffTableSource {
 
     private func reloadThreads() async throws {
         guard let store, let repoID else { return }
-        threads = try await store.threads(repo: repoID, commit: commit.oid)
+        if let session {
+            threads = try await store.threads(session: session.id)
+        } else {
+            threads = try await store.threads(repo: repoID, commit: commit.oid)
+        }
         var c: [ThreadID: [CommentRecord]] = [:]
         for t in threads { if let id = t.id { c[id] = try await store.comments(thread: id) } }
         comments = c
         for id in c.keys { threadVersions[id, default: 0] += 1 }
+        if session != nil { await relocateThreads() }
+    }
+
+    // MARK: Session comments (M2-03, M2-04)
+
+    /// Finds where each session comment belongs in the files as they are now: at its stored
+    /// line if the fingerprint still matches, else at the nearest line that matches; with no
+    /// match, or when its file is no longer in the range, it is outdated (design plan §5.6).
+    private func relocateThreads() async {
+        var lines: [ThreadID: Int] = [:]
+        for t in threads {
+            guard let id = t.id, let f = fileIndex(path: t.path, side: t.side), files[f].deferred == nil,
+                  let text = await sideLines(f, t.side) else { continue }
+            switch AnchorFingerprint.relocate(hash: t.anchorHash, line: t.lineEnd, in: text) {
+            case .unchanged(let n), .moved(let n): lines[id] = n
+            case .outdated: break
+            }
+        }
+        anchoredLines = lines
+    }
+
+    /// The line a thread is shown at, or nil when it is outdated.
+    func anchorLine(_ t: ThreadRecord) -> Int? {
+        guard session != nil else { return t.lineEnd }
+        return t.id.flatMap { anchoredLines[$0] }
+    }
+
+    /// True for a session comment that no longer matches any line (shown only in the sidebar).
+    public func isOutdated(_ id: ThreadID) -> Bool {
+        guard session != nil, let t = thread(id) else { return false }
+        return anchorLine(t) == nil
+    }
+
+    /// Unresolved threads with at least one comment, by path and line (M2-11 sidebar).
+    public var unresolvedThreads: [ThreadRecord] {
+        threads.filter { t in !t.resolved && (t.id.flatMap { comments[$0] }?.isEmpty == false) }
+    }
+
+    /// The first comment of a thread, for summaries.
+    public func firstComment(_ id: ThreadID) -> CommentRecord? { comments[id]?.first }
+
+    /// Shows a thread: unfolds its file if needed and scrolls to it.
+    public func scroll(toThread id: ThreadID) {
+        guard let t = thread(id), let f = fileIndex(path: t.path, side: t.side) else { return }
+        if isViewed(f) { peeked.insert(f) } else { collapsed.remove(f) }
+        rebuild()
+        if let row = rows.firstIndex(of: .thread(id)) {
+            scroll(toRow: row)
+            currentFile = f
+        } else {
+            scroll(toFile: f)
+        }
+    }
+
+    /// All lines of one side of a file: the new blob, or the old one.
+    func sideLines(_ f: Int, _ side: DiffSide) async -> [ArraySlice<UInt8>]? {
+        if side == .new { return await newSide(f) }
+        if let s = oldSides[f] { return s }
+        guard let raw = files[f].raw, let oid = ObjectID(hex: raw.oldOID), !oid.isZero,
+              let data = try? await repo.backend.blob(oid) else { return nil }
+        let lines = ContextExpansion.lines(of: Array(data))
+        oldSides[f] = lines
+        return lines
     }
 
     // MARK: Rows
@@ -192,8 +286,9 @@ public final class CommitReview: DiffTableSource {
     func anchorMap() -> [ThreadAnchor: [ThreadID]] {
         var out: [ThreadAnchor: [ThreadID]] = [:]
         for t in threads {
-            guard let id = t.id, (comments[id]?.isEmpty == false), let f = fileIndex(path: t.path, side: t.side) else { continue }
-            out[ThreadAnchor(file: f, side: t.side, line: t.lineEnd), default: []].append(id)
+            guard let id = t.id, (comments[id]?.isEmpty == false), let f = fileIndex(path: t.path, side: t.side),
+                  let line = anchorLine(t) else { continue }
+            out[ThreadAnchor(file: f, side: t.side, line: line), default: []].append(id)
         }
         for (id, d) in drafts.sorted(by: { $0.key > $1.key }) {
             out[ThreadAnchor(file: d.file, side: d.side, line: d.lines.upperBound), default: []].append(id)
@@ -202,10 +297,13 @@ public final class CommitReview: DiffTableSource {
     }
 
     func fileIndex(path: String, side: DiffSide) -> Int? {
-        files.indices.first { i in
+        let match = files.indices.first { i in
             let raw = files[i].raw
             return (side == .old ? raw?.oldPath.description : raw?.newPath.description) == path
         }
+        // Comments on the old side of a renamed file were saved under its new path before M2-03.
+        if match == nil, side == .old { return files.indices.first { files[$0].raw?.newPath.description == path } }
+        return match
     }
 
     func rebuild() {
@@ -318,7 +416,13 @@ public final class CommitReview: DiffTableSource {
         let p = path(f)
         let blob = files[f].raw.flatMap { ObjectID(hex: $0.newOID) }
         if let store, let repoID {
-            do { try await store.setViewed(on, repo: repoID, commit: commit.oid, path: p, blob: blob) } catch {
+            do {
+                if let session {
+                    try await store.setViewed(on, session: session.id, path: p, blob: blob)
+                } else {
+                    try await store.setViewed(on, repo: repoID, commit: commit.oid, path: p, blob: blob)
+                }
+            } catch {
                 errorMessage = String(describing: error); return
             }
         }
@@ -332,12 +436,16 @@ public final class CommitReview: DiffTableSource {
 
     public func setStatus(_ s: ReviewStatus) async {
         if let store, let repoID {
-            do { try await store.setStatus(s, repo: repoID, commit: commit.oid) } catch {
+            do {
+                if let session { try await store.setStatus(s, session: session.id) } else {
+                    try await store.setStatus(s, repo: repoID, commit: commit.oid)
+                }
+            } catch {
                 errorMessage = String(describing: error); return
             }
         }
         status = s
-        statusChanged(commit.oid, s)
+        if let session { sessionStatusChanged?(session.id, s) } else { statusChanged(commit.oid, s) }
     }
 
     // MARK: Navigation
@@ -400,10 +508,11 @@ public final class CommitReview: DiffTableSource {
     /// Comments saved on lines that were revealed by expanding need those lines shown again.
     private func revealThreadLines() async {
         for t in threads {
-            guard let f = fileIndex(path: t.path, side: t.side), files[f].deferred == nil else { continue }
+            guard let f = fileIndex(path: t.path, side: t.side), files[f].deferred == nil,
+                  let line = anchorLine(t) else { continue }
             for _ in 0..<4 {
                 let gaps = DisplayRowBuilder().gaps(in: files[f])
-                guard let g = gaps.first(where: { (t.side == .old ? $0.old : $0.new).contains(t.lineEnd) }),
+                guard let g = gaps.first(where: { (t.side == .old ? $0.old : $0.new).contains(line) }),
                       let side = await newSide(f) else { break }
                 files[f] = ContextExpansion.expand(files[f], gap: g, direction: .all, newSide: side)
             }
@@ -465,12 +574,21 @@ public final class CommitReview: DiffTableSource {
         guard let d = drafts[id] else { return }
         let body = d.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !body.isEmpty else { return }
-        let thread = NewThread(commit: commit.oid, path: path(d.file), side: d.side, lines: d.lines,
-                               anchorHash: AnchorFingerprint.hash(file: files[d.file], side: d.side, line: d.lines.upperBound),
-                               body: body, author: author)
+        // Sessions relocate against whole files, so their fingerprint is taken from the file.
+        var hash = AnchorFingerprint.hash(file: files[d.file], side: d.side, line: d.lines.upperBound)
+        if session != nil, let text = await sideLines(d.file, d.side) {
+            hash = AnchorFingerprint.hash(lines: text, line: d.lines.upperBound)
+        }
+        let p = d.side == .old ? (files[d.file].raw?.oldPath.description ?? path(d.file)) : path(d.file)
+        let thread = NewThread(commit: commit.oid, path: p, side: d.side, lines: d.lines,
+                               anchorHash: hash, body: body, author: author)
         if let store, let repoID {
             do {
-                _ = try await store.addThread(thread, repo: repoID)
+                if let session {
+                    _ = try await store.addThread(thread, repo: repoID, session: session.id, base: parent)
+                } else {
+                    _ = try await store.addThread(thread, repo: repoID)
+                }
                 try await reloadThreads()
             } catch {
                 errorMessage = String(describing: error); return

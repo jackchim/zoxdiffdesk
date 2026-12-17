@@ -154,6 +154,7 @@ public enum RootActions {
 /// Recent repositories, then the open repository's branches and tags.
 struct SidebarView: View {
     @Bindable var model: RepositoryModel
+    @State private var newSession = false
 
     private func refs(_ prefix: String) -> [Ref] {
         model.refs.filter { $0.name.hasPrefix(prefix) && !$0.name.hasSuffix("/HEAD") }
@@ -182,12 +183,40 @@ struct SidebarView: View {
                 }
             }
             if model.repository != nil {
+                sessionSection
+                if let review = model.review, !review.unresolvedThreads.isEmpty {
+                    UnresolvedSection(review: review)
+                }
                 refSection(L("Branches"), prefix: "refs/heads/", icon: "arrow.triangle.branch")
                 refSection(L("Remote Branches"), prefix: "refs/remotes/", icon: "network")
                 refSection(L("Tags"), prefix: "refs/tags/", icon: "tag")
             }
         }
         .listStyle(.sidebar)
+        .sheet(isPresented: $newSession) { NewSessionSheet(model: model) }
+    }
+
+    /// Range reviews of this repository (M2-03, M2-11).
+    private var sessionSection: some View {
+        Section(L("Review Sessions")) {
+            Button { newSession = true } label: { Label(L("New Range Review…"), systemImage: "plus") }
+                .buttonStyle(.plain)
+                .help(L("Review every change on a branch since it left another, like a pull request"))
+            ForEach(model.sessions) { s in
+                Button { Task { await model.open(session: s) } } label: {
+                    HStack(spacing: 6) {
+                        Label(s.title, systemImage: "arrow.triangle.pull").lineLimit(1)
+                        Spacer(minLength: 4)
+                        if s.status != .unreviewed { StatusBadge(status: s.status) }
+                    }
+                }
+                .buttonStyle(.plain)
+                .fontWeight(model.activeSession?.id == s.id ? .semibold : .regular)
+                .contextMenu {
+                    Button(L("Delete Session"), role: .destructive) { Task { await model.delete(session: s) } }
+                }
+            }
+        }
     }
 
     @ViewBuilder private func refSection(_ title: String, prefix: String, icon: String) -> some View {
@@ -203,6 +232,80 @@ struct SidebarView: View {
                     .fontWeight(model.revision == name ? .semibold : .regular)
                 }
             }
+        }
+    }
+}
+
+/// Unresolved comments of what is shown, with their place; a click shows the comment (M2-11).
+struct UnresolvedSection: View {
+    let review: CommitReview
+
+    var body: some View {
+        Section(L("Unresolved Comments (%d)", review.unresolvedThreads.count)) {
+            ForEach(review.unresolvedThreads, id: \.id) { t in
+                if let id = t.id {
+                    Button { review.scroll(toThread: id) } label: { row(t, id: id) }
+                        .buttonStyle(.plain)
+                        .disabled(review.isOutdated(id))
+                }
+            }
+        }
+    }
+
+    private func row(_ t: ThreadRecord, id: ThreadID) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 4) {
+                Text("\((t.path as NSString).lastPathComponent):\(review.anchorLine(t) ?? t.lineEnd)")
+                    .font(.caption.monospaced()).lineLimit(1)
+                if review.isOutdated(id) {
+                    Text(L("Outdated")).font(.caption2.weight(.semibold)).foregroundStyle(.orange)
+                        .help(L("The lines this comment was on changed; it is kept here."))
+                }
+            }
+            Text(review.firstComment(id)?.bodyMd ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(2)
+        }
+        .help(t.path)
+    }
+}
+
+/// Chooses `base` and `head` for a new range review.
+struct NewSessionSheet: View {
+    let model: RepositoryModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var base = ""
+    @State private var head = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(L("New Range Review")).font(.headline)
+            Text(L("Shows the changes on the head branch since it left the base, as a pull request would."))
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Form {
+                Picker(L("Base"), selection: $base) {
+                    ForEach(model.refNames, id: \.self) { Text($0).tag($0) }
+                }
+                Picker(L("Head"), selection: $head) {
+                    ForEach(model.refNames, id: \.self) { Text($0).tag($0) }
+                }
+            }
+            HStack {
+                Spacer()
+                Button(L("Cancel"), role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(L("Start Review")) {
+                    let b = base, h = head
+                    dismiss()
+                    Task { await model.openSession(base: b, head: h) }
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(base.isEmpty || head.isEmpty || base == head)
+            }
+        }
+        .padding(20)
+        .frame(width: 380)
+        .onAppear {
+            let names = model.refNames
+            base = ["main", "master", "trunk", "develop"].first(where: names.contains) ?? names.first ?? ""
+            head = names.first { $0 != base } ?? ""
         }
     }
 }

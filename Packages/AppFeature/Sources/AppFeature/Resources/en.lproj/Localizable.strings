@@ -98,3 +98,26 @@
 "“%@” is not a git repository." = "“%@” is not a git repository.";
 "…and %d more" = "…and %d more";
 "Choose Range…" = "Choose Range…";
+
+/* Review sessions (M2-03, M2-11) */
+"Review sessions need the review database." = "Review sessions need the review database.";
+"This repository can't compare branches." = "This repository can't compare branches.";
+"“%@” and “%@” share no history." = "“%@” and “%@” share no history.";
+"Can't show this range" = "Can't show this range";
+"This range changes no files." = "This range changes no files.";
+"Changes on %@ since it left %@" = "Changes on %@ since it left %@";
+"head %@" = "head %@";
+"merge base %@" = "merge base %@";
+"%@ has new commits since you last opened this review. Files that changed are no longer marked viewed." = "%@ has new commits since you last opened this review. Files that changed are no longer marked viewed.";
+"Review Sessions" = "Review Sessions";
+"New Range Review…" = "New Range Review…";
+"Review every change on a branch since it left another, like a pull request" = "Review every change on a branch since it left another, like a pull request";
+"Delete Session" = "Delete Session";
+"Unresolved Comments (%d)" = "Unresolved Comments (%d)";
+"Outdated" = "Outdated";
+"The lines this comment was on changed; it is kept here." = "The lines this comment was on changed; it is kept here.";
+"New Range Review" = "New Range Review";
+"Shows the changes on the head branch since it left the base, as a pull request would." = "Shows the changes on the head branch since it left the base, as a pull request would.";
+"Base" = "Base";
+"Head" = "Head";
+"Start Review" = "Start Review";

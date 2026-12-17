@@ -98,3 +98,26 @@
 "“%@” is not a git repository." = "“%@”不是 git 仓库。";
 "…and %d more" = "…还有 %d 项";
 "Choose Range…" = "选择比较范围…";
+
+/* Review sessions (M2-03, M2-11) */
+"Review sessions need the review database." = "评审会话需要评审数据库。";
+"This repository can't compare branches." = "这个仓库无法比较分支。";
+"“%@” and “%@” share no history." = "“%@”和“%@”没有共同的历史。";
+"Can't show this range" = "无法显示这个范围";
+"This range changes no files." = "这个范围没有改动任何文件。";
+"Changes on %@ since it left %@" = "%1$@ 从 %2$@ 分出后的改动";
+"head %@" = "head %@";
+"merge base %@" = "合并基点 %@";
+"%@ has new commits since you last opened this review. Files that changed are no longer marked viewed." = "上次打开这次评审后，%@ 有了新提交。有变化的文件不再算作已看过。";
+"Review Sessions" = "评审会话";
+"New Range Review…" = "新建范围评审…";
+"Review every change on a branch since it left another, like a pull request" = "像拉取请求一样，评审一个分支从另一个分支分出后的全部改动";
+"Delete Session" = "删除会话";
+"Unresolved Comments (%d)" = "未解决的评论（%d）";
+"Outdated" = "已过时";
+"The lines this comment was on changed; it is kept here." = "这条评论所在的行已经改变，评论保留在这里。";
+"New Range Review" = "新建范围评审";
+"Shows the changes on the head branch since it left the base, as a pull request would." = "像拉取请求那样，显示 head 分支从 base 分出后的改动。";
+"Base" = "Base";
+"Head" = "Head";
+"Start Review" = "开始评审";

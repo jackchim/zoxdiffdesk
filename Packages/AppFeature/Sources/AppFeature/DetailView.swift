@@ -14,16 +14,21 @@ struct DetailView: View {
     var body: some View {
         if let review = model.review {
             VStack(spacing: 0) {
-                CommitHeader(review: review)
+                if let session = review.session {
+                    SessionHeader(review: review, session: session, headMoved: model.sessionHeadMoved)
+                } else {
+                    CommitHeader(review: review)
+                }
                 Divider()
                 if let message = review.errorMessage {
-                    ContentUnavailableView(L("Can't show this commit"), systemImage: "exclamationmark.triangle",
-                                           description: Text(message))
+                    ContentUnavailableView(review.session == nil ? L("Can't show this commit") : L("Can't show this range"),
+                                           systemImage: "exclamationmark.triangle", description: Text(message))
                 } else if review.loading {
                     ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if review.files.isEmpty {
                     ContentUnavailableView(L("No changes"), systemImage: "doc",
-                                           description: Text(L("This commit changes no files.")))
+                                           description: Text(review.session == nil ? L("This commit changes no files.")
+                                                                                   : L("This range changes no files.")))
                 } else {
                     HSplitView {
                         if model.showFileTree {
@@ -109,6 +114,55 @@ struct CommitHeader: View {
         case .changesRequested: "  ⌥R"
         default: ""
         }
+    }
+}
+
+/// A range session (M2-03): what is compared, the commits it was opened at, status and progress.
+struct SessionHeader: View {
+    let review: CommitReview
+    let session: ReviewSessionRecord
+    let headMoved: Bool
+
+    var body: some View {
+        let progress = review.progress
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Label(session.title, systemImage: "arrow.triangle.pull").font(.title3.weight(.semibold))
+                    .textSelection(.enabled)
+                Spacer()
+                Menu {
+                    ForEach(ReviewStatus.allCases, id: \.self) { s in
+                        Button(StatusBadge.title(s)) { Task { await review.setStatus(s) } }
+                    }
+                } label: {
+                    StatusBadge(status: review.status)
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .help(L("Review status (⌥A approve, ⌥R request changes)"))
+            }
+            HStack(spacing: 10) {
+                Text(L("Changes on %@ since it left %@", session.headRef, session.baseRef))
+                Text(L("head %@", String(review.commit.oid.hex.prefix(8)))).font(.caption.monospaced())
+                if let base = review.parent {
+                    Text(L("merge base %@", String(base.hex.prefix(8)))).font(.caption.monospaced())
+                }
+                Spacer()
+                if progress.total > 0 {
+                    Text(L("%d/%d viewed", progress.viewed, progress.total)).monospacedDigit()
+                    ProgressView(value: Double(progress.viewed), total: Double(progress.total)).frame(width: 80)
+                }
+            }
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            if headMoved {
+                Label(L("%@ has new commits since you last opened this review. Files that changed are no longer marked viewed.",
+                        session.headRef), systemImage: "arrow.clockwise")
+                    .font(.callout).foregroundStyle(.orange)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
     }
 }
 
