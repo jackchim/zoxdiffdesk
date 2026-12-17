@@ -14,6 +14,15 @@ public protocol ExtendedGitBackend: GitBackend {
     /// The best common ancestor of two commits (`git merge-base`), or `nil` when the histories
     /// are unrelated. A range review `base...head` is the diff from this commit to `head` (M2-03).
     func mergeBase(_ a: ObjectID, _ b: ObjectID) async throws -> ObjectID?
+    /// Commits whose parents are not in a shallow clone (the `shallow` file); empty for a full
+    /// clone. git lists them without parents, so their diff is a root diff (§4.8).
+    func shallowBoundary() async throws -> Set<ObjectID>
+    /// The paths a diff touches, read from the trees alone (no rename detection), so it works
+    /// when blobs are missing or damaged (§4.8, partial clones).
+    func changedPaths(from parent: ObjectID?, to commit: ObjectID) async throws -> [GitPath]
+    /// `diff(from:to:options:)` limited to literal paths, so one unreadable file does not hide
+    /// the others.
+    func diff(from parent: ObjectID?, to commit: ObjectID, options: DiffOptions, paths: [GitPath]) -> AsyncThrowingStream<FileDiff, any Error>
 }
 
 extension CLIGitBackend: ExtendedGitBackend {
@@ -32,6 +41,32 @@ extension CLIGitBackend: ExtendedGitBackend {
         default:
             throw GitError.failed(status: r.status, stderr: r.stderr, arguments: ["merge-base", a.hex, b.hex])
         }
+    }
+
+    public func shallowBoundary() async throws -> Set<ObjectID> {
+        let info = try await repositoryInfo()
+        guard info.isShallow else { return [] }
+        let file = info.commonDir.appendingPathComponent("shallow")
+        guard let data = FileManager.default.contents(atPath: file.path) else { return [] }
+        return Set(String(decoding: data, as: UTF8.self).split(separator: "\n").compactMap { ObjectID(hex: String($0)) })
+    }
+
+    public func changedPaths(from parent: ObjectID?, to commit: ObjectID) async throws -> [GitPath] {
+        var a = ["diff-tree", "-r", "-z", "--no-commit-id", "--name-only", "--no-renames", "--no-ext-diff"]
+        if let p = parent { a += [p.hex, commit.hex] } else { a += ["--root", commit.hex] }
+        a.append("--")
+        let out = try await runner.run(a)
+        return out.split(separator: 0).map { GitPath(bytes: Array($0)) }
+    }
+
+    public func diff(from parent: ObjectID?, to commit: ObjectID, options: DiffOptions,
+                     paths: [GitPath]) -> AsyncThrowingStream<FileDiff, any Error> {
+        // `:(literal)` keeps names with `*` or `[` from being read as patterns. A name that is
+        // not UTF-8 cannot be passed as an argument; it is left out and reported missing.
+        let specs = paths.compactMap { $0.utf8String.map { ":(literal)" + $0 } }
+        guard !specs.isEmpty else { return AsyncThrowingStream { $0.finish() } }
+        return parsedStream(Self.diffTreeArguments(from: parent, to: commit, options: options) + specs,
+                            deferring: options.deferLargeBodies ? .standard : nil)
     }
 
     public func untrackedFiles() async throws -> [GitPath] {

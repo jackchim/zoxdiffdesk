@@ -32,6 +32,27 @@ public final class CommitReview: DiffTableSource {
     public private(set) var files: [FileDiff] = []
     public private(set) var loading = true
     public private(set) var errorMessage: String?
+    /// Why the diff could not be read, with what to do (M2-23); set with `errorMessage`.
+    public private(set) var problem: Problem?
+    /// A file of this diff that git could not read; the others are shown (§4.8: a local failure
+    /// does not spread).
+    public struct UnreadableFile: Hashable, Sendable {
+        public var path: String
+        public var problem: Problem
+    }
+    public private(set) var unreadableFiles: [UnreadableFile] = []
+    /// The commit is at the edge of a shallow clone: its parents are not here, so it is shown
+    /// as a root commit (§4.8).
+    public var isShallowBoundary = false
+    /// Why the last change could not be saved (§4.8 "数据库忙或磁盘已满"). What was typed stays
+    /// on screen and is saved again by itself.
+    public private(set) var saveProblem: Problem?
+    /// A write that failed and is tried again.
+    enum PendingWrite: Hashable { case draft(ThreadID), reply(ThreadID), edit(Int64) }
+    @ObservationIgnored private var pendingWrites: [PendingWrite] = []
+    @ObservationIgnored private var retryTask: Task<Void, Never>?
+    /// How long to wait before saving again after the disk was full or the database busy.
+    static var saveRetryInterval: Duration = .seconds(5)
     public var layout: DisplayRowBuilder.Layout { didSet { if layout != oldValue { rebuild() } } }
     /// File tree filter (substring or glob).
     public var filter = "" { didSet { tree = FileTree(files: files, filter: filter) } }
@@ -151,8 +172,14 @@ public final class CommitReview: DiffTableSource {
             var out: [FileDiff] = []
             diffCalls += 1
             // Large files arrive with only their hunk headers; "load diff" parses them (§6.2).
-            for try await f in repo.backend.diff(from: parent, to: commit.oid, options: options) {
-                out.append(f)
+            do {
+                for try await f in repo.backend.diff(from: parent, to: commit.oid, options: options) {
+                    out.append(f)
+                }
+            } catch let e as GitError where e.isObjectLevel {
+                // A missing or damaged object: read the files one by one so only its file fails.
+                guard let ext = repo.backend as? any ExtendedGitBackend else { throw e }
+                (out, unreadableFiles) = try await readFileByFile(ext)
             }
             files = out
             if let store, let repoID {
@@ -175,10 +202,40 @@ public final class CommitReview: DiffTableSource {
             await revealThreadLines()
             rebuild()
         } catch {
-            errorMessage = String(describing: error)
+            let p = ProblemGuide.problem(for: error, url: repo.url)
+            problem = p
+            errorMessage = p.message
         }
         loading = false
         startDecorating()
+    }
+
+    /// The diff path by path, in batches; a batch that fails is read one path at a time.
+    private func readFileByFile(_ ext: any ExtendedGitBackend) async throws -> ([FileDiff], [UnreadableFile]) {
+        let paths = try await ext.changedPaths(from: parent, to: commit.oid)
+        var out: [FileDiff] = [], bad: [UnreadableFile] = []
+        func read(_ batch: [GitPath]) async throws -> [FileDiff] {
+            var got: [FileDiff] = []
+            for try await f in ext.diff(from: parent, to: commit.oid, options: options, paths: batch) { got.append(f) }
+            return got
+        }
+        var start = 0
+        while start < paths.count {
+            let batch = Array(paths[start..<min(start + 50, paths.count)])
+            start += batch.count
+            do {
+                out += try await read(batch)
+            } catch let e as GitError where e.isObjectLevel {
+                for p in batch {
+                    do {
+                        out += try await read([p])
+                    } catch let e as GitError where e.isObjectLevel {
+                        bad.append(UnreadableFile(path: p.description, problem: ProblemGuide.problem(for: e, url: repo.url)))
+                    }
+                }
+            }
+        }
+        return (out, bad)
     }
 
     /// Folds lock files and `linguist-generated` files (design plan §7.3). The repository's
@@ -443,7 +500,7 @@ public final class CommitReview: DiffTableSource {
                       files[f].raw == file.raw else { return }
                 files[f] = loaded
             } catch {
-                errorMessage = String(describing: error)
+                saveProblem = ProblemGuide.problem(for: error, url: repo.url)
                 return
             }
         }
@@ -462,15 +519,17 @@ public final class CommitReview: DiffTableSource {
         guard f < files.count else { return }
         let p = path(f)
         let blob = files[f].raw.flatMap { ObjectID(hex: $0.newOID) }
-        if let store, let repoID {
+        if let store {
             do {
+                // A read-only database that has never seen this repository can't take it.
+                guard let repoID else { throw StoreFailure.readOnly }
                 if let session {
                     try await store.setViewed(on, session: session.id, path: p, blob: blob)
                 } else {
                     try await store.setViewed(on, repo: repoID, commit: commit.oid, path: p, blob: blob)
                 }
             } catch {
-                errorMessage = String(describing: error); return
+                saveFailed(error); return
             }
         }
         if on { viewed[p] = .some(blob?.hex) } else { viewed[p] = nil }
@@ -483,13 +542,15 @@ public final class CommitReview: DiffTableSource {
     }
 
     public func setStatus(_ s: ReviewStatus) async {
-        if let store, let repoID {
+        if let store {
             do {
+                // A read-only database that has never seen this repository can't take it.
+                guard let repoID else { throw StoreFailure.readOnly }
                 if let session { try await store.setStatus(s, session: session.id) } else {
                     try await store.setStatus(s, repo: repoID, commit: commit.oid)
                 }
             } catch {
-                errorMessage = String(describing: error); return
+                saveFailed(error); return
             }
         }
         status = s
@@ -620,7 +681,7 @@ public final class CommitReview: DiffTableSource {
         let p = path(f)
         if let store, let repoID {
             do { try await store.setEncoding(id, repo: repoID, path: p) } catch {
-                errorMessage = String(describing: error); return
+                saveFailed(error); return
             }
         }
         encodingChoices[p] = id
@@ -658,8 +719,10 @@ public final class CommitReview: DiffTableSource {
         let p = d.side == .old ? (files[d.file].raw?.oldPath.description ?? path(d.file)) : path(d.file)
         let thread = NewThread(commit: commit.oid, path: p, side: d.side, lines: d.lines,
                                anchorHash: hash, body: body, author: author)
-        if let store, let repoID {
+        if let store {
             do {
+                // A read-only database that has never seen this repository can't take it.
+                guard let repoID else { throw StoreFailure.readOnly }
                 if let session {
                     _ = try await store.addThread(thread, repo: repoID, session: session.id, base: parent)
                 } else {
@@ -667,24 +730,29 @@ public final class CommitReview: DiffTableSource {
                 }
                 try await reloadThreads()
             } catch {
-                errorMessage = String(describing: error); return
+                saveFailed(error, retry: .draft(id)); return
             }
         }
         drafts[id] = nil
+        wrote(.draft(id))
         rebuild()
         if autoStatus, status == .unreviewed || status == .inProgress { await setStatus(.changesRequested) }
     }
 
-    public func reply(_ thread: ThreadID, body: String) async {
+    /// Adds a reply; false when it could not be saved.
+    @discardableResult
+    public func reply(_ thread: ThreadID, body: String) async -> Bool {
         let text = body.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, let store else { return }
-        await change { try await store.addComment(thread: thread, body: text, author: self.author) }
+        guard !text.isEmpty, let store else { return false }
+        return await change(retry: .reply(thread)) { try await store.addComment(thread: thread, body: text, author: self.author) }
     }
 
-    public func edit(_ comment: Int64, body: String) async {
+    /// Changes a comment's text; false when it could not be saved.
+    @discardableResult
+    public func edit(_ comment: Int64, body: String) async -> Bool {
         let text = body.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, let store else { return }
-        await change { try await store.editComment(comment, body: text) }
+        guard !text.isEmpty, let store else { return false }
+        return await change(retry: .edit(comment)) { try await store.editComment(comment, body: text) }
     }
 
     public func delete(_ comment: Int64) async {
@@ -698,14 +766,72 @@ public final class CommitReview: DiffTableSource {
         if autoStatus, resolved, status == .changesRequested, unresolvedThreads.isEmpty { await setStatus(.approved) }
     }
 
-    private func change(_ body: () async throws -> Void) async {
+    @discardableResult
+    private func change(retry: PendingWrite? = nil, _ body: () async throws -> Void) async -> Bool {
+        defer { rebuild() }
         do {
             try await body()
             try await reloadThreads()
+            if let retry { wrote(retry) }
+            return true
         } catch {
-            errorMessage = String(describing: error)
+            saveFailed(error, retry: retry)
+            return false
         }
-        rebuild()
+    }
+
+    // MARK: Saving again (M2-23, §4.8 "数据库忙或磁盘已满")
+
+    /// Shows why a change was not saved. A comment, reply or edit keeps its text and is saved
+    /// again by itself when the disk was full or the database busy.
+    private func saveFailed(_ error: any Error, retry: PendingWrite? = nil) {
+        saveProblem = ProblemGuide.problem(for: error, url: repo.url)
+        guard let retry else { return }
+        if !pendingWrites.contains(retry) { pendingWrites.append(retry) }
+        if let f = StoreFailure(error), f == .full || f == .busy { scheduleRetry() }
+    }
+
+    /// A change was saved: it no longer waits, and the problem goes when nothing else does.
+    private func wrote(_ w: PendingWrite) {
+        pendingWrites.removeAll { $0 == w }
+        if pendingWrites.isEmpty { saveProblem = nil }
+    }
+
+    private func scheduleRetry() {
+        guard retryTask == nil else { return }
+        retryTask = Task { [weak self] in
+            while true {
+                try? await Task.sleep(for: Self.saveRetryInterval)
+                guard let self, !Task.isCancelled else { return }
+                await self.saveAgain()
+                // Only a full disk or a busy database clears up by itself.
+                let transient = [StoreFailure.full.code, StoreFailure.busy.code]
+                if self.pendingWrites.isEmpty || !transient.contains(self.saveProblem?.code ?? "") {
+                    self.retryTask = nil
+                    return
+                }
+            }
+        }
+    }
+
+    /// "Try Again", and the automatic retry: saves every change that is still waiting.
+    public func saveAgain() async {
+        for w in pendingWrites {
+            switch w {
+            case .draft(let id):
+                if drafts[id] == nil { wrote(w) } else { await submitDraft(id) }
+            case .reply(let id):
+                if replies[id] == nil { wrote(w) } else { await sendReply(id) }
+            case .edit(let id):
+                guard let text = edits[id] else { wrote(w); continue }
+                if await edit(id, body: text) { edits[id] = nil; touchComment(id) }
+            }
+        }
+    }
+
+    /// The thread of a comment needs measuring again after its editor closed.
+    private func touchComment(_ id: Int64) {
+        if let t = comments.first(where: { $0.value.contains { $0.id == id } })?.key { touch(t) }
     }
 
     public func thread(_ id: ThreadID) -> ThreadRecord? { threads.first { $0.id == id } }
@@ -730,17 +856,19 @@ public final class CommitReview: DiffTableSource {
     }
 
     /// Saves an edited comment.
+    /// The editor stays open, with its text, until the change is saved.
     public func saveEdit(_ comment: CommentRecord) async {
         guard let id = comment.id, let text = edits[id] else { return }
-        edits[id] = nil
-        await edit(id, body: text)
+        if await edit(id, body: text) {
+            edits[id] = nil
+            touch(comment.threadId)
+        }
     }
 
-    /// Sends the reply typed under a thread.
+    /// Sends the reply typed under a thread. The text stays until it is saved.
     public func sendReply(_ id: ThreadID) async {
         guard let text = replies[id] else { return }
-        replies[id] = nil
-        await reply(id, body: text)
+        if await reply(id, body: text) { replies[id] = nil }
     }
 
     /// "src/a.swift, line 42" or "lines 40–42", old side marked.

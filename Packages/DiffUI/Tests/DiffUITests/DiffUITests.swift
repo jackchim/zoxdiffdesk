@@ -15,6 +15,22 @@ struct DiffUITests {
         #expect(DisplayRowBuilder(collapsed: [0]).rows(for: files).count == 4)
     }
 
+    /// M2-23 row "超大文件或超长行": a line over 1,000 characters is drawn cut short, with the
+    /// rest counted, and gets no word highlighting.
+    @Test func longLinesAreCutShort() {
+        let long = String(repeating: "ab", count: 2_500)
+        let (shown, hidden) = LineText.truncated(long)
+        #expect(shown.unicodeScalars.count == LineText.maxDisplayedCharacters && hidden == 4_000)
+        #expect(LineText.truncated("short").hidden == 0)
+        let rendered = LineText.render(ArraySlice(Array(long.utf8)), encoding: DetectedEncoding(encoding: .utf8, source: .utf8),
+                                       decorations: LineDecorations(), font: .monospacedSystemFont(ofSize: 12, weight: .regular),
+                                       color: .textColor, syntax: nil, tabWidth: 4)
+        let plain = LineText.plain(shown, font: .monospacedSystemFont(ofSize: 12, weight: .regular), color: .textColor)
+        #expect(rendered.width > plain.width && rendered.width < plain.width * 1.2)
+        let other = String(repeating: "ab", count: 2_499) + "zz"
+        #expect(WordDiff.compare(Array(long.utf8), Array(other.utf8)) == .none)
+    }
+
     @Test func paletteHex() {
         #expect(DiffPalette.light.background.hex == "#FFFFFF")
         #expect(DiffPalette.dark.selection.hex == "#388BFD4D")

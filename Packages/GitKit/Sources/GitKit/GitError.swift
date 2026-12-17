@@ -64,10 +64,20 @@ public enum GitError: Error, Equatable, Sendable, CustomStringConvertible {
         }
         if e.contains("missing blob object") || e.contains("not a valid object name") || e.contains("Not a valid object name")
             || e.contains("could not get object info") || e.contains("unable to read")
-            || e.contains(": bad file") {   // "fatal: git cat-file <oid>: bad file" for an unknown full name
+            || e.contains(": bad file")
+            || e.contains("lazy fetching disabled") || e.contains("promisor remote") {   // "fatal: git cat-file <oid>: bad file" for an unknown full name
             return .missingObject(firstLine(e))
         }
         return .failed(status: status, stderr: e, arguments: arguments)
+    }
+
+    /// Whether the error is about one object, so other files of the same diff may still read
+    /// (§4.8: a local failure does not spread).
+    public var isObjectLevel: Bool {
+        switch self {
+        case .missingObject, .corrupt: true
+        default: false
+        }
     }
 
     static func firstLine(_ s: String) -> String {

@@ -46,10 +46,11 @@ public struct RootView: View {
         }
         .alert(promptTitle, isPresented: promptShown) { promptButtons } message: { Text(promptMessage) }
         .alert(model.errorTitle ?? L("Can't open the repository"), isPresented: errorShown) {
-            Button(L("OK")) { model.dismissError() }
+            ProblemButtons(model: model)
         } message: {
             Text(model.errorMessage ?? "")
         }
+        .sheet(isPresented: $model.gitSetupShown) { GitSetupSheet(model: model) }
         .sheet(isPresented: $model.paletteShown) { CommandPaletteView(model: model) }
         .sheet(item: $model.diagnosticReport) { DiagnosticReportSheet(report: $0) }
         .alert(model.noticeTitle ?? L("Import finished"), isPresented: noticeShown) {
@@ -112,7 +113,8 @@ public struct RootView: View {
     }
 
     private var errorShown: Binding<Bool> {
-        Binding(get: { model.errorMessage != nil && model.prompt == nil }, set: { if !$0 { model.dismissError() } })
+        Binding(get: { model.errorMessage != nil && model.prompt == nil && !model.gitSetupShown },
+                set: { if !$0 && !model.gitSetupShown { model.dismissError() } })
     }
 
     private var noticeShown: Binding<Bool> {
@@ -171,6 +173,74 @@ public enum RootActions {
         panel.message = L("Choose a folder inside a git repository")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         Task { await model.open(url) }
+    }
+
+    /// "Locate…": choose the new folder of a moved repository.
+    public static func relocate(_ model: RepositoryModel, identity: String) {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.prompt = L("Open")
+        panel.message = L("Choose the repository's new folder")
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        Task { await model.relocate(identity: identity, to: url) }
+    }
+
+    /// Settings > Git > git path, from the git setup guide.
+    public static func chooseGit(_ model: RepositoryModel) {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = false
+        panel.canChooseFiles = true
+        panel.allowsMultipleSelection = false
+        panel.treatsFilePackagesAsDirectories = true
+        panel.directoryURL = URL(fileURLWithPath: "/usr/local/bin")
+        panel.prompt = L("Use This git")
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        Task { await model.useGit(at: url) }
+    }
+
+    /// What a problem's button does.
+    public static func perform(_ action: Problem.Action, _ model: RepositoryModel) {
+        let problem = model.problem
+        switch action {
+        case .retry: Task { await model.retry() }
+        case .chooseGit: chooseGit(model)
+        case .gitSetupGuide: model.gitSetupShown = true
+        case .copyDetails:
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(problem.map { "\($0.code)\n\($0.details)" } ?? "", forType: .string)
+            model.dismissError()
+        case .showInFinder(let url):
+            NSWorkspace.shared.activateFileViewerSelecting([url])
+            model.dismissError()
+        case .relocate(let identity):
+            model.dismissError()
+            relocate(model, identity: identity)
+        case .removeFromRecents(let identity): model.forget(identity: identity)
+        case .privacySettings:
+            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders") {
+                NSWorkspace.shared.open(url)
+            }
+        case .restoreBackup:
+            model.dismissError()
+            NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
+        }
+    }
+
+    /// The button title of an action.
+    static func title(_ action: Problem.Action) -> String {
+        switch action {
+        case .retry: L("Try Again")
+        case .chooseGit: L("Choose git…")
+        case .gitSetupGuide: L("How to Install git")
+        case .copyDetails: L("Copy Details")
+        case .showInFinder: L("Show in Finder")
+        case .relocate: L("Locate…")
+        case .removeFromRecents: L("Remove from List")
+        case .privacySettings: L("Open Privacy Settings")
+        case .restoreBackup: L("Restore a Backup…")
+        }
     }
 
     /// Review > Export: the commit or session on screen as Markdown or JSON (M2-15).
@@ -239,14 +309,20 @@ struct SidebarView: View {
                     Text(L("Drop a folder here or press ⌘O")).foregroundStyle(.secondary).font(.callout)
                 }
                 ForEach(model.recents.items, id: \.identity) { item in
+                    let available = model.isAvailable(item)
                     Button {
                         Task { await model.open(URL(fileURLWithPath: item.path, isDirectory: true)) }
                     } label: {
                         Label(item.displayName, systemImage: item.identity == model.repository?.identity ? "folder.fill" : "folder")
                     }
                     .buttonStyle(.plain)
-                    .help(item.path)
+                    // §4.8: a moved or deleted repository stays listed, greyed, with "Locate…".
+                    .foregroundStyle(available ? Color.primary : Color.secondary)
+                    .help(available ? item.path : L("Not found at %@", item.path))
                     .contextMenu {
+                        if !available {
+                            Button(L("Locate…")) { RootActions.relocate(model, identity: item.identity) }
+                        }
                         Button(L("Remove from List")) { model.forget(item) }
                         Button(L("Show in Finder")) {
                             NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: item.path)])
@@ -432,7 +508,7 @@ struct CommitListView: View {
             } else {
                 List(selection: $model.selection) {
                     ForEach(model.visibleCommits) { c in
-                        CommitRow(commit: c, status: model.status(of: c)).tag(c.oid)
+                        CommitRow(commit: c, status: model.status(of: c), shallowEdge: model.shallowBoundary.contains(c.oid)).tag(c.oid)
                             .onAppear { if c.oid == model.commits.last?.oid { Task { await model.loadMore() } } }
                     }
                     if model.loadingMore {
@@ -471,6 +547,8 @@ extension Notification.Name {
 struct CommitRow: View {
     let commit: Commit
     let status: ReviewStatus
+    /// The last commit of a shallow clone (§4.8).
+    var shallowEdge = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -488,6 +566,11 @@ struct CommitRow: View {
             }
             .font(.caption)
             .foregroundStyle(.secondary)
+            if shallowEdge {
+                Label(L("Earlier history isn't in this clone"), systemImage: "scissors")
+                    .font(.caption).foregroundStyle(.orange)
+                    .help(L("This is a shallow clone. Run git fetch --unshallow in Terminal to get the rest."))
+            }
         }
         .padding(.vertical, 2)
     }

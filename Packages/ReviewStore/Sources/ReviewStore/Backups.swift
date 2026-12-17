@@ -163,7 +163,8 @@ extension ReviewStore {
         do {
             let q = try DatabaseQueue(path: backup.path)
             let ok = try q.read { try String.fetchAll($0, sql: "PRAGMA quick_check") } == ["ok"]
-            let applied = try q.read { try ReviewStoreSchema.migrator.appliedMigrations($0) }
+            // Every applied migration, including ones this build does not know.
+            let applied = try q.read { try ReviewStore.appliedIdentifiers($0) }
             try q.close()
             guard ok else { throw RestoreError.unreadableBackup("quick_check failed") }
             let known = Set(ReviewStoreSchema.migrator.migrations)

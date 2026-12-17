@@ -21,6 +21,8 @@ public actor ReviewStore {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         var config = Configuration()
         config.foreignKeysEnabled = true
+        // Design plan §4.8: a write waits up to 5 seconds for another connection before failing.
+        config.busyMode = .timeout(5)
         let pool = try DatabasePool(path: url.path, configuration: config)
         lastSnapshot = try Self.snapshotBeforeMigrating(pool, url: url, at: now())
         try ReviewStoreSchema.migrator.migrate(pool)
@@ -28,6 +30,14 @@ public actor ReviewStore {
         db = pool
         self.now = now
         self.url = url
+    }
+
+    /// Wraps a connection that is already open, without migrating it (read-only opening, M2-23).
+    init(writer: any DatabaseWriter, url: URL?, now: @escaping @Sendable () -> Date) {
+        db = writer
+        self.now = now
+        self.url = url
+        lastSnapshot = nil
     }
 
     /// The database file; nil in memory.

@@ -97,11 +97,25 @@ enum LineText {
     }
 
     /// Lays out one line.
+    /// Lines longer than this many characters are drawn cut short (design plan §4.8, "超长行"):
+    /// the same limit at which word highlighting is skipped (`WordDiff.maxCharacters`).
+    static let maxDisplayedCharacters = WordDiff.maxCharacters
+
+    /// The first `maxDisplayedCharacters` characters of `s` and how many were left out.
+    static func truncated(_ s: String) -> (shown: String, hidden: Int) {
+        let scalars = s.unicodeScalars
+        guard scalars.count > maxDisplayedCharacters else { return (s, 0) }
+        let cut = scalars.index(scalars.startIndex, offsetBy: maxDisplayedCharacters)
+        return (String(scalars[..<cut]), scalars.count - maxDisplayedCharacters)
+    }
+
     static func render(_ bytes: ArraySlice<UInt8>, encoding: DetectedEncoding, decorations: LineDecorations,
                        font: NSFont, color: NSColor, syntax: SyntaxPalette?, tabWidth: Int) -> RenderedText {
         let decoded = decode(bytes, encoding: encoding, tabWidth: tabWidth)
-        let text = NSMutableAttributedString(string: decoded.string, attributes: [.font: font, .foregroundColor: color])
-        let length = (decoded.string as NSString).length
+        let (shown, hidden) = truncated(decoded.string)
+        let text = NSMutableAttributedString(string: shown, attributes: [.font: font, .foregroundColor: color])
+        // Decorations past the cut are dropped by `range` below, which checks against this length.
+        let length = (shown as NSString).length
         func range(_ r: Range<Int>) -> NSRange? {
             guard let map = decoded.utf16Offsets else { return nil }
             let lo = map[min(max(r.lowerBound, 0), map.count - 1)]
@@ -115,6 +129,10 @@ enum LineText {
                     text.addAttribute(.foregroundColor, value: c.nsColor, range: r)
                 }
             }
+        }
+        if hidden > 0 {
+            text.append(NSAttributedString(string: " " + L("… %d more characters", hidden),
+                                           attributes: [.font: font, .foregroundColor: NSColor.secondaryLabelColor]))
         }
         let line = CTLineCreateWithAttributedString(text)
         func span(_ e: Range<Int>) -> ClosedRange<CGFloat>? {

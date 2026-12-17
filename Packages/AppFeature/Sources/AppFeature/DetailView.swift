@@ -23,16 +23,35 @@ struct DetailView: View {
                     CommitHeader(review: review)
                 }
                 Divider()
+                if let saveProblem = review.saveProblem {
+                    SaveProblemBanner(review: review, problem: saveProblem)
+                    Divider()
+                }
                 if let message = review.errorMessage {
-                    ContentUnavailableView(review.session == nil ? L("Can't show this commit") : L("Can't show this range"),
-                                           systemImage: "exclamationmark.triangle", description: Text(message))
+                    ContentUnavailableView {
+                        Label(review.session == nil ? L("Can't show this commit") : L("Can't show this range"),
+                              systemImage: "exclamationmark.triangle")
+                    } description: {
+                        Text((review.problem.map { $0.title + "\n" } ?? "") + message)
+                    } actions: {
+                        if let p = review.problem {
+                            Button(L("Copy Details")) {
+                                NSPasteboard.general.clearContents()
+                                NSPasteboard.general.setString("\(p.code)\n\(p.details)", forType: .string)
+                            }
+                        }
+                    }
                 } else if review.loading {
                     ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if review.files.isEmpty {
+                } else if review.files.isEmpty && review.unreadableFiles.isEmpty {
                     ContentUnavailableView(L("No changes"), systemImage: "doc",
                                            description: Text(review.session == nil ? L("This commit changes no files.")
                                                                                    : L("This range changes no files.")))
                 } else {
+                    if !review.unreadableFiles.isEmpty {
+                        UnreadableFilesCard(files: review.unreadableFiles)
+                        Divider()
+                    }
                     if review.findBarShown {
                         FindBar(review: review)
                         Divider()
@@ -95,6 +114,10 @@ struct CommitHeader: View {
                 .font(.caption.monospaced())
                 .help(L("Copy the full hash"))
                 if c.parents.count > 1 { Text(L("Merge: diff against the first parent")).foregroundStyle(.orange) }
+                if review.isShallowBoundary {
+                    Text(L("Shallow clone: its parents aren't here, so it is shown as a root commit"))
+                        .foregroundStyle(.orange)
+                }
                 Spacer()
                 if progress.total > 0 {
                     Text(L("%d/%d viewed", progress.viewed, progress.total)).monospacedDigit()

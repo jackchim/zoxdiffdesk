@@ -121,4 +121,17 @@ extension CountingBackend: ExtendedGitBackend {
         guard let e = inner as? any ExtendedGitBackend else { return nil }
         return try await e.mergeBase(a, b)
     }
+    func shallowBoundary() async throws -> Set<ObjectID> {
+        try await (inner as? any ExtendedGitBackend)?.shallowBoundary() ?? []
+    }
+    func changedPaths(from parent: ObjectID?, to commit: ObjectID) async throws -> [GitPath] {
+        counter.hit("changedPaths")
+        return try await (inner as? any ExtendedGitBackend)?.changedPaths(from: parent, to: commit) ?? []
+    }
+    func diff(from parent: ObjectID?, to commit: ObjectID, options: DiffOptions,
+              paths: [GitPath]) -> AsyncThrowingStream<FileDiff, any Error> {
+        counter.hit("diffPaths")
+        guard let e = inner as? any ExtendedGitBackend else { return AsyncThrowingStream { $0.finish() } }
+        return e.diff(from: parent, to: commit, options: options, paths: paths)
+    }
 }

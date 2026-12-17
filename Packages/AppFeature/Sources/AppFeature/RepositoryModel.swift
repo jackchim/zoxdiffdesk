@@ -31,6 +31,17 @@ public final class RepositoryModel {
     }
     /// The error alert's title when it is not about opening a repository.
     public internal(set) var errorTitle: String?
+    /// The failure behind the error alert, with what the user can do about it (M2-23). Nil when
+    /// the alert only shows a message.
+    public internal(set) var problem: Problem?
+    /// What "Try Again" does for `problem`.
+    @ObservationIgnored private var retryAction: (@MainActor () async -> Void)?
+    /// The git setup guide is up (git missing or too old, §4.8).
+    public var gitSetupShown = false
+    /// Commits at the edge of a shallow clone; git lists them without parents (§4.8).
+    public private(set) var shallowBoundary: Set<ObjectID> = []
+    /// Why the review database is open read-only; nil when it is writable.
+    public internal(set) var databaseCondition: DatabaseCondition?
     /// A note for the user after an action that has no other visible result, like an import.
     public private(set) var notice: String?
     /// The title of the notice alert.
@@ -91,28 +102,33 @@ public final class RepositoryModel {
 
     /// Backups of the review database, newest first (§10b).
     public func backups() -> [BackupInfo] {
-        guard let url = store?.url else { return [] }
+        guard let url = store?.url ?? paths?.reviewDatabase else { return [] }
         return ReviewStore.backups(for: url)
     }
 
     /// "设置 > 数据 > 从备份恢复": replaces the database with a backup, keeping the current one
     /// as `replaced-<time>.sqlite`, then opens the repository again.
     public func restore(_ backup: BackupInfo) async {
-        guard let old = store, let url = old.url else { return }
-        do {
-            try await old.close()
-        } catch {
-            errorTitle = L("Can't restore the backup"); errorMessage = error.localizedDescription; return
+        // A damaged database may not have opened at all; its file is replaced just the same.
+        guard let url = store?.url ?? paths?.reviewDatabase else { return }
+        if let old = store {
+            do {
+                try await old.close()
+            } catch {
+                errorTitle = L("Can't restore the backup"); errorMessage = error.localizedDescription; return
+            }
         }
         store = nil
         let source = backup.url
         do {
             let restored = try await Task.detached { try ReviewStore.restore(source, to: url).store }.value
             store = restored
+            databaseCondition = nil
             noticeTitle = L("Backup restored")
             notice = L("Reviews were restored from %@.", source.lastPathComponent)
         } catch {
-            store = try? ReviewStore(url: url)
+            let (reopened, condition) = Self.openStore(url)
+            store = reopened; databaseCondition = condition
             errorTitle = L("Can't restore the backup"); errorMessage = error.localizedDescription
         }
         if let repo = repository { await open(repo.url) }
@@ -173,16 +189,39 @@ public final class RepositoryModel {
         let paths = AppPaths.standard
         try? FileManager.default.createDirectory(at: paths.directory, withIntermediateDirectories: true)
         configureLogging(paths: paths, defaults: .standard)
-        let store = try? ReviewStore(url: paths.reviewDatabase)
+        let (store, condition) = openStore(paths.reviewDatabase)
         // The day's backup (M2-25), in the background; reviews go on while it runs.
         AppSettings.migrate(.standard)
-        // A database that fails quick_check is not copied over a good backup.
-        if let store {
+        // A database that fails quick_check, or a read-only one, is not copied over a good backup.
+        if let store, condition == nil {
             Task.detached(priority: .background) {
                 if (try? await store.quickCheck()) == true { _ = try? await store.dailyBackup() }
             }
         }
-        return RepositoryModel(store: store, paths: paths, watch: true)
+        let model = RepositoryModel(store: store, paths: paths, watch: true)
+        model.databaseOpened(condition)
+        return model
+    }
+
+    /// Opens the review database (§4.8 "数据库损坏", §10b): writable when `PRAGMA quick_check`
+    /// passes and this build knows every migration in it, read-only otherwise, so nothing in it
+    /// is changed before the user restores a backup or updates the app.
+    static func openStore(_ url: URL) -> (ReviewStore?, DatabaseCondition?) {
+        switch ReviewStore.inspect(url) {
+        case .ok:
+            if let s = try? ReviewStore(url: url) { return (s, nil) }
+            return (try? ReviewStore(readOnly: url), .damaged)
+        case .newer:
+            return (try? ReviewStore(readOnly: url), .newer)
+        case .damaged:
+            return (try? ReviewStore(readOnly: url), .damaged)
+        }
+    }
+
+    /// Tells the user when the database was opened read-only.
+    func databaseOpened(_ condition: DatabaseCondition?) {
+        databaseCondition = condition
+        if let condition { report(ProblemGuide.problem(for: condition)) }
     }
 
     /// The name shown on comments.
@@ -229,9 +268,24 @@ public final class RepositoryModel {
         generation += 1
         let gen = generation
         self.url = url
-        prompt = nil; errorMessage = nil; opening = true
+        prompt = nil; dismissError(); opening = true
         trustOwner = trustOwnerForSession
         defer { if gen == generation { opening = false } }
+        let retry: @MainActor () async -> Void = { [weak self] in
+            await self?.open(url, decision: decision, trustOwnerForSession: trustOwnerForSession)
+        }
+        // §4.8: a folder that is gone or can't be read is explained before git is asked.
+        if !FileManager.default.fileExists(atPath: url.path) {
+            let identity = recents.items.first { $0.path == url.standardizedFileURL.path || $0.path == url.path }?.identity
+            report(ProblemGuide.problem(for: RepositoryMissing(path: url.path, identity: identity), url: url))
+            if repository == nil { self.url = nil }
+            return
+        }
+        if let denied = AccessDenied.check(url) {
+            report(ProblemGuide.problem(for: denied, url: url), retry: retry)
+            if repository == nil { self.url = nil }
+            return
+        }
         do {
             let result = try await opener(url, decision, trustOwnerForSession)
             guard gen == generation else { return }
@@ -242,7 +296,9 @@ public final class RepositoryModel {
             }
         } catch {
             guard gen == generation else { return }
-            errorMessage = Self.message(for: error, url: url)
+            let p = ProblemGuide.problem(for: error, url: url)
+            report(p, retry: retry)
+            if p.isGitSetup { gitSetupShown = true }
             if repository == nil { self.url = nil }
         }
     }
@@ -253,14 +309,23 @@ public final class RepositoryModel {
         commits = []; statuses = [:]; refs = []; review = nil; selection = nil; revision = "HEAD"
         searchIndex.removeAll(); searchText = ""; pathFilter = ""
         sessions = []; activeSession = nil; sessionHeadMoved = false; sessionHasNewCommits = false
+        shallowBoundary = []
         watchTask?.cancel(); watchTask = nil
-        repoID = try? await store?.repository(identity: repo.identity, displayName: repo.displayName, path: repo.url.path)
+        if let store, await store.isReadOnly {
+            // §10b: a read-only database still shows the reviews it has (M2-25).
+            repoID = try? await store.existingRepository(identity: repo.identity)
+        } else {
+            repoID = try? await store?.repository(identity: repo.identity, displayName: repo.displayName, path: repo.url.path)
+        }
         await reloadSessions()
         recents.opened(RecentRepositories.Item(identity: repo.identity, displayName: repo.displayName,
                                                path: repo.url.path, openedAt: Date()))
         if let paths { try? recents.save(to: paths.recentRepositories) }
         defaults.set(repo.url.path, forKey: PreferenceKey.lastRepository)
         refs = (try? await repo.backend.refs()) ?? []
+        if let ext = repo.backend as? any ExtendedGitBackend {
+            shallowBoundary = (try? await ext.shallowBoundary()) ?? []
+        }
         guard gen == generation else { return }
         await loadCommits(reset: true)
         if watchesRepository, gen == generation { await startWatching(repo, gen: gen) }
@@ -288,7 +353,10 @@ public final class RepositoryModel {
     /// and its review (with any comment being written) when that commit is still listed; the
     /// branch list; and, for an open range review, whether its head branch moved.
     public func repositoryChanged(_ changes: Set<RepoChange>) async {
-        guard let repo = repository, changes.contains(.refsChanged) || changes.contains(.headMoved) else { return }
+        guard let repo = repository else { return }
+        // §4.8 "仓库被移动或删除": close the window's repository, keep its reviews.
+        if !FileManager.default.fileExists(atPath: repo.url.path) { closeMissingRepository(); return }
+        guard changes.contains(.refsChanged) || changes.contains(.headMoved) else { return }
         let gen = generation
         refs = (try? await repo.backend.refs()) ?? refs
         guard gen == generation else { return }
@@ -353,19 +421,71 @@ public final class RepositoryModel {
         if let paths { try? recents.save(to: paths.recentRepositories) }
     }
 
-    public func dismissError() { errorMessage = nil; errorTitle = nil }
+    public func dismissError() {
+        errorMessage = nil; errorTitle = nil; problem = nil; retryAction = nil; gitSetupShown = false
+    }
 
-    public func dismissNotice() { notice = nil; noticeTitle = nil }
+    // MARK: Problems (M2-23)
 
-    static func message(for error: any Error, url: URL) -> String {
-        switch error as? GitError {
-        case .notARepository?: L("“%@” is not a git repository.", url.lastPathComponent)
-        case .notFound?: L("git was not found. Install the Xcode command line tools and try again.")
-        case .versionTooOld(let found, let required)?: L("git %@ is too old; ZoxDiffDesk needs %@ or later.", "\(found)", "\(required)")
-        case let e?: e.description
-        case nil: String(describing: error)
+    /// Shows a problem in the error alert (or the git setup guide). `retry` is what "Try Again"
+    /// does; the code goes to the log.
+    func report(_ p: Problem, retry: (@MainActor () async -> Void)? = nil) {
+        AppLog.error(.ui, code: p.code, "shown: \(p.title)")
+        problem = p
+        retryAction = p.actions.contains(.retry) || p.isGitSetup ? retry : nil
+        errorTitle = p.title
+        errorMessage = p.message
+    }
+
+    /// "Try Again" on the current problem.
+    public func retry() async {
+        let action = retryAction
+        dismissError()
+        await action?()
+    }
+
+    /// Settings > Git > git path, chosen from the git setup guide; opens the folder again.
+    public func useGit(at url: URL) async {
+        defaults.set(url.path, forKey: SettingsKey.gitPath)
+        await retry()
+    }
+
+    /// The folder of a moved repository: opens it there. Its reviews follow it, because they
+    /// are kept by repository identity, not by path.
+    public func relocate(identity: String, to url: URL) async {
+        dismissError()
+        await open(url)
+        if let repo = repository, repo.identity != identity {
+            noticeTitle = L("A different repository")
+            notice = L("This folder holds another repository, so it was opened as a new one. The moved one is still in the recent list.")
         }
     }
+
+    /// Takes the recent-list entry of a problem away.
+    public func forget(identity: String) {
+        dismissError()
+        recents.remove(identity: identity)
+        if let paths { try? recents.save(to: paths.recentRepositories) }
+    }
+
+    /// Whether a recent repository's folder is still there; missing ones are shown greyed.
+    public func isAvailable(_ item: RecentRepositories.Item) -> Bool {
+        FileManager.default.fileExists(atPath: item.path)
+    }
+
+    /// The repository folder disappeared while open.
+    func closeMissingRepository() {
+        guard let repo = repository else { return }
+        generation += 1
+        watchTask?.cancel(); watchTask = nil
+        repository = nil; url = nil
+        commits = []; statuses = [:]; refs = []; searchIndex.removeAll(); hasMore = false
+        sessions = []; activeSession = nil; shallowBoundary = []
+        selection = nil; review = nil
+        report(ProblemGuide.problem(for: RepositoryMissing(path: repo.url.path, identity: repo.identity), url: repo.url))
+    }
+
+    public func dismissNotice() { notice = nil; noticeTitle = nil }
 
     // MARK: History (M1-12)
 
@@ -402,7 +522,9 @@ public final class RepositoryModel {
         } catch {
             guard gen == generation else { return }
             if reset { commits = []; hasMore = false; searchIndex.removeAll() }
-            errorMessage = Self.message(for: error, url: repo.url)
+            let info = try? await repo.backend.repositoryInfo()
+            report(ProblemGuide.problem(for: error, url: repo.url, gitDir: info?.gitDir),
+                   retry: { [weak self] in await self?.loadCommits(reset: reset) })
         }
     }
 
@@ -422,6 +544,7 @@ public final class RepositoryModel {
         }
         let r = CommitReview(commit: commit, repo: repo, store: store, repoID: repoID, layout: layout, author: author,
                              settings: settings, statusChanged: { [weak self] oid, s in self?.statuses[oid] = s })
+        r.isShallowBoundary = shallowBoundary.contains(commit.oid)
         review = r
         r.start()
     }
@@ -490,8 +613,9 @@ public final class RepositoryModel {
             r.start()
         } catch {
             guard gen == generation else { return }
-            errorTitle = L("Can't open this review")
-            errorMessage = Self.message(for: error, url: repo.url)
+            var p = ProblemGuide.problem(for: error, url: repo.url)
+            p.title = L("Can't open this review")
+            report(p, retry: { [weak self] in await self?.openSession(base: base, head: head) })
         }
     }
 
