@@ -5,6 +5,8 @@
   RepoWatch also build and test on Linux; DiffUI and AppFeature are macOS only.
 - `ci/check-golden.sh` — golden diff corpus (needs git and python3).
 - `ci/build-app.sh` — generates `ZoxDiffDesk.xcodeproj` with XcodeGen and builds the app unsigned.
+- `Tools/make-test-repos.sh <dir>` — builds every integration-test repository (M1-21), including
+  the malicious one (M1-26); `GitKitTests/MadeReposTests.swift` checks them against git (M1-22).
 - `ci/bench-compare.sh` — zdd-bench byte-for-byte comparison on 2000 real commits.
 
 ## Module boundaries (design plan §4.2)

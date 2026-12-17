@@ -62,6 +62,11 @@ final class EvilRepo: @unchecked Sendable {
 
     /// Runs every backend method; errors are fine, side effects are not.
     func exerciseEverything(_ b: CLIGitBackend) async {
+        await Self.exercise(b, parent: parent, commit: commit, missingBlob: missingBlob)
+    }
+
+    /// Calls every `GitBackend` method on a repository (also used for the M1-26 fixture).
+    static func exercise(_ b: CLIGitBackend, parent: ObjectID, commit: ObjectID, missingBlob: ObjectID) async {
         _ = try? await b.repositoryInfo()
         _ = try? await b.resolve("HEAD")
         _ = try? await b.log(["HEAD"], paths: [], skip: 0, limit: 10)
