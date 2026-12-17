@@ -25,14 +25,14 @@ func nextBatch(_ stream: AsyncStream<Set<RepoChange>>, timeout: Duration) async 
 struct WatcherTests {
     @Test func coalescerMergesOneWindow() async {
         let c = ChangeCoalescer(window: .milliseconds(150))
-        await c.add([.indexChanged])
-        await c.add([.worktreeChanged])
-        await c.add([])
-        await c.add([.indexChanged])
+        c.add([.indexChanged])
+        c.add([.worktreeChanged])
+        c.add([])
+        c.add([.indexChanged])
         #expect(await nextBatch(c.batches, timeout: .seconds(2)) == [.indexChanged, .worktreeChanged])
-        await c.add([.refsChanged])
+        c.add([.refsChanged])
         #expect(await nextBatch(c.batches, timeout: .seconds(2)) == [.refsChanged])
-        await c.finish()
+        c.finish()
     }
 
     #if canImport(CoreServices)

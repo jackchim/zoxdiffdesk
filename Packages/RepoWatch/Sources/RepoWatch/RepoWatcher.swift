@@ -9,7 +9,9 @@ import Foundation
 /// Working-tree paths are not filtered against `.gitignore` here, because RepoWatch starts no
 /// processes; the app filters them with `git check-ignore` before reloading.
 public final class RepoWatcher: @unchecked Sendable {
+    /// Sorts reported paths into kinds of change.
     public let classifier: EventClassifier
+    /// Merges the kinds of change into 300 ms batches.
     public let coalescer: ChangeCoalescer
     /// Batches of changes, one per 300 ms window.
     public var changes: AsyncStream<Set<RepoChange>> { coalescer.batches }
@@ -42,13 +44,16 @@ public final class RepoWatcher: @unchecked Sendable {
             FSEventStreamInvalidate(s)
             FSEventStreamRelease(s)
         }
-        let c = coalescer
-        Task { await c.flush(); await c.finish() }
+        coalescer.finish()
     }
 
-    /// FSEvents reports real paths (`/private/var/…`), so the roots are resolved the same way.
+    /// FSEvents reports real paths (`/private/var/…`), so the roots are resolved the same way,
+    /// with `realpath(3)`: Foundation's `resolvingSymlinksInPath` strips a leading `/private`,
+    /// which would leave the roots unlike the reported paths.
     static func resolve(_ path: String) -> String {
-        URL(fileURLWithPath: path).resolvingSymlinksInPath().path
+        guard let real = realpath(path, nil) else { return path }
+        defer { free(real) }
+        return String(cString: real)
     }
 
     private func start(paths: [String]) {
@@ -75,8 +80,7 @@ public final class RepoWatcher: @unchecked Sendable {
     private func received(_ paths: [String]) {
         let batch = classifier.classify(batch: paths.map(Self.trimmed))
         guard !batch.isEmpty else { return }
-        let c = coalescer
-        Task { await c.add(batch) }
+        coalescer.add(batch)
     }
 
     static func trimmed(_ p: String) -> String { p.count > 1 && p.hasSuffix("/") ? String(p.dropLast()) : p }
