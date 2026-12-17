@@ -261,8 +261,13 @@ public final class RepositoryModel {
 
     // MARK: Opening (M1-10, M1-25)
 
-    /// Reopens the repository that was open when the app quit (M1-10).
+    /// Reopens the repository that was open when the app quit (M1-10), or opens the one
+    /// given with `-ZDDOpenRepository <path>` at launch.
     public func restoreLast() async {
+        if let given = defaults.string(forKey: LaunchOption.openRepository), !given.isEmpty {
+            await open(URL(fileURLWithPath: given, isDirectory: true))
+            return
+        }
         guard settings.restoreLastSession, let path = defaults.string(forKey: PreferenceKey.lastRepository) else { return }
         var dir: ObjCBool = false
         guard FileManager.default.fileExists(atPath: path, isDirectory: &dir), dir.boolValue else { return }

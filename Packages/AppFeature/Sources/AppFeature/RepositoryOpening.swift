@@ -67,12 +67,25 @@ public struct AppPaths: Sendable {
 
     public init(directory: URL) { self.directory = directory }
 
-    /// ~/Library/Application Support/ZoxDiffDesk
+    /// ~/Library/Application Support/ZoxDiffDesk, or the folder given with
+    /// `-ZDDDataDirectory <path>` at launch (the UI tests keep their data apart this way).
     public static var standard: AppPaths {
+        if let custom = UserDefaults.standard.string(forKey: LaunchOption.dataDirectory), !custom.isEmpty {
+            return AppPaths(directory: URL(fileURLWithPath: custom, isDirectory: true))
+        }
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
         return AppPaths(directory: base.appendingPathComponent("ZoxDiffDesk", isDirectory: true))
     }
+}
+
+/// Launch arguments read from the `UserDefaults` argument domain (`-Name value`). The UI tests
+/// (M2-19) use them to open a fixture repository with data kept apart from the user's.
+public enum LaunchOption {
+    /// A folder opened at launch in place of the last repository.
+    public static let openRepository = "ZDDOpenRepository"
+    /// The folder that holds the review database, the recent list and logs.
+    public static let dataDirectory = "ZDDDataDirectory"
 }
 
 /// Preferences kept in `UserDefaults` (design plan §7.9).

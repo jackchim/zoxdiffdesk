@@ -1,0 +1,117 @@
+import XCTest
+
+/// M2-19: the whole keyboard review of one commit, driven through the real app.
+///
+/// The app opens the fixture repository made by `ci/ui-fixture.sh` (newest first:
+/// "Add a changelog", "Change two files", "Start the notes") with its review data in a
+/// folder of its own. Run it with `ci/ui-test.sh`.
+@MainActor
+final class KeyboardReviewFlowUITests: XCTestCase {
+    func testKeyboardReviewFlow() throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let fixture = env["ZDD_FIXTURE"], let data = env["ZDD_DATA"] else {
+            throw XCTSkip("Run through ci/ui-test.sh, which makes the fixture repository.")
+        }
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        let ui = AppDriver(app: app)
+        app.launchArguments = [
+            "-ZDDOpenRepository", fixture,
+            "-ZDDDataDirectory", data,
+            "-restoreLastSession", "NO",
+            "-AppleLanguages", "(en)",
+            "-AppleLocale", "en_US",
+            "-ApplePersistenceIgnoreState", "YES",
+        ]
+        app.launch()
+        app.activate()
+
+        // The list shows the fixture's commits; a click puts the keyboard there.
+        let list = ui.element("commitList")
+        XCTAssertTrue(list.waitForExistence(timeout: 30), "the commit list never appeared")
+        let newest = list.staticTexts["Add a changelog"].firstMatch
+        XCTAssertTrue(newest.waitForExistence(timeout: 30), "the fixture's commits were not listed")
+        newest.click()
+        ui.expect("commitSubject", "Add a changelog")
+
+        // J and K move through the commits.
+        app.typeKey("j", modifierFlags: [])
+        ui.expect("commitSubject", "Change two files")
+        app.typeKey("k", modifierFlags: [])
+        ui.expect("commitSubject", "Add a changelog")
+        app.typeKey("j", modifierFlags: [])
+        ui.expect("commitSubject", "Change two files")
+        ui.expect("viewedCount", "0/2 viewed")
+
+        // V marks the current file viewed; ] goes to the next file; N to the next hunk.
+        app.typeKey("v", modifierFlags: [])
+        ui.expect("viewedCount", "1/2 viewed")
+        app.typeKey("]", modifierFlags: [])
+        app.typeKey("n", modifierFlags: [])
+        app.typeKey("v", modifierFlags: [])
+        ui.expect("viewedCount", "2/2 viewed")
+
+        // ⌥A approves the commit.
+        app.typeKey("a", modifierFlags: .option)
+        ui.expect("reviewStatus", "Approved")
+
+        // ⇧⌘P opens the command palette; a command runs with Return.
+        app.typeKey("p", modifierFlags: [.command, .shift])
+        let palette = ui.element("paletteField")
+        XCTAssertTrue(palette.waitForExistence(timeout: 10), "the command palette did not open")
+        palette.typeText("Split View")
+        palette.typeKey(.return, modifierFlags: [])
+        ui.expect("layoutPicker", "Split")
+        XCTAssertTrue(ui.waitGone(palette), "the command palette did not close after running a command")
+
+        // ⌘F finds in the diff; Esc closes the bar and keys go back to the review.
+        app.typeKey("f", modifierFlags: .command)
+        let find = ui.element("findField")
+        XCTAssertTrue(find.waitForExistence(timeout: 10), "the find bar did not open")
+        find.typeText("zebra")
+        ui.expect("findSummary", "1 of 2")
+        find.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(ui.waitGone(find), "Esc did not close the find bar")
+        app.typeKey("k", modifierFlags: [])
+        ui.expect("commitSubject", "Add a changelog")
+    }
+
+}
+
+/// Finds elements by accessibility identifier and waits for what they show.
+@MainActor
+private struct AppDriver {
+    let app: XCUIApplication
+
+    func element(_ id: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: id).firstMatch
+    }
+
+    /// The text an element shows: its value, or its label when it has no value.
+    static func text(of e: XCUIElement) -> String {
+        if let v = e.value as? String, !v.isEmpty { return v }
+        return e.label
+    }
+
+    /// Waits for the element named `id` to show `text`, and fails with what it showed instead.
+    func expect(_ id: String, _ text: String, timeout: TimeInterval = 10,
+                file: StaticString = #filePath, line: UInt = #line) {
+        let e = element(id)
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if e.exists, Self.text(of: e) == text { return }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        }
+        let shown = e.exists ? "\"\(Self.text(of: e))\"" : "nothing (no element)"
+        XCTFail("\(id) should show \"\(text)\" but shows \(shown)", file: file, line: line)
+    }
+
+    func waitGone(_ e: XCUIElement, timeout: TimeInterval = 10) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if !e.exists { return true }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        }
+        return false
+    }
+}

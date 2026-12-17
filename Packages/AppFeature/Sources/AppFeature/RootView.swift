@@ -98,6 +98,8 @@ public struct RootView: View {
                 Label(L("Split"), systemImage: "rectangle.split.2x1").tag(DisplayRowBuilder.Layout.split)
             }
             .pickerStyle(.segmented)
+            .accessibilityIdentifier("layoutPicker")
+            .accessibilityValue(model.layout == .split ? L("Split") : L("Unified"))
             .help(L("Unified (⌘1) or split (⌘2) view"))
         }
         ToolbarItem {
@@ -538,6 +540,7 @@ extension CommitListView {
             }
         }
         .listStyle(.inset)
+        .accessibilityIdentifier("commitList")
         .overlay { emptyList }
     }
 

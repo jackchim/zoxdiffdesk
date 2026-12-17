@@ -42,3 +42,37 @@ targets:
         CODE_SIGN_IDENTITY: "-"
         GENERATE_INFOPLIST_FILE: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  ZoxDiffDeskUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - App/UITests
+    dependencies:
+      - target: ZoxDiffDesk
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.zoxdiffdesk.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: ZoxDiffDesk
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+# Both schemes are listed: once one is, Xcode makes no others by itself.
+schemes:
+  ZoxDiffDesk:
+    build:
+      targets:
+        ZoxDiffDesk: all
+    run:
+      config: Debug
+    archive:
+      config: Release
+  # M2-19: the keyboard review flow (ci/ui-test.sh, .github/workflows/ui.yml).
+  ZoxDiffDeskUITests:
+    build:
+      targets:
+        ZoxDiffDesk: all
+        ZoxDiffDeskUITests: [test]
+    test:
+      config: Debug
+      targets:
+        - ZoxDiffDeskUITests

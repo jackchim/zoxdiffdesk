@@ -97,6 +97,7 @@ struct CommitHeader: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Text(c.subject).font(.title3.weight(.semibold)).lineLimit(2).textSelection(.enabled)
+                    .accessibilityIdentifier("commitSubject")
                 Spacer()
                 Menu {
                     ForEach(ReviewStatus.allCases, id: \.self) { s in
@@ -107,6 +108,8 @@ struct CommitHeader: View {
                 }
                 .menuStyle(.borderlessButton)
                 .fixedSize()
+                .accessibilityIdentifier("reviewStatus")
+                .accessibilityValue(StatusBadge.title(review.status))
                 .help(L("Review status (⌥A approve, ⌥R request changes)"))
             }
             HStack(spacing: 10) {
@@ -127,6 +130,7 @@ struct CommitHeader: View {
                 Spacer()
                 if progress.total > 0 {
                     Text(L("%d/%d viewed", progress.viewed, progress.total)).monospacedDigit()
+                        .accessibilityIdentifier("viewedCount")
                     ProgressView(value: Double(progress.viewed), total: Double(progress.total)).frame(width: 80)
                 }
             }
@@ -299,8 +303,10 @@ struct FindBar: View {
                 .textFieldStyle(.roundedBorder)
                 .focused($focused)
                 .frame(maxWidth: 320)
+                .accessibilityIdentifier("findField")
                 .onSubmit { Task { await review.findNext() } }
             Text(summary).font(.callout).foregroundStyle(.secondary).monospacedDigit()
+                .accessibilityIdentifier("findSummary")
             Button { Task { await review.findNext(by: -1) } } label: { Image(systemName: "chevron.up") }
                 .help(L("Previous Result"))
                 .disabled(review.findMatches.isEmpty)
