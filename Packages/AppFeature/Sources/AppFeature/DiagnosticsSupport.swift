@@ -25,7 +25,7 @@ public struct DiagnosticReportResult: Sendable, Identifiable {
 
 extension RepositoryModel {
     /// Where the rolling log files are kept: `Application Support/ZoxDiffDesk/Logs/`.
-    static func logDirectory(_ paths: AppPaths) -> URL { paths.directory.appendingPathComponent("Logs", isDirectory: true) }
+    nonisolated static func logDirectory(_ paths: AppPaths) -> URL { paths.directory.appendingPathComponent("Logs", isDirectory: true) }
 
     /// Sends `notice` and above to the rolling log file, redacted with this Mac's salt.
     public static func configureLogging(paths: AppPaths, defaults: UserDefaults) {
