@@ -15,7 +15,7 @@ import GitKit
 struct Failure { let commit: String; let parent: String?; let reason: String }
 
 func usage() -> Never {
-    FileHandle.standardError.write(Data("usage: zdd-bench compare --repo <path> [--count N] [--rev REV] [--report FILE]\n       zdd-bench micro\n".utf8))
+    FileHandle.standardError.write(Data("usage: zdd-bench compare --repo <path> [--count N] [--rev REV] [--report FILE]\n       zdd-bench micro\n       zdd-bench repo --repo <path> --name <label> [--runs N] [--json FILE] [--worktree]\n".utf8))
     exit(2)
 }
 
@@ -52,6 +52,7 @@ struct Bench {
         var args = CommandLine.arguments.dropFirst()
         let command = args.popFirst()
         if command == "micro" { exit(await Micro.run() ? 0 : 1) }
+        if command == "repo" { exit(await RepoBench.run(args) ? 0 : 1) }
         guard command == "compare" else { usage() }
         var repo: String?, count = 2000, rev = "HEAD", reportPath: String?
         while let a = args.popFirst() {

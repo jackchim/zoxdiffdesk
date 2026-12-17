@@ -12,6 +12,9 @@
 - `Tools/make-test-repos.sh <dir>` — builds every integration-test repository (M1-21), including
   the malicious one (M1-26); `GitKitTests/MadeReposTests.swift` checks them against git (M1-22).
 - `ci/bench-compare.sh` — zdd-bench byte-for-byte comparison on 2000 real commits.
+- `Tools/bench-repos.py <dir>` builds the benchmark repositories; `zdd-bench repo` times them;
+  `ci/bench-gate.py` compares with the last 7 days (`.github/workflows/bench.yml`, nightly).
+  On shared Macs the numbers are indicative only (M2-07, see docs/M2-decisions.md).
 - `zdd-bench micro` and the M1-11/M1-12 tests print the measured times. CI only catches
   regressions (fails at twice a target); whether a target is met is judged on the benchmark
   Macs (design plan §8). The M1-11/M1-12 tests and the M2-06 50 MB test run in CI steps of their own

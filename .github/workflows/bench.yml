@@ -1,0 +1,65 @@
+name: Benchmarks
+
+# M2-07 / M2-26: DiffCore and GitKit timings on the benchmark repositories, nightly.
+# Bench Mac decision (owner, 2026-12-17): not chosen yet, so this runs on GitHub's shared
+# Macs and the numbers are indicative only. Flags above 10%, fails only above 2x (see
+# ci/bench-gate.py). Official numbers wait for the benchmark Mac.
+on:
+  schedule:
+    - cron: "7 9 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main, "claude/**"]
+    paths:
+      - "Tools/zdd-bench/**"
+      - "Tools/bench-*"
+      - "ci/bench-*"
+      - ".github/workflows/bench.yml"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: bench-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bench:
+    name: macOS · repository benchmarks (indicative)
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo xcode-select -s /Applications/Xcode_16.4.app || true
+      - name: Machine (design plan §8 conditions, printed only)
+        run: Tools/bench-machine-check.sh
+      - uses: actions/cache@v4
+        with:
+          path: ~/zdd-bench-repos
+          key: bench-repos-v1-${{ hashFiles('Tools/bench-repos.py') }}
+      - name: Benchmark repositories
+        run: python3 Tools/bench-repos.py ~/zdd-bench-repos
+      - name: Build zdd-bench (release)
+        run: swift build -c release --product zdd-bench
+      - name: Measure
+        run: |
+          bin="$(swift build -c release --show-bin-path)/zdd-bench"
+          mkdir -p build/bench
+          for r in linux swift hardware; do
+            "$bin" repo --repo ~/zdd-bench-repos/$r --name $r --json build/bench/$r.json
+          done
+          "$bin" repo --repo ~/zdd-bench-repos/monorepo --name monorepo --worktree --json build/bench/monorepo.json
+      - name: Earlier results (last 7 days)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ci/bench-history.sh build/bench-history
+      - name: Compare
+        run: python3 ci/bench-gate.py build/bench build/bench-history
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench-results
+          path: build/bench
+          if-no-files-found: ignore
+          retention-days: 30

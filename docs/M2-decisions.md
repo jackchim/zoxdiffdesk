@@ -36,3 +36,29 @@ Decided by Claude, 2026-12-17.
 - **Identifiers.** Accessibility identifiers are fixed English names, not localised text, so
   the test doesn't break when wording or language changes. The status menu and layout picker
   also carry an accessibility value with their current choice, which helps VoiceOver too.
+
+## M2-07 / M2-26 benchmarks without a benchmark Mac
+The owner chose on 2026-12-17 to leave the benchmark Mac undecided for now ("先暂不定"). Claude
+decided how the benchmarks run until then, 2026-12-17.
+
+- **Repositories** (`Tools/bench-repos.py`): the set design plan §8 names. Linux and the Swift
+  compiler are shallow clones (300 commits) of fixed tags, so they never move. The binary-heavy
+  hardware repository and the 100,000-file monorepo are made from a fixed seed with
+  `git fast-import`, because no public repository of either kind stays the same and is small
+  enough to clone every night. Their commit ids are the same on every run.
+- **Measurements** (`zdd-bench repo`): first page of the log, the whole log, the 20 newest
+  diffs with unified and split rows, and working-tree status on the monorepo. One warm-up,
+  then 10 runs; median, p95 and CV; runs on a hot Mac dropped; a metric with CV above 5% is
+  measured again and marked unstable if it still is (§8 "重复与统计").
+- **Gate** (`ci/bench-gate.py`): tonight's median over the median of the last 7 days. On
+  GitHub's shared Macs it flags above 10% and fails only above 2x, the rule the owner approved
+  for the other CI timing checks, because shared runners swing by 50%. The numbers are
+  indicative only and say nothing about whether a target is met.
+- **When the benchmark Mac comes:** run the same workflow on it with
+  `ci/bench-gate.py --fail 1.10 --same-host` and `Tools/bench-machine-check.sh --strict`, which
+  gives the plan's 10% gate and the M2-26 check (CV below 5% over 10 runs). The repository is
+  public, so its runner should only take scheduled and hand-started runs, never pull requests
+  from forks; that and registering the runner are the owner's to do.
+- **M2-26 machine check** (`Tools/bench-machine-check.sh`) prints the §8 conditions (power, low
+  power mode, CPU speed limit, Spotlight, other apps) and the machine details. It reads only and
+  changes no settings.
