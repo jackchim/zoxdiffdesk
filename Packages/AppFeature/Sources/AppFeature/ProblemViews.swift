@@ -120,7 +120,7 @@ struct SaveProblemBanner: View {
                 Button(L("Try Again")) { Task { await review.saveAgain() } }.controlSize(.small)
             } else if problem.actions.contains(.restoreBackup) {
                 Button(L("Restore a Backup…")) {
-                    NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
+                    NSApp?.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
                 }
                 .controlSize(.small)
             }

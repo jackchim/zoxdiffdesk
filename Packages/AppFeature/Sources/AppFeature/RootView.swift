@@ -15,9 +15,9 @@ public struct RootView: View {
     /// Settings > Appearance > Theme, for every window; "system" follows macOS.
     static func apply(theme: String) {
         switch theme {
-        case "dark": NSApp.appearance = NSAppearance(named: .darkAqua)
-        case "light": NSApp.appearance = NSAppearance(named: .aqua)
-        default: NSApp.appearance = nil
+        case "dark": NSApp?.appearance = NSAppearance(named: .darkAqua)
+        case "light": NSApp?.appearance = NSAppearance(named: .aqua)
+        default: NSApp?.appearance = nil
         }
     }
     @State private var restored = false
@@ -241,7 +241,7 @@ public enum RootActions {
             }
         case .restoreBackup:
             model.dismissError()
-            NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
+            NSApp?.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
         }
     }
 
