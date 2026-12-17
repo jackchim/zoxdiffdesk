@@ -150,7 +150,7 @@ struct ReviewStoreTests {
         do {
             let q = try DatabaseQueue(path: url.path)
             try ReviewStoreSchema.migrator.migrate(q, upTo: "v1")
-            try q.write { try $0.execute(sql: "INSERT INTO repository (identity, display_name, created_at) VALUES ('old', 'old', 1)") }
+            try await q.write { try $0.execute(sql: "INSERT INTO repository (identity, display_name, created_at) VALUES ('old', 'old', 1)") }
         }
         let store = try ReviewStore(url: url)
         #expect(try await store.appliedMigrations() == ["v1", "v2"])
