@@ -1,13 +1,16 @@
-# 接口契约 C1–C3（M1-01、M1-03 评审稿）
+# 接口契约 C1–C3（已冻结）
 
 规划 §13.4.1 规定：契约冻结后，各模块只依赖契约编程；冻结和变更都要负责人批准。
 契约代码放在各包的 `Contracts/` 目录，改动这些文件需要审批。
 
+**评审结论（2026-12-17 04:39 UTC）**：负责人批准按现状冻结 C1、C2、C3，包括下文列出的六处与规划不同的取舍。
+此后 `Contracts/` 目录下的文件按变更规则修改，改动需负责人批准。
+
 | 契约 | 文件 | 批准点 | 状态 |
 |---|---|---|---|
-| C1 | `Packages/GitKit/Sources/GitKit/Contracts/GitBackend.swift`、`Packages/DiffCore/Sources/DiffCore/Contracts/Model.swift` | M1-01 | 待批准 |
-| C2 | `Packages/DiffCore/Sources/DiffCore/Contracts/DisplayRow.swift` | M1-01 | 待批准 |
-| C3 | `Packages/ReviewStore/Sources/ReviewStore/Contracts/ReviewSchema.swift`，以及 `ReviewStore.swift` 里 `ReviewStore` 的公开方法 | M1-03 | 待批准 |
+| C1 | `Packages/GitKit/Sources/GitKit/Contracts/GitBackend.swift`、`Packages/DiffCore/Sources/DiffCore/Contracts/Model.swift` | M1-01 | 已冻结（12-17） |
+| C2 | `Packages/DiffCore/Sources/DiffCore/Contracts/DisplayRow.swift` | M1-01 | 已冻结（12-17） |
+| C3 | `Packages/ReviewStore/Sources/ReviewStore/Contracts/ReviewSchema.swift`，以及 `ReviewStore.swift` 里 `ReviewStore` 的公开方法 | M1-03 | 已冻结（12-17） |
 
 变更规则（照搬规划）：C1、C2 只允许新增可选字段；破坏性变更需负责人批准，并在同一次合入中更新
 `FakeGitBackend` 的 fixture。C2 新增行类型时要附渲染示例。C3 的表结构只能通过新迁移改，接口随迁移版本走。

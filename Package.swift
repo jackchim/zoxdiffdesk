@@ -50,7 +50,7 @@ var targets: [Target] = [
     tests("DiffCore", deps: ["DiffCore", "TestSupport"]),
     tests("GitKit", deps: ["GitKit", "DiffCore", "TestSupport"]),
     tests("Highlight", deps: ["Highlight"]),
-    tests("ReviewStore", deps: ["ReviewStore", "DiffCore", "GitKit"]),
+    tests("ReviewStore", deps: ["ReviewStore", "DiffCore", "GitKit", "TestSupport"]),
     tests("RepoWatch", deps: ["RepoWatch"]),
 ]
 

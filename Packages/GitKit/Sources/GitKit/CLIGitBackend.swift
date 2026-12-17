@@ -3,11 +3,17 @@ import Foundation
 /// `GitBackend` on top of the git command line (decision D2). Uses plumbing commands only.
 public struct CLIGitBackend: GitBackend {
     public let runner: ProcessRunner
+    /// When set, `blob(_:)` goes through long-lived `cat-file --batch` processes (M1-06).
+    public let blobPool: CatFilePool?
 
-    public init(runner: ProcessRunner) { self.runner = runner }
+    public init(runner: ProcessRunner, blobPool: CatFilePool? = nil) {
+        self.runner = runner
+        self.blobPool = blobPool
+    }
 
-    public init(git: GitExecutable, repo: URL, configOverrides: [String] = []) {
-        self.runner = ProcessRunner(git: git.url, repo: repo, configOverrides: configOverrides)
+    public init(git: GitExecutable, repo: URL, configOverrides: [String] = [], blobPoolSize: Int = 0) {
+        let runner = ProcessRunner(git: git.url, repo: repo, configOverrides: configOverrides)
+        self.init(runner: runner, blobPool: blobPoolSize > 0 ? CatFilePool(runner: runner, size: blobPoolSize) : nil)
     }
 
     // MARK: Repository
@@ -121,7 +127,8 @@ public struct CLIGitBackend: GitBackend {
     // MARK: Objects
 
     public func blob(_ oid: ObjectID) async throws -> Data {
-        try await runner.run(["cat-file", "blob", oid.hex])
+        if let pool = blobPool { return try await pool.blob(oid) }
+        return try await runner.run(["cat-file", "blob", oid.hex])
     }
 }
 

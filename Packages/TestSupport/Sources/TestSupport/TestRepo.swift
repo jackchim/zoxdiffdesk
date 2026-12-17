@@ -96,6 +96,20 @@ public final class TestRepo: @unchecked Sendable {
         return (r.status, r.stdout, r.stderr)
     }
 
+    /// Clones this repository next to it (removed with it). `extra` can add `--depth 1` etc.;
+    /// a shallow clone needs a `file://` source, so that is what is passed.
+    @discardableResult
+    public func clone(as name: String, extra: [String] = []) throws -> URL {
+        let dst = url.deletingLastPathComponent().appendingPathComponent(name, isDirectory: true)
+        let (status, _, err) = try Self.exec(git, ["clone", "-q"] + extra + [url.absoluteString, dst.path],
+                                             cwd: url.deletingLastPathComponent())
+        guard status == 0 else {
+            throw NSError(domain: "TestRepo", code: Int(status), userInfo: [
+                NSLocalizedDescriptionKey: "git clone failed: \(String(decoding: err, as: UTF8.self))"])
+        }
+        return dst
+    }
+
     /// Directory for sentinel files that must never be created.
     public lazy var sentinelDir: URL = {
         let d = url.deletingLastPathComponent().appendingPathComponent("sentinels", isDirectory: true)
