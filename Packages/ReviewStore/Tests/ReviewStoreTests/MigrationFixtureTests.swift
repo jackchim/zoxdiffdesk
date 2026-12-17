@@ -23,8 +23,14 @@ struct MigrationFixtureTests {
     private func load(_ version: String) async throws -> URL {
         let sql = try String(contentsOf: Self.dir.appendingPathComponent("schema-\(version).sql"), encoding: .utf8)
         let url = try temp()
-        let q = try DatabaseQueue(path: url.path)
+        // The dump creates tables in name order, so `comment` comes before the `thread` it
+        // refers to: check the references once everything is in.
+        var config = Configuration()
+        config.foreignKeysEnabled = false
+        let q = try DatabaseQueue(path: url.path, configuration: config)
         try await q.write { try $0.execute(sql: sql) }
+        let broken = try await q.read { try Row.fetchAll($0, sql: "PRAGMA foreign_key_check") }
+        #expect(broken.isEmpty, "\(version): \(broken)")
         try q.close()
         return url
     }
