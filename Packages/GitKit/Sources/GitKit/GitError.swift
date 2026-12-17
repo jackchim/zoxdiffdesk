@@ -36,7 +36,12 @@ public enum GitError: Error, Equatable, Sendable, CustomStringConvertible {
     public var description: String {
         switch self {
         case .failed(let s, let e, let a): "\(code) status=\(s) args=\(a.joined(separator: " ")) stderr=\(e)"
-        default: "\(code) \(String(describing: self))"
+        case .versionTooOld(let found, let required): "\(code) found=\(found) required=\(required)"
+        case .dubiousOwnership(let path): "\(code) path=\(path ?? "?")"
+        case .timedOut(let seconds): "\(code) after \(seconds)s"
+        case .launchFailed(let m), .missingObject(let m), .corrupt(let m), .invalidObjectID(let m), .badOutput(let m):
+            "\(code) \(m)"
+        case .notFound, .notARepository, .indexLocked: code
         }
     }
 
