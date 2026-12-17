@@ -84,9 +84,16 @@ struct HardeningTests {
         // Control: a plain porcelain `git diff` runs the repository's diff driver (the
         // attribute's `diff.evil.command` takes precedence over `diff.external`), proving the
         // fixture would catch a regression.
+        // Retried: once in a while on a loaded CI runner the control run stopped after the
+        // smudge filter; stderr is kept for the message if it never gets there.
         let evil = try EvilRepo()
-        _ = try? TestRepo.exec(evil.repo.git, ["diff", "HEAD~1", "HEAD"], cwd: evil.repo.url)
-        #expect(evil.repo.sentinels.contains("diff-command"), "sentinels: \(evil.repo.sentinels)")
+        var stderr = ""
+        for _ in 0..<3 where !evil.repo.sentinels.contains("diff-command") {
+            if let r = try? TestRepo.exec(evil.repo.git, ["diff", "HEAD~1", "HEAD"], cwd: evil.repo.url) {
+                stderr += "[status \(r.0)] " + String(decoding: r.2, as: UTF8.self)
+            }
+        }
+        #expect(evil.repo.sentinels.contains("diff-command"), "sentinels: \(evil.repo.sentinels) stderr: \(stderr)")
     }
 
     @Test func trustInspectionListsRepositoryCommands() async throws {
