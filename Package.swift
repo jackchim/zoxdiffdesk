@@ -61,7 +61,7 @@ var targets: [Target] = [
     tests("GitKit", deps: ["GitKit", "DiffCore", "TestSupport"]),
     tests("Highlight", deps: ["Highlight", "DiffCore"]),
     tests("ReviewStore", deps: ["ReviewStore", "DiffCore", "GitKit", "TestSupport", grdb]),
-    tests("RepoWatch", deps: ["RepoWatch"]),
+    tests("RepoWatch", deps: ["RepoWatch", "TestSupport"]),
 ]
 
 #if os(macOS)
