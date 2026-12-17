@@ -8,6 +8,9 @@
 - `Tools/make-test-repos.sh <dir>` — builds every integration-test repository (M1-21), including
   the malicious one (M1-26); `GitKitTests/MadeReposTests.swift` checks them against git (M1-22).
 - `ci/bench-compare.sh` — zdd-bench byte-for-byte comparison on 2000 real commits.
+- `zdd-bench micro` and the M1-11/M1-12 tests print the measured times. CI only catches
+  regressions (fails at twice a target); whether a target is met is judged on the benchmark
+  Macs (design plan §8).
 
 ## Module boundaries (design plan §4.2)
 - DiffCore: pure data and parsing. Imports Foundation only. No git, no UI.
