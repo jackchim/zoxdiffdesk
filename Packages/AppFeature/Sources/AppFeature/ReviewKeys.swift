@@ -72,6 +72,9 @@ public struct AppCommands: Commands {
                 .keyboardShortcut("g", modifiers: [.command, .shift])
                 .disabled(model.review?.findMatches.isEmpty ?? true)
         }
+        CommandGroup(after: .help) {
+            Button(L("Generate Diagnostic Report…")) { Task { await model.showDiagnosticReport() } }
+        }
         CommandMenu(L("Go")) {
             Button(L("Choose Range…")) { NotificationCenter.default.post(name: .zddFocusRevision, object: nil) }
                 .keyboardShortcut("r", modifiers: [.command, .shift])

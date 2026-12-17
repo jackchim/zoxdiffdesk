@@ -1,3 +1,4 @@
+import Diagnostics
 import Foundation
 
 /// Runs git with a hardened, fixed set of options (design plan §9.2 and appendix A.3).
@@ -197,6 +198,7 @@ final class RunState: @unchecked Sendable {
     private let lock = NSLock()
     private let continuation: AsyncThrowingStream<Data, any Error>.Continuation
     private let arguments: [String]
+    private let started = DispatchTime.now()
     private var stderr = Data()
     private var status: Int32?
     private var closed = false
@@ -228,16 +230,35 @@ final class RunState: @unchecked Sendable {
         guard !finished else { return }
         if let t = timedOut {
             finished = true
-            continuation.finish(throwing: GitError.timedOut(seconds: t))
+            let e = GitError.timedOut(seconds: t)
+            log(e)
+            continuation.finish(throwing: e)
             return
         }
         guard let s = status, closed, stderrDone else { return }
         finished = true
         if s == 0 {
+            log(nil)
             continuation.finish()
         } else {
             let msg = String(decoding: stderr, as: UTF8.self)
-            continuation.finish(throwing: GitError.classify(status: s, stderr: msg, arguments: arguments))
+            let e = GitError.classify(status: s, stderr: msg, arguments: arguments)
+            log(e, status: s)
+            continuation.finish(throwing: e)
         }
+    }
+
+    /// §10b category `git`: the subcommand, time, exit status and error code; never paths,
+    /// other arguments or output.
+    private func log(_ error: GitError?, status: Int32 = 0) {
+        let ms = Double(DispatchTime.now().uptimeNanoseconds - started.uptimeNanoseconds) / 1e6
+        let text = "\(Self.subcommand(arguments)) \(String(format: "%.1f", ms)) ms exit=\(status)"
+        if let error { AppLog.error(.git, code: error.code, text) } else { AppLog.info(.git, text) }
+    }
+
+    /// The first argument that names a git subcommand, or "?".
+    static func subcommand(_ args: [String]) -> String {
+        let allowed = Set("abcdefghijklmnopqrstuvwxyz-")
+        return args.first { a in !a.isEmpty && !a.hasPrefix("-") && a.allSatisfy(allowed.contains) && !a.contains("=") } ?? "?"
     }
 }

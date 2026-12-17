@@ -246,3 +246,9 @@
 "Theme" = "Theme";
 "This build has no update check and no crash reporting, so nothing is sent anywhere." = "This build has no update check and no crash reporting, so nothing is sent anywhere.";
 "Used the next time a repository opens." = "Used the next time a repository opens.";
+
+/* M2-24 diagnostics */
+"Can't make the diagnostic report" = "Can't make the diagnostic report";
+"Diagnostic Report" = "Diagnostic Report";
+"Generate Diagnostic Report…" = "Generate Diagnostic Report…";
+"The report has app, system and git versions, settings, logs and database row counts. It has no source code, commit messages or comments, and your home folder and email addresses are removed. Nothing is sent: you decide whether to send it." = "The report has app, system and git versions, settings, logs and database row counts. It has no source code, commit messages or comments, and your home folder and email addresses are removed. Nothing is sent: you decide whether to send it.";

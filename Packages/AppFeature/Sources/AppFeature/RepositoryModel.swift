@@ -1,3 +1,4 @@
+import Diagnostics
 import DiffCore
 import Foundation
 import GitKit
@@ -25,9 +26,11 @@ public final class RepositoryModel {
     public private(set) var opening = false
     public private(set) var prompt: Prompt?
     /// Why the folder could not be opened or read.
-    public private(set) var errorMessage: String?
+    public internal(set) var errorMessage: String? {
+        didSet { if errorMessage != nil { AppLog.error(.ui, code: "ui.alert", "alert: \(errorTitle ?? "")") } }
+    }
     /// The error alert's title when it is not about opening a repository.
-    public private(set) var errorTitle: String?
+    public internal(set) var errorTitle: String?
     /// A note for the user after an action that has no other visible result, like an import.
     public private(set) var notice: String?
     /// The title of the notice alert.
@@ -68,6 +71,9 @@ public final class RepositoryModel {
             review?.layout = layout
         }
     }
+
+    /// The diagnostic report on screen ("帮助 > 生成诊断包", M2-24).
+    public var diagnosticReport: DiagnosticReportResult?
 
     /// Whether the command palette (⇧⌘P) is up, and what it opens with (M2-14).
     public var paletteShown = false
@@ -139,8 +145,8 @@ public final class RepositoryModel {
 
     private let opener: RepositoryOpening
     private(set) var store: ReviewStore?
-    private let paths: AppPaths?
-    private let defaults: UserDefaults
+    let paths: AppPaths?
+    let defaults: UserDefaults
     private var repoID: Int64?
     private var trustOwner = false
     private var generation = 0
@@ -166,6 +172,7 @@ public final class RepositoryModel {
     public static func live() -> RepositoryModel {
         let paths = AppPaths.standard
         try? FileManager.default.createDirectory(at: paths.directory, withIntermediateDirectories: true)
+        configureLogging(paths: paths, defaults: .standard)
         let store = try? ReviewStore(url: paths.reviewDatabase)
         // The day's backup (M2-25), in the background; reviews go on while it runs.
         AppSettings.migrate(.standard)

@@ -1,3 +1,4 @@
+import Diagnostics
 import Foundation
 import GRDB
 import GitKit
@@ -23,6 +24,7 @@ public actor ReviewStore {
         let pool = try DatabasePool(path: url.path, configuration: config)
         lastSnapshot = try Self.snapshotBeforeMigrating(pool, url: url, at: now())
         try ReviewStoreSchema.migrator.migrate(pool)
+        if lastSnapshot != nil { AppLog.notice(.store, "migrated to \(ReviewStoreSchema.migrator.migrations.last ?? "?") after a snapshot") }
         db = pool
         self.now = now
         self.url = url

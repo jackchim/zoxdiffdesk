@@ -51,6 +51,7 @@ public struct RootView: View {
             Text(model.errorMessage ?? "")
         }
         .sheet(isPresented: $model.paletteShown) { CommandPaletteView(model: model) }
+        .sheet(item: $model.diagnosticReport) { DiagnosticReportSheet(report: $0) }
         .alert(model.noticeTitle ?? L("Import finished"), isPresented: noticeShown) {
             Button(L("OK")) { model.dismissNotice() }
         } message: {

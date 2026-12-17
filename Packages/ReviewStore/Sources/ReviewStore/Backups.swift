@@ -1,3 +1,4 @@
+import Diagnostics
 import Foundation
 import GRDB
 
@@ -51,7 +52,33 @@ extension ReviewStore {
 
     /// `PRAGMA quick_check`, run at every launch; true when it answers "ok".
     public func quickCheck() throws -> Bool {
-        try db.read { try String.fetchAll($0, sql: "PRAGMA quick_check") } == ["ok"]
+        let ok = try db.read { try String.fetchAll($0, sql: "PRAGMA quick_check") } == ["ok"]
+        if !ok { AppLog.error(.store, code: "store.corrupt", "quick_check failed") }
+        return ok
+    }
+
+    /// What a diagnostic report may say about the database (§10b): the schema version and
+    /// the number of rows in each table, never a row itself, and the last integrity check.
+    public func summary() throws -> (version: String, rows: [String: Int], lastIntegrityCheck: String?) {
+        let (version, rows) = try db.read { d -> (String, [String: Int]) in
+            let applied = try ReviewStoreSchema.migrator.appliedMigrations(d)
+            let tables = try String.fetchAll(d, sql: """
+                SELECT name FROM sqlite_master WHERE type = 'table'
+                AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'grdb_%' ORDER BY name
+                """)
+            var rows: [String: Int] = [:]
+            for t in tables {
+                let quoted = "\"" + t.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+                rows[t] = try Int.fetchOne(d, sql: "SELECT COUNT(*) FROM \(quoted)") ?? 0
+            }
+            return (applied.last ?? "none", rows)
+        }
+        var last: String?
+        if let url {
+            let file = Self.backupDirectory(for: url).appendingPathComponent("last-integrity-result")
+            last = (try? Data(contentsOf: file)).map { String(decoding: $0, as: UTF8.self) }
+        }
+        return (version, rows, last)
     }
 
     /// The day's backup (§10b): on the first launch of a day, copies the database with SQLite's
@@ -78,6 +105,11 @@ extension ReviewStore {
         if lastCheck.map({ date.timeIntervalSince1970 - $0 >= 7 * 86_400 }) ?? true {
             integrity = try copy.read { try String.fetchAll($0, sql: "PRAGMA integrity_check") }.joined(separator: "\n")
             try Data(String(date.timeIntervalSince1970).utf8).write(to: marker, options: .atomic)
+            let verdict = integrity == "ok" ? "ok" : "failed"
+            let stamp = ISO8601DateFormatter().string(from: date)
+            try? Data("\(verdict) at \(stamp)".utf8).write(to: dir.appendingPathComponent("last-integrity-result"), options: .atomic)
+            if verdict == "ok" { AppLog.notice(.store, "integrity_check ok") }
+            else { AppLog.error(.store, code: "store.integrityCheckFailed", "integrity_check failed") }
         }
         try copy.close()
         try FileManager.default.moveItem(at: partial, to: target)
@@ -88,6 +120,7 @@ extension ReviewStore {
             try FileManager.default.removeItem(at: old.url)
             removed.append(old.url)
         }
+        AppLog.notice(.store, "daily backup written, \(removed.count) old removed")
         return DailyBackupResult(backup: target, removed: removed, integrity: integrity)
     }
 

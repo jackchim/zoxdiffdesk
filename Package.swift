@@ -37,12 +37,15 @@ var products: [Product] = [
     .library(name: "Highlight", targets: ["Highlight"]),
     .library(name: "ReviewStore", targets: ["ReviewStore"]),
     .library(name: "RepoWatch", targets: ["RepoWatch"]),
+    .library(name: "Diagnostics", targets: ["Diagnostics"]),
     .executable(name: "zdd-bench", targets: ["zdd-bench"]),
 ]
 
 var targets: [Target] = [
     module("DiffCore"),
-    module("GitKit", deps: ["DiffCore"]),
+    // Local logs and the diagnostic report (M2-24); no dependencies, so every module can log.
+    module("Diagnostics"),
+    module("GitKit", deps: ["DiffCore", "Diagnostics"]),
     // Bundled grammars for the six MVP languages (decision D4); see Grammars/README.md.
     .target(name: "TreeSitterGrammars", path: "Packages/Highlight/Grammars",
             exclude: ["README.md", "c/LICENSE", "javascript/LICENSE", "json/LICENSE", "markdown/LICENSE",
@@ -52,7 +55,7 @@ var targets: [Target] = [
     .target(name: "Highlight", dependencies: ["DiffCore", treeSitter, treeSitterC, "TreeSitterGrammars"],
             path: "Packages/Highlight/Sources/Highlight",
             resources: [.copy("Queries")], swiftSettings: strict),
-    module("ReviewStore", deps: ["GitKit", "DiffCore", grdb]),
+    module("ReviewStore", deps: ["GitKit", "DiffCore", "Diagnostics", grdb]),
     module("RepoWatch"),
     .target(name: "TestSupport", dependencies: ["GitKit"], path: "Packages/TestSupport/Sources/TestSupport", swiftSettings: strict),
     .executableTarget(name: "zdd-bench", dependencies: ["GitKit", "DiffCore", "Highlight"],
@@ -62,6 +65,7 @@ var targets: [Target] = [
     tests("Highlight", deps: ["Highlight", "DiffCore"]),
     tests("ReviewStore", deps: ["ReviewStore", "DiffCore", "GitKit", "TestSupport", grdb]),
     tests("RepoWatch", deps: ["RepoWatch", "TestSupport"]),
+    tests("Diagnostics", deps: ["Diagnostics"]),
 ]
 
 #if os(macOS)
@@ -73,10 +77,10 @@ targets += [
     // English and Simplified Chinese text lives in each module's Resources (ci/check-strings.sh).
     .target(name: "DiffUI", dependencies: ["DiffCore", "Highlight"],
             path: "Packages/DiffUI/Sources/DiffUI", resources: [.process("Resources")], swiftSettings: strict),
-    .target(name: "AppFeature", dependencies: ["GitKit", "DiffCore", "Highlight", "ReviewStore", "RepoWatch", "DiffUI"],
+    .target(name: "AppFeature", dependencies: ["GitKit", "DiffCore", "Highlight", "ReviewStore", "RepoWatch", "DiffUI", "Diagnostics"],
             path: "Packages/AppFeature/Sources/AppFeature", resources: [.process("Resources")], swiftSettings: strict),
     tests("DiffUI", deps: ["DiffUI", "DiffCore"]),
-    tests("AppFeature", deps: ["AppFeature", "DiffUI", "GitKit", "DiffCore", "ReviewStore", "RepoWatch", "TestSupport"]),
+    tests("AppFeature", deps: ["AppFeature", "DiffUI", "GitKit", "DiffCore", "ReviewStore", "RepoWatch", "Diagnostics", "TestSupport"]),
 ]
 #endif
 

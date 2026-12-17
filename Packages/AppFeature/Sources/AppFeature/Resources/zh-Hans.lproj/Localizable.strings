@@ -246,3 +246,9 @@
 "Theme" = "主题";
 "This build has no update check and no crash reporting, so nothing is sent anywhere." = "这个版本没有更新检查，也没有崩溃报告，不会向任何地方发送数据。";
 "Used the next time a repository opens." = "下次打开仓库时生效。";
+
+/* M2-24 diagnostics */
+"Can't make the diagnostic report" = "无法生成诊断包";
+"Diagnostic Report" = "诊断包";
+"Generate Diagnostic Report…" = "生成诊断包…";
+"The report has app, system and git versions, settings, logs and database row counts. It has no source code, commit messages or comments, and your home folder and email addresses are removed. Nothing is sent: you decide whether to send it." = "诊断包包含 App、系统和 git 的版本、设置、日志以及数据库各表的行数，不含源代码、提交信息和评论，用户主目录和邮箱地址已去除。App 不会发送任何内容，是否发送由你决定。";
