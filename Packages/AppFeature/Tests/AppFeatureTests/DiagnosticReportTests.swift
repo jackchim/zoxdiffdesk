@@ -10,7 +10,8 @@ import TestSupport
 @Suite(.serialized)
 struct DiagnosticReportTests {
     @Test func reportHoldsNoContent() async throws {
-        let repo = try TestRepo()
+        // A name no log line has by chance: "repo" alone matches the code "repo.moved".
+        let repo = try TestRepo(name: "REPO-NAME-2b8e")
         try repo.write("secret.swift", "let source = \"SOURCE-LINE-7f3a\"\n")
         try repo.commit("Subject SUBJECT-91c2")
         try repo.write("secret.swift", "let source = \"SOURCE-LINE-7f3b\"\n")
