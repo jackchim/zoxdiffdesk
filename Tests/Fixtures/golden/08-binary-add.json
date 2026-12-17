@@ -1,0 +1,37 @@
+{
+ "files": [
+  {
+   "binary": true,
+   "header": {
+    "t": "diff --git a/blob.bin b/blob.bin"
+   },
+   "headers": [
+    {
+     "t": "new file mode 100644"
+    },
+    {
+     "t": "index 0000000000000000000000000000000000000000..5d27a5569afb5435805def9cc47d893fd2142985"
+    },
+    {
+     "t": "Binary files /dev/null and b/blob.bin differ"
+    }
+   ],
+   "hunks": [],
+   "raw": 0
+  }
+ ],
+ "raw": [
+  {
+   "newMode": "100644",
+   "newOID": "5d27a5569afb5435805def9cc47d893fd2142985",
+   "oldMode": "000000",
+   "oldOID": "0000000000000000000000000000000000000000",
+   "paths": [
+    {
+     "t": "blob.bin"
+    }
+   ],
+   "status": "A"
+  }
+ ]
+}

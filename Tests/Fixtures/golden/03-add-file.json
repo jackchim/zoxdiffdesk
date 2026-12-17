@@ -1,0 +1,63 @@
+{
+ "files": [
+  {
+   "binary": false,
+   "header": {
+    "t": "diff --git a/added.txt b/added.txt"
+   },
+   "headers": [
+    {
+     "t": "new file mode 100644"
+    },
+    {
+     "t": "index 0000000000000000000000000000000000000000..fa49b077972391ad58037050f2a75f74e3671e92"
+    },
+    {
+     "t": "--- /dev/null"
+    },
+    {
+     "t": "+++ b/added.txt"
+    }
+   ],
+   "hunks": [
+    {
+     "lines": [
+      {
+       "k": "+",
+       "n": 1,
+       "text": {
+        "t": "new file"
+       }
+      }
+     ],
+     "new": [
+      1,
+      1
+     ],
+     "old": [
+      0,
+      0
+     ],
+     "section": {
+      "t": ""
+     }
+    }
+   ],
+   "raw": 0
+  }
+ ],
+ "raw": [
+  {
+   "newMode": "100644",
+   "newOID": "fa49b077972391ad58037050f2a75f74e3671e92",
+   "oldMode": "000000",
+   "oldOID": "0000000000000000000000000000000000000000",
+   "paths": [
+    {
+     "t": "added.txt"
+    }
+   ],
+   "status": "A"
+  }
+ ]
+}

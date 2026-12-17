@@ -1,0 +1,39 @@
+# XcodeGen spec. The .xcodeproj is generated (CI: `xcodegen generate`), not committed,
+# because it cannot be produced or reviewed on non-Mac machines.
+name: ZoxDiffDesk
+options:
+  bundleIdPrefix: dev.zoxdiffdesk
+  deploymentTarget:
+    macOS: "15.0"
+  createIntermediateGroups: true
+packages:
+  ZoxDiffDesk:
+    path: .
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MACOSX_DEPLOYMENT_TARGET: "15.0"
+targets:
+  ZoxDiffDesk:
+    type: application
+    platform: macOS
+    sources: [App/Sources]
+    dependencies:
+      - package: ZoxDiffDesk
+        product: AppFeature
+    info:
+      path: App/Resources/Info.plist
+      properties:
+        CFBundleDisplayName: ZoxDiffDesk
+        CFBundleShortVersionString: "0.0.1"
+        CFBundleVersion: "1"
+        LSApplicationCategoryType: public.app-category.developer-tools
+        NSHumanReadableCopyright: ""
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.zoxdiffdesk.app
+        CODE_SIGN_ENTITLEMENTS: App/Resources/ZoxDiffDesk.entitlements
+        ENABLE_HARDENED_RUNTIME: YES
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+        GENERATE_INFOPLIST_FILE: NO

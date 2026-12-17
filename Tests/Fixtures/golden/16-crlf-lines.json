@@ -1,0 +1,75 @@
+{
+ "files": [
+  {
+   "binary": false,
+   "header": {
+    "t": "diff --git a/crlf.txt b/crlf.txt"
+   },
+   "headers": [
+    {
+     "t": "index a4b32e8ef0678af5e7704d0906ee75f67bdaaa0c..bdc560190e8fca7bcd221597efd53f259a66bf49 100644"
+    },
+    {
+     "t": "--- a/crlf.txt"
+    },
+    {
+     "t": "+++ b/crlf.txt"
+    }
+   ],
+   "hunks": [
+    {
+     "lines": [
+      {
+       "k": " ",
+       "n": 1,
+       "o": 1,
+       "text": {
+        "t": "crlf one\r"
+       }
+      },
+      {
+       "k": "-",
+       "o": 2,
+       "text": {
+        "t": "crlf two\r"
+       }
+      },
+      {
+       "k": "+",
+       "n": 2,
+       "text": {
+        "t": "crlf 2\r"
+       }
+      }
+     ],
+     "new": [
+      1,
+      2
+     ],
+     "old": [
+      1,
+      2
+     ],
+     "section": {
+      "t": ""
+     }
+    }
+   ],
+   "raw": 0
+  }
+ ],
+ "raw": [
+  {
+   "newMode": "100644",
+   "newOID": "bdc560190e8fca7bcd221597efd53f259a66bf49",
+   "oldMode": "100644",
+   "oldOID": "a4b32e8ef0678af5e7704d0906ee75f67bdaaa0c",
+   "paths": [
+    {
+     "t": "crlf.txt"
+    }
+   ],
+   "status": "M"
+  }
+ ]
+}

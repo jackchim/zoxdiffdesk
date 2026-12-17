@@ -1,0 +1,135 @@
+import Foundation
+import Testing
+@testable import DiffCore
+
+struct ParserTests {
+    func parse(_ s: String) throws -> DiffResult { try DiffStreamParser.parse(Array(s.utf8)) }
+
+    @Test func hunkHeaderForms() throws {
+        let h = try DiffStreamParser.parseHunkHeader(ArraySlice("@@ -12,0 +13 @@ func x()".utf8), base: 100)
+        #expect(h.oldStart == 12 && h.oldCount == 0 && h.newStart == 13 && h.newCount == 1)
+        #expect(h.sectionRange == 115..<124)   // " func x()"
+        #expect(throws: DiffParseError.self) {
+            _ = try DiffStreamParser.parseHunkHeader(ArraySlice("@@ -a +1 @@".utf8), base: 0)
+        }
+    }
+
+    @Test func patchOnlyInputWithoutRawSummary() throws {
+        let r = try parse("""
+        diff --git a/x b/x
+        index 1111111..2222222 100644
+        --- a/x
+        +++ b/x
+        @@ -1,2 +1,2 @@
+        -old
+        +new
+         same
+
+        """)
+        #expect(r.rawEntries.isEmpty)
+        #expect(r.files.count == 1)
+        let f = r.files[0]
+        #expect(f.additions == 1 && f.deletions == 1)
+        #expect(f.hunks[0].lines.map(\.kind) == [.deletion, .addition, .context])
+        #expect(f.hunks[0].lines[2].oldNumber == 2 && f.hunks[0].lines[2].newNumber == 2)
+        #expect(String(decoding: f.text(of: f.hunks[0].lines[1]), as: UTF8.self) == "new")
+    }
+
+    @Test func hunkEndsByCountNotByPrefix() throws {
+        // A deleted line whose text is "-- a/x" looks like a header line ("--- a/x").
+        let r = try parse("""
+        diff --git a/x b/x
+        --- a/x
+        +++ b/x
+        @@ -1 +0,0 @@
+        --- a/x
+        diff --git a/y b/y
+        --- a/y
+        +++ b/y
+        @@ -0,0 +1 @@
+        +y
+
+        """)
+        #expect(r.files.count == 2)
+        #expect(r.files[0].hunks[0].lines.count == 1)
+        #expect(String(decoding: r.files[0].text(of: r.files[0].hunks[0].lines[0]), as: UTF8.self) == "-- a/x")
+    }
+
+    @Test func truncatedHunkIsAnError() {
+        #expect(throws: DiffParseError.self) {
+            _ = try parse("diff --git a/x b/x\n@@ -1,3 +1,3 @@\n a\n")
+        }
+    }
+
+    @Test func gitQuoting() {
+        #expect(GitQuote.cQuote(Array("a/plain 中文.txt".utf8)) == Array("a/plain 中文.txt".utf8))
+        #expect(GitQuote.cQuote(Array("a/t\tq\"b\\".utf8)) == Array("\"a/t\\tq\\\"b\\\\\"".utf8))
+        #expect(GitQuote.cQuote([0x61, 0x01]) == Array("\"a\\001\"".utf8))
+    }
+
+    @Test func splitAlignmentPairsRuns() throws {
+        let r = try parse("""
+        diff --git a/x b/x
+        @@ -1,5 +1,3 @@
+         a
+        -b
+        -c
+        +B
+         d
+        -e
+
+        """)
+        let rows = SplitAligner.rows(r.files[0].hunks[0])
+        #expect(rows.count == 5)
+        #expect(rows[1].left?.kind == .deletion && rows[1].right?.kind == .addition)
+        #expect(rows[2].left?.kind == .deletion && rows[2].right == nil)
+        #expect(rows[4].left?.kind == .deletion && rows[4].right == nil)
+        // Left column = old side, right column = new side, in order.
+        #expect(rows.compactMap(\.left).map(\.oldNumber) == [1, 2, 3, 4, 5])
+        #expect(rows.compactMap(\.right).map(\.newNumber) == [1, 2, 3])
+    }
+}
+
+struct TextDecodingTests {
+    let td = TextDecoding(preferredLanguage: "zh-Hans")
+
+    @Test func utf8AndBOM() {
+        #expect(td.detect(Array("你好".utf8)).source == .utf8)
+        let bom: [UInt8] = [0xEF, 0xBB, 0xBF] + Array("x".utf8)
+        let e = td.detect(bom)
+        #expect(e.source == .bom && e.bomLength == 3)
+        #expect(TextDecoding.decode(bom, as: e) == "x")
+        #expect(td.detect([0xFF, 0xFE, 0x41, 0x00]).encoding == .utf16LittleEndian)
+    }
+
+    @Test func attributeWins() {
+        #expect(td.detect(Array("abc".utf8), attribute: "UTF-16LE").source == .attribute)
+    }
+
+    @Test func unknownFallsBackToLatin1() {
+        let bytes: [UInt8] = [0x81, 0xFF, 0xFE, 0x30]
+        let e = TextDecoding(candidates: []).detect(bytes)
+        #expect(e.isUnknown && e.encoding == .isoLatin1)
+        #expect(TextDecoding.decode(bytes, as: e).unicodeScalars.count == 4)
+    }
+
+    @Test func strictUTF8() {
+        #expect(TextDecoding.isValidUTF8(Array("ok ✓".utf8)))
+        #expect(!TextDecoding.isValidUTF8([0xC3]))
+        #expect(!TextDecoding.isValidUTF8([0xED, 0xA0, 0x80]))   // UTF-16 surrogate encoded in UTF-8
+    }
+
+    #if canImport(Darwin)
+    @Test func gb18030Candidate() throws {
+        let bytes: [UInt8] = [0xC4, 0xE3, 0xBA, 0xC3]   // 你好
+        let e = td.detect(bytes)
+        #expect(e.source == .candidate)
+        #expect(TextDecoding.decode(bytes, as: e) == "你好")
+    }
+    #endif
+
+    @Test func defaultCandidatesByLanguage() {
+        #expect(TextDecoding.defaultCandidates(for: "ja-JP") == [.shiftJIS])
+        #expect(TextDecoding.defaultCandidates(for: "en-US").isEmpty)
+    }
+}

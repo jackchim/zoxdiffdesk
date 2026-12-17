@@ -1,0 +1,124 @@
+{
+ "files": [
+  {
+   "binary": false,
+   "header": {
+    "t": "diff --git a/tricky.txt b/tricky.txt"
+   },
+   "headers": [
+    {
+     "t": "index 2c9c348bc25453a69bdef676f8efc3e0682a9901..079aca8e228734a6423baf5ca1aff096f6d2ff67 100644"
+    },
+    {
+     "t": "--- a/tricky.txt"
+    },
+    {
+     "t": "+++ b/tricky.txt"
+    }
+   ],
+   "hunks": [
+    {
+     "lines": [
+      {
+       "k": "-",
+       "o": 1,
+       "text": {
+        "t": "diff --git a/x b/x"
+       }
+      },
+      {
+       "k": "-",
+       "o": 2,
+       "text": {
+        "t": "--- a/x"
+       }
+      },
+      {
+       "k": "-",
+       "o": 3,
+       "text": {
+        "t": "+++ b/x"
+       }
+      },
+      {
+       "k": "-",
+       "o": 4,
+       "text": {
+        "t": "@@ -1 +1 @@"
+       }
+      },
+      {
+       "k": "+",
+       "n": 1,
+       "text": {
+        "t": "diff --git a/y b/y"
+       }
+      },
+      {
+       "k": "+",
+       "n": 2,
+       "text": {
+        "t": "--- a/y"
+       }
+      },
+      {
+       "k": "+",
+       "n": 3,
+       "text": {
+        "t": "+++ b/y"
+       }
+      },
+      {
+       "k": "+",
+       "n": 4,
+       "text": {
+        "t": "@@ -2 +2 @@"
+       }
+      },
+      {
+       "k": " ",
+       "n": 5,
+       "o": 5,
+       "text": {
+        "t": "plain"
+       }
+      },
+      {
+       "k": "+",
+       "n": 6,
+       "text": {
+        "t": "\\ No newline"
+       }
+      }
+     ],
+     "new": [
+      1,
+      6
+     ],
+     "old": [
+      1,
+      5
+     ],
+     "section": {
+      "t": ""
+     }
+    }
+   ],
+   "raw": 0
+  }
+ ],
+ "raw": [
+  {
+   "newMode": "100644",
+   "newOID": "079aca8e228734a6423baf5ca1aff096f6d2ff67",
+   "oldMode": "100644",
+   "oldOID": "2c9c348bc25453a69bdef676f8efc3e0682a9901",
+   "paths": [
+    {
+     "t": "tricky.txt"
+    }
+   ],
+   "status": "M"
+  }
+ ]
+}

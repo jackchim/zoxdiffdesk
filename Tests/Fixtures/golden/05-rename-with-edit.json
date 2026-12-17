@@ -1,0 +1,127 @@
+{
+ "files": [
+  {
+   "binary": false,
+   "header": {
+    "t": "diff --git a/src.txt b/moved.txt"
+   },
+   "headers": [
+    {
+     "t": "similarity index 96%"
+    },
+    {
+     "t": "rename from src.txt"
+    },
+    {
+     "t": "rename to moved.txt"
+    },
+    {
+     "t": "index bab081fdb7372d4e471fcbb12b886e1a7cddcae2..54f20153aa7d5bd1bedd8d0a5142900899bcad26 100644"
+    },
+    {
+     "t": "--- a/src.txt"
+    },
+    {
+     "t": "+++ b/moved.txt"
+    }
+   ],
+   "hunks": [
+    {
+     "lines": [
+      {
+       "k": " ",
+       "n": 17,
+       "o": 17,
+       "text": {
+        "t": "line 17"
+       }
+      },
+      {
+       "k": " ",
+       "n": 18,
+       "o": 18,
+       "text": {
+        "t": "line 18"
+       }
+      },
+      {
+       "k": " ",
+       "n": 19,
+       "o": 19,
+       "text": {
+        "t": "line 19"
+       }
+      },
+      {
+       "k": "-",
+       "o": 20,
+       "text": {
+        "t": "line 20"
+       }
+      },
+      {
+       "k": "+",
+       "n": 20,
+       "text": {
+        "t": "line twenty"
+       }
+      },
+      {
+       "k": " ",
+       "n": 21,
+       "o": 21,
+       "text": {
+        "t": "line 21"
+       }
+      },
+      {
+       "k": " ",
+       "n": 22,
+       "o": 22,
+       "text": {
+        "t": "line 22"
+       }
+      },
+      {
+       "k": " ",
+       "n": 23,
+       "o": 23,
+       "text": {
+        "t": "line 23"
+       }
+      }
+     ],
+     "new": [
+      17,
+      7
+     ],
+     "old": [
+      17,
+      7
+     ],
+     "section": {
+      "t": " line 16"
+     }
+    }
+   ],
+   "raw": 0
+  }
+ ],
+ "raw": [
+  {
+   "newMode": "100644",
+   "newOID": "54f20153aa7d5bd1bedd8d0a5142900899bcad26",
+   "oldMode": "100644",
+   "oldOID": "bab081fdb7372d4e471fcbb12b886e1a7cddcae2",
+   "paths": [
+    {
+     "t": "src.txt"
+    },
+    {
+     "t": "moved.txt"
+    }
+   ],
+   "status": "R096"
+  }
+ ]
+}

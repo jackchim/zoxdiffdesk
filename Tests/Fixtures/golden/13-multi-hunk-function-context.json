@@ -1,0 +1,184 @@
+{
+ "files": [
+  {
+   "binary": false,
+   "header": {
+    "t": "diff --git a/code.c b/code.c"
+   },
+   "headers": [
+    {
+     "t": "index ef8ba17fc204e85d1683009e81c18df97f2df480..68cc38a45f7d865e395868f6133d7d476c38452c 100644"
+    },
+    {
+     "t": "--- a/code.c"
+    },
+    {
+     "t": "+++ b/code.c"
+    }
+   ],
+   "hunks": [
+    {
+     "lines": [
+      {
+       "k": " ",
+       "n": 2,
+       "o": 2,
+       "text": {
+        "t": ""
+       }
+      },
+      {
+       "k": " ",
+       "n": 3,
+       "o": 3,
+       "text": {
+        "t": "static int add(int a, int b)"
+       }
+      },
+      {
+       "k": " ",
+       "n": 4,
+       "o": 4,
+       "text": {
+        "t": "{"
+       }
+      },
+      {
+       "k": "-",
+       "o": 5,
+       "text": {
+        "t": "\treturn a + b;"
+       }
+      },
+      {
+       "k": "+",
+       "n": 5,
+       "text": {
+        "t": "\treturn b + a;"
+       }
+      },
+      {
+       "k": " ",
+       "n": 6,
+       "o": 6,
+       "text": {
+        "t": "}"
+       }
+      },
+      {
+       "k": " ",
+       "n": 7,
+       "o": 7,
+       "text": {
+        "t": ""
+       }
+      },
+      {
+       "k": " ",
+       "n": 8,
+       "o": 8,
+       "text": {
+        "t": "static int sub(int a, int b)"
+       }
+      }
+     ],
+     "new": [
+      2,
+      7
+     ],
+     "old": [
+      2,
+      7
+     ],
+     "section": {
+      "t": ""
+     }
+    },
+    {
+     "lines": [
+      {
+       "k": " ",
+       "n": 13,
+       "o": 13,
+       "text": {
+        "t": "int main(void)"
+       }
+      },
+      {
+       "k": " ",
+       "n": 14,
+       "o": 14,
+       "text": {
+        "t": "{"
+       }
+      },
+      {
+       "k": " ",
+       "n": 15,
+       "o": 15,
+       "text": {
+        "t": "\tprintf(\"%d\\n\", add(1, 2));"
+       }
+      },
+      {
+       "k": "-",
+       "o": 16,
+       "text": {
+        "t": "\tprintf(\"%d\\n\", sub(5, 3));"
+       }
+      },
+      {
+       "k": "+",
+       "n": 16,
+       "text": {
+        "t": "\tprintf(\"%d\\n\", sub(9, 4));"
+       }
+      },
+      {
+       "k": " ",
+       "n": 17,
+       "o": 17,
+       "text": {
+        "t": "\treturn 0;"
+       }
+      },
+      {
+       "k": " ",
+       "n": 18,
+       "o": 18,
+       "text": {
+        "t": "}"
+       }
+      }
+     ],
+     "new": [
+      13,
+      6
+     ],
+     "old": [
+      13,
+      6
+     ],
+     "section": {
+      "t": " static int sub(int a, int b)"
+     }
+    }
+   ],
+   "raw": 0
+  }
+ ],
+ "raw": [
+  {
+   "newMode": "100644",
+   "newOID": "68cc38a45f7d865e395868f6133d7d476c38452c",
+   "oldMode": "100644",
+   "oldOID": "ef8ba17fc204e85d1683009e81c18df97f2df480",
+   "paths": [
+    {
+     "t": "code.c"
+    }
+   ],
+   "status": "M"
+  }
+ ]
+}

@@ -1,0 +1,68 @@
+{
+ "files": [
+  {
+   "binary": false,
+   "header": {
+    "t": "diff --git a/gb.txt b/gb.txt"
+   },
+   "headers": [
+    {
+     "t": "index 26da9c4afcbc50f34268616c91db1a3ccd7738ab..922d7246b5b52c38ec9464a0d93e877c5f6e32c5 100644"
+    },
+    {
+     "t": "--- a/gb.txt"
+    },
+    {
+     "t": "+++ b/gb.txt"
+    }
+   ],
+   "hunks": [
+    {
+     "lines": [
+      {
+       "k": " ",
+       "n": 1,
+       "o": 1,
+       "text": {
+        "b64": "xOO6ww=="
+       }
+      },
+      {
+       "k": "+",
+       "n": 2,
+       "text": {
+        "b64": "ysC95w=="
+       }
+      }
+     ],
+     "new": [
+      1,
+      2
+     ],
+     "old": [
+      1,
+      1
+     ],
+     "section": {
+      "t": ""
+     }
+    }
+   ],
+   "raw": 0
+  }
+ ],
+ "raw": [
+  {
+   "newMode": "100644",
+   "newOID": "922d7246b5b52c38ec9464a0d93e877c5f6e32c5",
+   "oldMode": "100644",
+   "oldOID": "26da9c4afcbc50f34268616c91db1a3ccd7738ab",
+   "paths": [
+    {
+     "t": "gb.txt"
+    }
+   ],
+   "status": "M"
+  }
+ ]
+}

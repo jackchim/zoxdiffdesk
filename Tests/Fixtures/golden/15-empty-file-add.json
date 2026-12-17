@@ -1,0 +1,34 @@
+{
+ "files": [
+  {
+   "binary": false,
+   "header": {
+    "t": "diff --git a/empty.txt b/empty.txt"
+   },
+   "headers": [
+    {
+     "t": "new file mode 100644"
+    },
+    {
+     "t": "index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    }
+   ],
+   "hunks": [],
+   "raw": 0
+  }
+ ],
+ "raw": [
+  {
+   "newMode": "100644",
+   "newOID": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+   "oldMode": "000000",
+   "oldOID": "0000000000000000000000000000000000000000",
+   "paths": [
+    {
+     "t": "empty.txt"
+    }
+   ],
+   "status": "A"
+  }
+ ]
+}

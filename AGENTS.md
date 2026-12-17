@@ -1,0 +1,31 @@
+# AGENTS.md — rules for anyone (human or agent) changing this repository
+
+## Build and test
+- `swift build` / `swift test` — all packages. DiffCore, GitKit, Highlight, ReviewStore and
+  RepoWatch also build and test on Linux; DiffUI and AppFeature are macOS only.
+- `ci/check-golden.sh` — golden diff corpus (needs git and python3).
+- `ci/build-app.sh` — generates `ZoxDiffDesk.xcodeproj` with XcodeGen and builds the app unsigned.
+- `ci/bench-compare.sh` — zdd-bench byte-for-byte comparison on 2000 real commits.
+
+## Module boundaries (design plan §4.2)
+- DiffCore: pure data and parsing. Imports Foundation only. No git, no UI.
+- GitKit: the only module that starts processes. Depends on DiffCore for its models.
+- Highlight, ReviewStore, RepoWatch: no UI.
+- DiffUI: AppKit rendering of DiffCore models. AppFeature: SwiftUI shell, wires everything.
+- App/: the app target only (entry point, resources).
+
+## Code rules
+- Swift 6 language mode, strict concurrency, `ExistentialAny`. No warnings on macOS CI.
+- No force unwraps (`!`) or `try!` in library code.
+- Every public declaration has a doc comment.
+- Every git invocation goes through `ProcessRunner` and its hardened arguments (§9.2).
+
+## Never
+- Edit files under `Tests/Fixtures/golden` by hand, or weaken a test to make it pass.
+  Regenerate goldens only with `Tools/golden/make-golden.sh`, and explain why in the PR.
+- Disable or skip CI jobs.
+- Put credentials, signing identities or tokens in the repository.
+- Run a repository's hooks, filters, textconv or external diff drivers from tests or tools
+  without the trust decision the design plan requires.
+
+When unsure, stop and ask the owner instead of guessing.

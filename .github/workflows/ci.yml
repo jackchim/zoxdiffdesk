@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  golden:
+    name: Golden corpus (reproducible, reference reader)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: ci/check-golden.sh
+
+  linux:
+    name: Linux · swift test + zdd-bench
+    runs-on: ubuntu-24.04
+    container: swift:6.1-noble
+    steps:
+      - run: apt-get update -q && apt-get install -yq git python3
+      - uses: actions/checkout@v4
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - run: swift --version && git --version
+      - name: Build and test
+        run: swift test --parallel
+      - name: zdd-bench compare (M0-04, last 2000 commits)
+        run: ci/bench-compare.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: zdd-bench-report-linux
+          path: build/bench-report.md
+          if-no-files-found: ignore
+
+  macos:
+    name: macOS · swift test + app build
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo xcode-select -s /Applications/Xcode_16.4.app || true
+      - run: swift --version && git --version && xcodebuild -version
+      - name: Build (warnings are errors)
+        run: swift build --build-tests -Xswiftc -warnings-as-errors
+      - name: Test
+        run: swift test --skip-build --parallel
+      - name: Build app (unsigned)
+        run: ci/build-app.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-reports
+          path: build/reports
+          if-no-files-found: ignore

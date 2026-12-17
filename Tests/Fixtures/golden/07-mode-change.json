@@ -1,0 +1,34 @@
+{
+ "files": [
+  {
+   "binary": false,
+   "header": {
+    "t": "diff --git a/hello.txt b/hello.txt"
+   },
+   "headers": [
+    {
+     "t": "old mode 100644"
+    },
+    {
+     "t": "new mode 100755"
+    }
+   ],
+   "hunks": [],
+   "raw": 0
+  }
+ ],
+ "raw": [
+  {
+   "newMode": "100755",
+   "newOID": "e50310a98706747e5f83d131572570985b069064",
+   "oldMode": "100644",
+   "oldOID": "e50310a98706747e5f83d131572570985b069064",
+   "paths": [
+    {
+     "t": "hello.txt"
+    }
+   ],
+   "status": "M"
+  }
+ ]
+}

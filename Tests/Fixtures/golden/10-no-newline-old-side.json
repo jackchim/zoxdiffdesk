@@ -1,0 +1,84 @@
+{
+ "files": [
+  {
+   "binary": false,
+   "header": {
+    "t": "diff --git a/nonl.txt b/nonl.txt"
+   },
+   "headers": [
+    {
+     "t": "index 54d55bf0bb50b503792f391b6f0158bd6145073e..4cb29ea38f70d7c61b2a3a25b02e3bdf44905402 100644"
+    },
+    {
+     "t": "--- a/nonl.txt"
+    },
+    {
+     "t": "+++ b/nonl.txt"
+    }
+   ],
+   "hunks": [
+    {
+     "lines": [
+      {
+       "k": " ",
+       "n": 1,
+       "o": 1,
+       "text": {
+        "t": "one"
+       }
+      },
+      {
+       "k": " ",
+       "n": 2,
+       "o": 2,
+       "text": {
+        "t": "two"
+       }
+      },
+      {
+       "k": "-",
+       "nn": true,
+       "o": 3,
+       "text": {
+        "t": "three"
+       }
+      },
+      {
+       "k": "+",
+       "n": 3,
+       "text": {
+        "t": "three"
+       }
+      }
+     ],
+     "new": [
+      1,
+      3
+     ],
+     "old": [
+      1,
+      3
+     ],
+     "section": {
+      "t": ""
+     }
+    }
+   ],
+   "raw": 0
+  }
+ ],
+ "raw": [
+  {
+   "newMode": "100644",
+   "newOID": "4cb29ea38f70d7c61b2a3a25b02e3bdf44905402",
+   "oldMode": "100644",
+   "oldOID": "54d55bf0bb50b503792f391b6f0158bd6145073e",
+   "paths": [
+    {
+     "t": "nonl.txt"
+    }
+   ],
+   "status": "M"
+  }
+ ]
+}

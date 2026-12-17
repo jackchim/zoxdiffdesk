@@ -1,0 +1,99 @@
+{
+ "files": [
+  {
+   "binary": false,
+   "header": {
+    "t": "diff --git a/blank.txt b/blank.txt"
+   },
+   "headers": [
+    {
+     "t": "index bda3f38f252829215400d51b7bd3aceab7823005..52c11f33fa643e20da9483b4e5e570e216fbe63e 100644"
+    },
+    {
+     "t": "--- a/blank.txt"
+    },
+    {
+     "t": "+++ b/blank.txt"
+    }
+   ],
+   "hunks": [
+    {
+     "lines": [
+      {
+       "k": " ",
+       "n": 1,
+       "o": 1,
+       "text": {
+        "t": "a"
+       }
+      },
+      {
+       "k": " ",
+       "n": 2,
+       "o": 2,
+       "text": {
+        "t": ""
+       }
+      },
+      {
+       "k": "-",
+       "o": 3,
+       "text": {
+        "t": "b"
+       }
+      },
+      {
+       "k": "+",
+       "n": 3,
+       "text": {
+        "t": "B"
+       }
+      },
+      {
+       "k": " ",
+       "n": 4,
+       "o": 4,
+       "text": {
+        "t": ""
+       }
+      },
+      {
+       "k": " ",
+       "n": 5,
+       "o": 5,
+       "text": {
+        "t": "c"
+       }
+      }
+     ],
+     "new": [
+      1,
+      5
+     ],
+     "old": [
+      1,
+      5
+     ],
+     "section": {
+      "t": ""
+     }
+    }
+   ],
+   "raw": 0
+  }
+ ],
+ "raw": [
+  {
+   "newMode": "100644",
+   "newOID": "52c11f33fa643e20da9483b4e5e570e216fbe63e",
+   "oldMode": "100644",
+   "oldOID": "bda3f38f252829215400d51b7bd3aceab7823005",
+   "paths": [
+    {
+     "t": "blank.txt"
+    }
+   ],
+   "status": "M"
+  }
+ ]
+}

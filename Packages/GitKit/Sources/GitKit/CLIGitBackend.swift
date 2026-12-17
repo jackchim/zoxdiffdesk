@@ -1,0 +1,164 @@
+import Foundation
+
+/// `GitBackend` on top of the git command line (decision D2). Uses plumbing commands only.
+public struct CLIGitBackend: GitBackend {
+    public let runner: ProcessRunner
+
+    public init(runner: ProcessRunner) { self.runner = runner }
+
+    public init(git: GitExecutable, repo: URL, configOverrides: [String] = []) {
+        self.runner = ProcessRunner(git: git.url, repo: repo, configOverrides: configOverrides)
+    }
+
+    // MARK: Repository
+
+    public func repositoryInfo() async throws -> RepositoryInfo {
+        let out = try await runner.run(["rev-parse", "--show-toplevel", "--git-dir", "--git-common-dir",
+                                        "--is-shallow-repository", "--show-object-format"])
+        let lines = String(decoding: out, as: UTF8.self).split(separator: "\n", omittingEmptySubsequences: false)
+        guard lines.count >= 5 else { throw GitError.badOutput("rev-parse: \(lines)") }
+        func url(_ s: Substring) -> URL {
+            s.hasPrefix("/") ? URL(fileURLWithPath: String(s)) : runner.repo.appendingPathComponent(String(s))
+        }
+        return RepositoryInfo(topLevel: url(lines[0]), gitDir: url(lines[1]).standardizedFileURL,
+                              commonDir: url(lines[2]).standardizedFileURL,
+                              isShallow: lines[3] == "true", objectFormat: String(lines[4]))
+    }
+
+    public func resolve(_ rev: String) async throws -> ObjectID {
+        try Self.checkRevision(rev)
+        let out = try await runner.run(["rev-parse", "--verify", "--quiet", "\(rev)^{commit}"])
+        let s = String(decoding: out, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let oid = ObjectID(hex: s) else { throw GitError.badOutput("rev-parse: \(s)") }
+        return oid
+    }
+
+    /// Revisions come from the UI; never let one be read as an option.
+    static func checkRevision(_ rev: String) throws {
+        if rev.isEmpty || rev.hasPrefix("-") || rev.contains("\0") { throw GitError.invalidObjectID(rev) }
+    }
+
+    // MARK: History
+
+    public static let logFormat = "%H%x1f%P%x1f%an%x1f%ae%x1f%at%x1f%cn%x1f%ct%x1f%s%x1f%b"
+
+    public func log(_ revs: [String], paths: [String] = [], skip: Int = 0, limit: Int = 500) async throws -> [Commit] {
+        for r in revs { try Self.checkRevision(r) }
+        var args = ["log", "-z", "--format=\(Self.logFormat)", "--topo-order",
+                    "--skip=\(skip)", "--max-count=\(limit)", "--end-of-options"]
+        args += revs.isEmpty ? ["HEAD"] : revs
+        args += ["--"] + paths
+        return try LogParser.parse(try await runner.run(args))
+    }
+
+    public func refs() async throws -> [Ref] {
+        let out = try await runner.run(["for-each-ref",
+            "--format=%(refname)%00%(objectname)%00%(*objectname)%00%(upstream:short)"])
+        return try RefParser.parse(out)
+    }
+
+    // MARK: Diffs
+
+    public static func diffTreeArguments(from parent: ObjectID?, to commit: ObjectID, options o: DiffOptions) -> [String] {
+        var a = ["diff-tree", "-p", "--raw", "-z", "--no-commit-id", "--full-index",
+                 "--no-ext-diff", "--no-textconv",
+                 "-M\(o.renameThreshold)%", "--diff-algorithm=\(o.algorithm.rawValue)", "-U\(o.context)"]
+        if o.ignoreWhitespace { a.append("-w") }
+        if let p = parent { a += [p.hex, commit.hex] } else { a += ["--root", commit.hex] }
+        a.append("--")
+        return a
+    }
+
+    public static func worktreeArguments(staged: Bool, options o: DiffOptions) -> [String] {
+        var a = staged
+            ? ["diff-index", "--cached", "-p", "--raw", "-z", "--full-index", "--no-ext-diff", "--no-textconv",
+               "-M\(o.renameThreshold)%"]
+            : ["diff-files", "-p", "--raw", "-z", "--full-index", "--no-ext-diff", "--no-textconv"]
+        a += ["--diff-algorithm=\(o.algorithm.rawValue)", "-U\(o.context)"]
+        if o.ignoreWhitespace { a.append("-w") }
+        if staged { a.append("HEAD") }
+        a.append("--")
+        return a
+    }
+
+    public func diff(from parent: ObjectID?, to commit: ObjectID, options: DiffOptions = DiffOptions()) -> AsyncThrowingStream<FileDiff, any Error> {
+        parsedStream(Self.diffTreeArguments(from: parent, to: commit, options: options))
+    }
+
+    public func worktreeDiff(staged: Bool, options: DiffOptions = DiffOptions()) -> AsyncThrowingStream<FileDiff, any Error> {
+        parsedStream(Self.worktreeArguments(staged: staged, options: options))
+    }
+
+    /// Feeds git's stdout to the parser chunk by chunk; files are yielded as soon as they are
+    /// complete. Cancelling the consumer cancels the task, which terminates git.
+    func parsedStream(_ args: [String]) -> AsyncThrowingStream<FileDiff, any Error> {
+        let (stream, cont) = AsyncThrowingStream<FileDiff, any Error>.makeStream()
+        let runner = self.runner
+        let task = Task {
+            var parser = DiffStreamParser()
+            do {
+                for try await chunk in runner.stream(args) {
+                    for f in try parser.feed(chunk) { cont.yield(f) }
+                }
+                try Task.checkCancellation()
+                for f in try parser.finish() { cont.yield(f) }
+                cont.finish()
+            } catch {
+                cont.finish(throwing: error)
+            }
+        }
+        cont.onTermination = { @Sendable _ in task.cancel() }
+        return stream
+    }
+
+    /// Collects a whole diff (convenience for tests and tools).
+    public func collect(_ s: AsyncThrowingStream<FileDiff, any Error>) async throws -> [FileDiff] {
+        var files: [FileDiff] = []
+        for try await f in s { files.append(f) }
+        return files
+    }
+
+    // MARK: Objects
+
+    public func blob(_ oid: ObjectID) async throws -> Data {
+        try await runner.run(["cat-file", "blob", oid.hex])
+    }
+}
+
+// MARK: - Output parsers
+
+enum LogParser {
+    static func parse(_ data: Data) throws -> [Commit] {
+        var commits: [Commit] = []
+        for rec in data.split(separator: 0, omittingEmptySubsequences: true) {
+            let f = rec.split(separator: 0x1F, maxSplits: 8, omittingEmptySubsequences: false)
+            guard f.count == 9, let oid = ObjectID(hex: String(decoding: f[0], as: UTF8.self)) else {
+                throw GitError.badOutput("log record: \(String(decoding: rec.prefix(80), as: UTF8.self))")
+            }
+            func s(_ i: Int) -> String { String(decoding: f[i], as: UTF8.self) }
+            func date(_ i: Int) -> Date { Date(timeIntervalSince1970: TimeInterval(s(i)) ?? 0) }
+            let parents = s(1).split(separator: " ").compactMap { ObjectID(hex: $0) }
+            var body = s(8)
+            while body.hasSuffix("\n") { body.removeLast() }
+            commits.append(Commit(oid: oid, parents: parents, authorName: s(2), authorEmail: s(3),
+                                  authorDate: date(4), committerName: s(5), committerDate: date(6),
+                                  subject: s(7), body: body))
+        }
+        return commits
+    }
+}
+
+enum RefParser {
+    static func parse(_ data: Data) throws -> [Ref] {
+        var refs: [Ref] = []
+        for line in data.split(separator: 10, omittingEmptySubsequences: true) {
+            let f = line.split(separator: 0, omittingEmptySubsequences: false).map { String(decoding: $0, as: UTF8.self) }
+            guard f.count == 4, let target = ObjectID(hex: f[1]) else {
+                throw GitError.badOutput("for-each-ref: \(String(decoding: line, as: UTF8.self))")
+            }
+            refs.append(Ref(name: f[0], target: target, peeled: ObjectID(hex: f[2]),
+                            upstream: f[3].isEmpty ? nil : f[3]))
+        }
+        return refs
+    }
+}

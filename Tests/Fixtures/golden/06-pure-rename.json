@@ -1,0 +1,40 @@
+{
+ "files": [
+  {
+   "binary": false,
+   "header": {
+    "t": "diff --git a/moved.txt b/renamed-again.txt"
+   },
+   "headers": [
+    {
+     "t": "similarity index 100%"
+    },
+    {
+     "t": "rename from moved.txt"
+    },
+    {
+     "t": "rename to renamed-again.txt"
+    }
+   ],
+   "hunks": [],
+   "raw": 0
+  }
+ ],
+ "raw": [
+  {
+   "newMode": "100644",
+   "newOID": "54f20153aa7d5bd1bedd8d0a5142900899bcad26",
+   "oldMode": "100644",
+   "oldOID": "54f20153aa7d5bd1bedd8d0a5142900899bcad26",
+   "paths": [
+    {
+     "t": "moved.txt"
+    },
+    {
+     "t": "renamed-again.txt"
+    }
+   ],
+   "status": "R100"
+  }
+ ]
+}

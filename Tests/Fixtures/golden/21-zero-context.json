@@ -1,0 +1,82 @@
+{
+ "files": [
+  {
+   "binary": false,
+   "header": {
+    "t": "diff --git a/zero.txt b/zero.txt"
+   },
+   "headers": [
+    {
+     "t": "index e8823e1766638e70fd9e260913a383f8fe68a237..cf840dfcdfeeb73791c69cbf0057d3310519a6d4 100644"
+    },
+    {
+     "t": "--- a/zero.txt"
+    },
+    {
+     "t": "+++ b/zero.txt"
+    }
+   ],
+   "hunks": [
+    {
+     "lines": [
+      {
+       "k": "-",
+       "o": 5,
+       "text": {
+        "t": "5"
+       }
+      }
+     ],
+     "new": [
+      4,
+      0
+     ],
+     "old": [
+      5,
+      1
+     ],
+     "section": {
+      "t": ""
+     }
+    },
+    {
+     "lines": [
+      {
+       "k": "+",
+       "n": 20,
+       "text": {
+        "t": "inserted"
+       }
+      }
+     ],
+     "new": [
+      20,
+      1
+     ],
+     "old": [
+      20,
+      0
+     ],
+     "section": {
+      "t": ""
+     }
+    }
+   ],
+   "raw": 0
+  }
+ ],
+ "raw": [
+  {
+   "newMode": "100644",
+   "newOID": "cf840dfcdfeeb73791c69cbf0057d3310519a6d4",
+   "oldMode": "100644",
+   "oldOID": "e8823e1766638e70fd9e260913a383f8fe68a237",
+   "paths": [
+    {
+     "t": "zero.txt"
+    }
+   ],
+   "status": "M"
+  }
+ ]
+}

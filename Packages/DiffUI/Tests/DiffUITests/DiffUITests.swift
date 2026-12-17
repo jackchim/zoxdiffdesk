@@ -1,0 +1,36 @@
+import Foundation
+import Testing
+import DiffCore
+@testable import DiffUI
+
+struct DiffUITests {
+    @Test func rowsFlattenFilesHunksAndLines() throws {
+        let patch = Array("diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -1,2 +1,2 @@\n x\n-y\n+z\n@@ -9 +9 @@\n-p\n+q\ndiff --git a/bin b/bin\nBinary files a/bin and b/bin differ\n".utf8)
+        let files = try DiffStreamParser.parse(patch).files
+        let rows = DiffRowBuilder().rows(for: files)
+        #expect(rows.count == 1 + 1 + 3 + 1 + 2 + 1 + 1)
+        #expect(rows.first == .fileHeader(file: 0))
+        #expect(rows.last == .note(file: 1))
+        #expect(DiffRowBuilder().rows(for: files, collapsed: [0]).count == 3)
+    }
+
+    @Test func paletteHex() {
+        #expect(DiffPalette.light.background.hex == "#FFFFFF")
+        #expect(DiffPalette.dark.selection.hex == "#3A8DFF44")
+        // Text must stay readable on every line background (WCAG AA, 4.5:1).
+        for p in [DiffPalette.light, DiffPalette.dark] {
+            for bg in [p.background, p.additionBackground, p.deletionBackground, p.hunkHeaderBackground] {
+                #expect(contrast(p.text, bg) >= 4.5)
+            }
+        }
+    }
+
+    func contrast(_ a: RGBA, _ b: RGBA) -> Double {
+        func lum(_ c: RGBA) -> Double {
+            func ch(_ v: Double) -> Double { v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+            return 0.2126 * ch(c.red) + 0.7152 * ch(c.green) + 0.0722 * ch(c.blue)
+        }
+        let (x, y) = (lum(a), lum(b))
+        return (max(x, y) + 0.05) / (min(x, y) + 0.05)
+    }
+}

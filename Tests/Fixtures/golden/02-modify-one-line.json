@@ -1,0 +1,83 @@
+{
+ "files": [
+  {
+   "binary": false,
+   "header": {
+    "t": "diff --git a/hello.txt b/hello.txt"
+   },
+   "headers": [
+    {
+     "t": "index 85c30401ce288f253613cb07ee32e62128089caa..e50310a98706747e5f83d131572570985b069064 100644"
+    },
+    {
+     "t": "--- a/hello.txt"
+    },
+    {
+     "t": "+++ b/hello.txt"
+    }
+   ],
+   "hunks": [
+    {
+     "lines": [
+      {
+       "k": " ",
+       "n": 1,
+       "o": 1,
+       "text": {
+        "t": "alpha"
+       }
+      },
+      {
+       "k": "-",
+       "o": 2,
+       "text": {
+        "t": "beta"
+       }
+      },
+      {
+       "k": "+",
+       "n": 2,
+       "text": {
+        "t": "BETA"
+       }
+      },
+      {
+       "k": " ",
+       "n": 3,
+       "o": 3,
+       "text": {
+        "t": "gamma"
+       }
+      }
+     ],
+     "new": [
+      1,
+      3
+     ],
+     "old": [
+      1,
+      3
+     ],
+     "section": {
+      "t": ""
+     }
+    }
+   ],
+   "raw": 0
+  }
+ ],
+ "raw": [
+  {
+   "newMode": "100644",
+   "newOID": "e50310a98706747e5f83d131572570985b069064",
+   "oldMode": "100644",
+   "oldOID": "85c30401ce288f253613cb07ee32e62128089caa",
+   "paths": [
+    {
+     "t": "hello.txt"
+    }
+   ],
+   "status": "M"
+  }
+ ]
+}
