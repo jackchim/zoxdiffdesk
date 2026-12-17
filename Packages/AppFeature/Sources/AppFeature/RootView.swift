@@ -38,6 +38,7 @@ public struct RootView: View {
         } message: {
             Text(model.errorMessage ?? "")
         }
+        .sheet(isPresented: $model.paletteShown) { CommandPaletteView(model: model) }
         .alert(L("Import finished"), isPresented: noticeShown) {
             Button(L("OK")) { model.dismissNotice() }
         } message: {
@@ -252,6 +253,7 @@ struct SidebarView: View {
         }
         .listStyle(.sidebar)
         .sheet(isPresented: $newSession) { NewSessionSheet(model: model) }
+        .onReceive(NotificationCenter.default.publisher(for: .zddNewRangeReview)) { _ in newSession = true }
     }
 
     /// Range reviews of this repository (M2-03, M2-11).

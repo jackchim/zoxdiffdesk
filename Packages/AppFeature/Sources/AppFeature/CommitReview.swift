@@ -518,6 +518,34 @@ public final class CommitReview: DiffTableSource {
         if let t = target { scroll(toRow: t) }
     }
 
+    /// ⌘L: scrolls the current file to a line of its new side, or the nearest shown line after it,
+    /// unfolding the file first. Returns false when the file shows no such line.
+    @discardableResult
+    public func goTo(line n: Int) async -> Bool {
+        guard !files.isEmpty else { return false }
+        let f = currentFile ?? 0
+        if files[f].deferred != nil || isHeldBack(f) { await showLarge(f) }
+        if isViewed(f) { peeked.insert(f) } else { collapsed.remove(f) }
+        rebuild()
+        var best: (row: Int, number: Int)?
+        for (i, row) in rows.enumerated() {
+            let ref: LineRef?
+            switch row {
+            case .unified(let r): ref = r
+            case .split(let file, _, let right): ref = file == f ? right : nil
+            default: ref = nil
+            }
+            guard let ref, ref.file == f, let number = files[f].hunks[ref.hunk].lines[ref.line].newNumber,
+                  number >= n, best.map({ number < $0.number }) ?? true else { continue }
+            best = (i, number)
+            if number == n { break }
+        }
+        guard let best else { return false }
+        scroll(toRow: best.row)
+        currentFile = f
+        return true
+    }
+
     /// V on the current file.
     public func toggleViewedCurrent() async {
         if let f = currentFile ?? (files.isEmpty ? nil : 0) { await setViewed(!isViewed(f), file: f) }

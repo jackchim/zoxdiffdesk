@@ -56,6 +56,12 @@ public struct AppCommands: Commands {
             Divider()
         }
         CommandGroup(after: .textEditing) {
+            Button(L("Command Palette…")) { model.showPalette() }
+                .keyboardShortcut("p", modifiers: [.command, .shift])
+            Button(L("Go to Line…")) { model.showPalette(query: ":") }
+                .keyboardShortcut("l")
+                .disabled(model.review == nil)
+            Divider()
             Button(L("Find in Diff…")) { model.review?.showFindBar() }
                 .keyboardShortcut("f")
                 .disabled(model.review == nil)

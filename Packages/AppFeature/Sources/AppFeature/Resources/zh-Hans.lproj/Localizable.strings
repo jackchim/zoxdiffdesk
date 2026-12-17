@@ -168,3 +168,20 @@
 "Find Next" = "查找下一个";
 "Find Previous" = "查找上一个";
 "Done" = "完成";
+
+/* Command palette (M2-14) */
+"Approve" = "批准";
+"Command Palette…" = "命令面板…";
+"Fold or Unfold File" = "折叠或展开文件";
+"Go to Line…" = "跳转到行…";
+"Go to line %ld in %@" = "跳到 %2$@ 的第 %1$ld 行";
+"Next Commit" = "下一个提交";
+"Next File" = "下一个文件";
+"Next Hunk" = "下一个 hunk";
+"Previous Commit" = "上一个提交";
+"Previous File" = "上一个文件";
+"Previous Hunk" = "上一个 hunk";
+"Request Changes" = "要求修改";
+"Toggle Viewed" = "切换已查看";
+"Type a command, or : and a line number" = "输入命令，或输入 : 加行号";
+"Type a line number in %@" = "输入 %@ 的行号";

@@ -168,3 +168,20 @@
 "Find Next" = "Find Next";
 "Find Previous" = "Find Previous";
 "Done" = "Done";
+
+/* Command palette (M2-14) */
+"Approve" = "Approve";
+"Command Palette…" = "Command Palette…";
+"Fold or Unfold File" = "Fold or Unfold File";
+"Go to Line…" = "Go to Line…";
+"Go to line %ld in %@" = "Go to line %ld in %@";
+"Next Commit" = "Next Commit";
+"Next File" = "Next File";
+"Next Hunk" = "Next Hunk";
+"Previous Commit" = "Previous Commit";
+"Previous File" = "Previous File";
+"Previous Hunk" = "Previous Hunk";
+"Request Changes" = "Request Changes";
+"Toggle Viewed" = "Toggle Viewed";
+"Type a command, or : and a line number" = "Type a command, or : and a line number";
+"Type a line number in %@" = "Type a line number in %@";

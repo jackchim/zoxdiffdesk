@@ -67,6 +67,17 @@ public final class RepositoryModel {
         }
     }
 
+    /// Whether the command palette (⇧⌘P) is up, and what it opens with (M2-14).
+    public var paletteShown = false
+    public private(set) var paletteQuery = ""
+
+    /// Opens the command palette; ⌘L opens it with ":" to go to a line.
+    public func showPalette(query: String = "") {
+        paletteQuery = query
+        paletteShown = false
+        paletteShown = true
+    }
+
     /// The file tree beside the diff (⌥⌘B), remembered across launches.
     public var showFileTree: Bool { didSet { defaults.set(showFileTree, forKey: PreferenceKey.showFileTree) } }
 
