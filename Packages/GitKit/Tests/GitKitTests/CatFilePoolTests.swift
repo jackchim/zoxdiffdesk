@@ -8,7 +8,9 @@ import TestSupport
 struct CatFilePoolTests {
     static func blobs(_ b: CLIGitBackend) async throws -> [ObjectID] {
         let out = try await b.runner.run(["rev-list", "--objects", "--all", "--filter=object:type=blob"])
+        // The filter drops trees but still lists commits, which have no path after the oid.
         return String(decoding: out, as: UTF8.self).split(separator: "\n")
+            .filter { $0.contains(" ") }
             .compactMap { ObjectID(hex: $0.prefix(while: { $0 != " " })) }
     }
 
