@@ -228,21 +228,20 @@ public struct DiffStreamParser: Sendable {
         case .context: break
         }
         lineCount += 1
-        if current?.deferred != nil { return }
-        let i = current!.hunks.count - 1
-        current!.hunks[i].lines.append(DiffLine(kind: kind, oldNumber: old, newNumber: new, textRange: range))
-        if let limit = deferLimit,
-           limit.isExceeded(changedLines: additions + deletions, patchBytes: current!.storage.count) {
+        guard current?.deferred == nil, let i = current?.hunks.indices.last else { return }
+        current?.hunks[i].lines.append(DiffLine(kind: kind, oldNumber: old, newNumber: new, textRange: range))
+        if let limit = deferLimit, let bytes = current?.storage.count,
+           limit.isExceeded(changedLines: additions + deletions, patchBytes: bytes) {
             // Drop the lines parsed so far; only the counts are kept from here on.
-            current!.deferred = DeferredBody(additions: 0, deletions: 0, lineCount: 0)
-            for h in current!.hunks.indices { current!.hunks[h].lines = [] }
+            current?.deferred = DeferredBody(additions: 0, deletions: 0, lineCount: 0)
+            for h in 0...i { current?.hunks[h].lines = [] }
         }
     }
 
     private mutating func markNoNewline() {
         guard current?.deferred == nil,
               let hi = current?.hunks.indices.last, let li = current?.hunks[hi].lines.indices.last else { return }
-        current!.hunks[hi].lines[li].noNewlineAtEnd = true
+        current?.hunks[hi].lines[li].noNewlineAtEnd = true
     }
 
     /// Emits the current file. It is taken out of `current` first, so filling in its counts

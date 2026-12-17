@@ -14,6 +14,9 @@
   (`ZDD_TIMINGS=alone` leaves them out of the parallel run).
 - `ci/fuzz.sh [seconds]` — libFuzzer on DiffCore (M2-20): 2 minutes per push, 30 minutes
   nightly or with `[fuzz30]` in the commit message. `MutatedPatchTests` is its short form.
+- Large files (design plan §6.2): `DiffOptions.deferLargeBodies` makes the parser keep only hunk
+  headers and counts past 5,000 changed lines or 2 MB; `FileDiff.loadingDeferredLines()` fills
+  in the lines on "load diff". Anything that walks `hunk.lines` must allow for a deferred file.
 
 ## Module boundaries (design plan §4.2)
 - DiffCore: pure data and parsing. Imports Foundation only. No git, no UI.
