@@ -20,16 +20,16 @@ struct ReviewStoreTests {
         let url = dir.appendingPathComponent("review.sqlite")
         do {
             let store = try ReviewStore(url: url)
-            #expect(try await store.appliedMigrations() == ["v1", "v2"])
+            #expect(try await store.appliedMigrations() == ["v1", "v2", "v3"])
             let repo = try await store.repository(identity: "abc", displayName: "demo", path: "/tmp/demo")
             try await store.setStatus(.approved, repo: repo, commit: oid("a"))
         }
         // Reopening keeps the data and does not migrate again.
         let again = try ReviewStore(url: url)
-        #expect(try await again.appliedMigrations() == ["v1", "v2"])
+        #expect(try await again.appliedMigrations() == ["v1", "v2", "v3"])
         let repo = try await again.repository(identity: "abc", displayName: "demo", path: "/tmp/demo")
         #expect(try await again.status(repo: repo, commit: oid("a")) == .approved)
-        #expect(ReviewStoreSchema.version == 2)
+        #expect(ReviewStoreSchema.version == 3)
     }
 
     @Test func repositoryIsKeyedByIdentity() async throws {
@@ -153,7 +153,7 @@ struct ReviewStoreTests {
             try await q.write { try $0.execute(sql: "INSERT INTO repository (identity, display_name, created_at) VALUES ('old', 'old', 1)") }
         }
         let store = try ReviewStore(url: url)
-        #expect(try await store.appliedMigrations() == ["v1", "v2"])
+        #expect(try await store.appliedMigrations() == ["v1", "v2", "v3"])
         let repo = try await store.repository(identity: "old", displayName: "old", path: nil)
         #expect(try await store.repositories().count == 1)
         try await store.setEncoding("GB18030", repo: repo, path: "x")

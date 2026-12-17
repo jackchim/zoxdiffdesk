@@ -26,7 +26,7 @@ public struct ReviewKey: Hashable, Codable, Sendable {
 
 public enum ReviewStoreSchema {
     /// Number of registered migrations; bumped with every schema change.
-    public static let version = 2
+    public static let version = 3
 
     /// Initial migration, verbatim from design plan §5.5 (listing "初始迁移 v1").
     public static let v1 = """
@@ -77,10 +77,37 @@ public enum ReviewStoreSchema {
       updated_at REAL NOT NULL, UNIQUE (repo_id, path));
     """
 
+    /// v3 (approved 2026-12-17, M2-03; docs/C3-v3-proposal.md): range and working-tree review
+    /// sessions. Only adds tables and one nullable column; rows of v1 and v2 are not touched.
+    /// Whether a session comment is outdated is worked out when it loads, never stored.
+    public static let v3 = """
+    CREATE TABLE review_session (
+      id INTEGER PRIMARY KEY,
+      repo_id INTEGER NOT NULL REFERENCES repository(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL CHECK (kind IN ('range','worktree')),
+      base_ref TEXT NOT NULL,
+      head_ref TEXT NOT NULL,
+      base_oid TEXT, head_oid TEXT,
+      status TEXT NOT NULL DEFAULT 'unreviewed'
+        CHECK (status IN ('unreviewed','in_progress','approved','changes_requested')),
+      created_at REAL NOT NULL, updated_at REAL NOT NULL,
+      UNIQUE (repo_id, kind, base_ref, head_ref));
+
+    CREATE TABLE session_file_view (
+      id INTEGER PRIMARY KEY,
+      session_id INTEGER NOT NULL REFERENCES review_session(id) ON DELETE CASCADE,
+      path TEXT NOT NULL, blob_oid TEXT,
+      viewed_at REAL NOT NULL, UNIQUE (session_id, path));
+
+    ALTER TABLE thread ADD COLUMN session_id INTEGER REFERENCES review_session(id) ON DELETE CASCADE;
+    CREATE INDEX thread_session ON thread(session_id, path);
+    """
+
     public static var migrator: DatabaseMigrator {
         var m = DatabaseMigrator()
         m.registerMigration("v1") { db in try db.execute(sql: v1) }
         m.registerMigration("v2") { db in try db.execute(sql: v2) }
+        m.registerMigration("v3") { db in try db.execute(sql: v3) }
         return m
     }
 }
@@ -169,13 +196,16 @@ public struct ThreadRecord: Hashable, Sendable, FetchableRecord, MutablePersista
     public var anchorHash: String
     public var resolved: Bool
     public var createdAt: Date
+    /// The review session the thread belongs to (v3); nil for single-commit review.
+    public var sessionId: Int64?
 
     public init(id: Int64? = nil, repoId: Int64, commitOid: String?, baseOid: String? = nil, headOid: String? = nil,
                 path: String, side: DiffSide, lineStart: Int, lineEnd: Int, anchorHash: String,
-                resolved: Bool = false, createdAt: Date) {
+                resolved: Bool = false, createdAt: Date, sessionId: Int64? = nil) {
         self.id = id; self.repoId = repoId; self.commitOid = commitOid; self.baseOid = baseOid
         self.headOid = headOid; self.path = path; self.side = side; self.lineStart = lineStart
         self.lineEnd = lineEnd; self.anchorHash = anchorHash; self.resolved = resolved; self.createdAt = createdAt
+        self.sessionId = sessionId
     }
     public init(row: Row) {
         id = row["id"]; repoId = row["repo_id"]; commitOid = row["commit_oid"]
@@ -183,12 +213,14 @@ public struct ThreadRecord: Hashable, Sendable, FetchableRecord, MutablePersista
         side = DiffSide(rawValue: row["side"]) ?? .new
         lineStart = row["line_start"]; lineEnd = row["line_end"]; anchorHash = row["anchor_hash"]
         resolved = row["resolved"]; createdAt = Date(db: row["created_at"])
+        sessionId = row["session_id"]
     }
     public func encode(to c: inout PersistenceContainer) {
         c["id"] = id; c["repo_id"] = repoId; c["commit_oid"] = commitOid
         c["base_oid"] = baseOid; c["head_oid"] = headOid; c["path"] = path
         c["side"] = side.rawValue; c["line_start"] = lineStart; c["line_end"] = lineEnd
         c["anchor_hash"] = anchorHash; c["resolved"] = resolved; c["created_at"] = createdAt.db
+        c["session_id"] = sessionId
     }
     public mutating func didInsert(_ inserted: InsertionSuccess) { id = inserted.rowID }
 }
@@ -234,3 +266,60 @@ public struct NewThread: Hashable, Sendable {
     }
 }
 
+
+// MARK: - Review sessions (v3, M2-03)
+
+/// What a session reviews: a range `base...head` (like a pull request's "Files changed"), or
+/// the working tree against `HEAD`.
+public enum SessionKind: String, Codable, Sendable, CaseIterable {
+    case range, worktree
+}
+
+/// A review session (design plan §7.2). It is keyed by ref names, not object names, so it
+/// follows a branch as it moves; `baseOid`/`headOid` are what the refs pointed at when the
+/// session was last opened, to tell that new commits arrived.
+public struct ReviewSessionRecord: Hashable, Sendable, Identifiable, FetchableRecord, TableRecord {
+    public static let databaseTableName = "review_session"
+    public var id: Int64
+    public var repoId: Int64
+    public var kind: SessionKind
+    /// For example `main`; `HEAD` for a working-tree session.
+    public var baseRef: String
+    /// For example `feature`; empty for a working-tree session.
+    public var headRef: String
+    /// The merge base when last opened.
+    public var baseOid: String?
+    /// The head commit when last opened.
+    public var headOid: String?
+    public var status: ReviewStatus
+    public var createdAt: Date
+    public var updatedAt: Date
+
+    /// `main...feature`, or `HEAD` for the working tree.
+    public var title: String { kind == .range ? "\(baseRef)...\(headRef)" : baseRef }
+
+    public init(row: Row) {
+        id = row["id"]; repoId = row["repo_id"]
+        kind = SessionKind(rawValue: row["kind"]) ?? .range
+        baseRef = row["base_ref"]; headRef = row["head_ref"]
+        baseOid = row["base_oid"]; headOid = row["head_oid"]
+        status = ReviewStatus(rawValue: row["status"]) ?? .unreviewed
+        createdAt = Date(db: row["created_at"]); updatedAt = Date(db: row["updated_at"])
+    }
+}
+
+/// A file marked viewed in a session, with the blob it had (§5.7: the mark clears when the
+/// file changes, for example after the head branch moves).
+public struct SessionFileViewRecord: Hashable, Sendable, FetchableRecord, TableRecord {
+    public static let databaseTableName = "session_file_view"
+    public var id: Int64
+    public var sessionId: Int64
+    public var path: String
+    public var blobOid: String?
+    public var viewedAt: Date
+
+    public init(row: Row) {
+        id = row["id"]; sessionId = row["session_id"]; path = row["path"]
+        blobOid = row["blob_oid"]; viewedAt = Date(db: row["viewed_at"])
+    }
+}
