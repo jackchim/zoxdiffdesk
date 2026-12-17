@@ -10,6 +10,16 @@ import UniformTypeIdentifiers
 public struct RootView: View {
     @Bindable var model: RepositoryModel
     @State private var keyMonitor: Any?
+    @AppStorage(SettingsKey.theme) private var theme = "system"
+
+    /// Settings > Appearance > Theme, for every window; "system" follows macOS.
+    static func apply(theme: String) {
+        switch theme {
+        case "dark": NSApp.appearance = NSAppearance(named: .darkAqua)
+        case "light": NSApp.appearance = NSAppearance(named: .aqua)
+        default: NSApp.appearance = nil
+        }
+    }
     @State private var restored = false
 
     public init(model: RepositoryModel) { self.model = model }
@@ -25,6 +35,8 @@ public struct RootView: View {
             DetailView(model: model)
         }
         .toolbar { toolbar }
+        .onAppear { Self.apply(theme: theme) }
+        .onChange(of: theme) { _, t in Self.apply(theme: t) }
         .navigationTitle(model.repository?.displayName ?? "ZoxDiffDesk")
         .navigationSubtitle(model.repository == nil ? "" : model.revision)
         .dropDestination(for: URL.self) { urls, _ in
@@ -39,7 +51,7 @@ public struct RootView: View {
             Text(model.errorMessage ?? "")
         }
         .sheet(isPresented: $model.paletteShown) { CommandPaletteView(model: model) }
-        .alert(L("Import finished"), isPresented: noticeShown) {
+        .alert(model.noticeTitle ?? L("Import finished"), isPresented: noticeShown) {
             Button(L("OK")) { model.dismissNotice() }
         } message: {
             Text(model.notice ?? "")

@@ -109,7 +109,7 @@ public struct DiffTableView: NSViewRepresentable {
             let dark = table.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
             let appearanceChanged = dark != appearanceIsDark
             appearanceIsDark = dark
-            if force || version != self.version || metrics.fontSize != self.metrics.fontSize || appearanceChanged {
+            if force || version != self.version || metrics.fontSize != self.metrics.fontSize || metrics.tabWidth != self.metrics.tabWidth || appearanceChanged {
                 self.version = version
                 self.decorationsVersion = decorationsVersion
                 self.metrics = metrics

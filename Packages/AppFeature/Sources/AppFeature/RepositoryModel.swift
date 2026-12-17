@@ -30,6 +30,8 @@ public final class RepositoryModel {
     public private(set) var errorTitle: String?
     /// A note for the user after an action that has no other visible result, like an import.
     public private(set) var notice: String?
+    /// The title of the notice alert.
+    public private(set) var noticeTitle: String?
     public private(set) var recents: RecentRepositories
     public private(set) var refs: [Ref] = []
     /// What the history shows: a branch, a tag, a commit or a range such as `main..feature`.
@@ -71,6 +73,60 @@ public final class RepositoryModel {
     public var paletteShown = false
     public private(set) var paletteQuery = ""
 
+    // MARK: Settings (M2-16)
+
+    /// The current settings.
+    public var settings: AppSettings { AppSettings(defaults) }
+
+    /// Shows the open commit or range again with changed diff settings.
+    public func settingsChanged() async {
+        if let session = activeSession { await open(session: session) } else if review != nil { select() }
+    }
+
+    /// Backups of the review database, newest first (§10b).
+    public func backups() -> [BackupInfo] {
+        guard let url = store?.url else { return [] }
+        return ReviewStore.backups(for: url)
+    }
+
+    /// "设置 > 数据 > 从备份恢复": replaces the database with a backup, keeping the current one
+    /// as `replaced-<time>.sqlite`, then opens the repository again.
+    public func restore(_ backup: BackupInfo) async {
+        guard let old = store, let url = old.url else { return }
+        do {
+            try await old.close()
+        } catch {
+            errorTitle = L("Can't restore the backup"); errorMessage = error.localizedDescription; return
+        }
+        store = nil
+        let source = backup.url
+        do {
+            let restored = try await Task.detached { try ReviewStore.restore(source, to: url).store }.value
+            store = restored
+            noticeTitle = L("Backup restored")
+            notice = L("Reviews were restored from %@.", source.lastPathComponent)
+        } catch {
+            store = try? ReviewStore(url: url)
+            errorTitle = L("Can't restore the backup"); errorMessage = error.localizedDescription
+        }
+        if let repo = repository { await open(repo.url) }
+    }
+
+    /// Deletes every comment, status and viewed mark of every repository (§9 privacy).
+    public func deleteAllReviewData() async {
+        guard let store else { return }
+        do {
+            for r in try await store.repositories() {
+                if let id = r.id { try await store.deleteRepository(id) }
+            }
+            noticeTitle = L("Review data deleted")
+            notice = L("All review data was deleted.")
+        } catch {
+            errorTitle = L("Can't delete review data"); errorMessage = error.localizedDescription
+        }
+        if let repo = repository { await open(repo.url) }
+    }
+
     /// Opens the command palette; ⌘L opens it with ":" to go to a line.
     public func showPalette(query: String = "") {
         paletteQuery = query
@@ -82,7 +138,7 @@ public final class RepositoryModel {
     public var showFileTree: Bool { didSet { defaults.set(showFileTree, forKey: PreferenceKey.showFileTree) } }
 
     private let opener: RepositoryOpening
-    private let store: ReviewStore?
+    private(set) var store: ReviewStore?
     private let paths: AppPaths?
     private let defaults: UserDefaults
     private var repoID: Int64?
@@ -112,6 +168,7 @@ public final class RepositoryModel {
         try? FileManager.default.createDirectory(at: paths.directory, withIntermediateDirectories: true)
         let store = try? ReviewStore(url: paths.reviewDatabase)
         // The day's backup (M2-25), in the background; reviews go on while it runs.
+        AppSettings.migrate(.standard)
         // A database that fails quick_check is not copied over a good backup.
         if let store {
             Task.detached(priority: .background) {
@@ -153,7 +210,7 @@ public final class RepositoryModel {
 
     /// Reopens the repository that was open when the app quit (M1-10).
     public func restoreLast() async {
-        guard let path = defaults.string(forKey: PreferenceKey.lastRepository) else { return }
+        guard settings.restoreLastSession, let path = defaults.string(forKey: PreferenceKey.lastRepository) else { return }
         var dir: ObjCBool = false
         guard FileManager.default.fileExists(atPath: path, isDirectory: &dir), dir.boolValue else { return }
         await open(URL(fileURLWithPath: path, isDirectory: true))
@@ -291,7 +348,7 @@ public final class RepositoryModel {
 
     public func dismissError() { errorMessage = nil; errorTitle = nil }
 
-    public func dismissNotice() { notice = nil }
+    public func dismissNotice() { notice = nil; noticeTitle = nil }
 
     static func message(for error: any Error, url: URL) -> String {
         switch error as? GitError {
@@ -357,7 +414,7 @@ public final class RepositoryModel {
             review = nil; return
         }
         let r = CommitReview(commit: commit, repo: repo, store: store, repoID: repoID, layout: layout, author: author,
-                             statusChanged: { [weak self] oid, s in self?.statuses[oid] = s })
+                             settings: settings, statusChanged: { [weak self] oid, s in self?.statuses[oid] = s })
         review = r
         r.start()
     }
@@ -420,7 +477,7 @@ public final class RepositoryModel {
             sessionHeadMoved = moved
             sessionHasNewCommits = false
             let r = CommitReview(session: record, head: headCommit, mergeBase: mergeBase, repo: repo, store: store,
-                                 repoID: repoID, layout: layout, author: author)
+                                 repoID: repoID, layout: layout, author: author, settings: settings)
             r.sessionStatusChanged = { [weak self] id, s in self?.sessionStatusDidChange(id, s) }
             review = r
             r.start()
@@ -491,7 +548,7 @@ public final class RepositoryModel {
             return (try doc.jsonData(), "review-\(name).json")
         case .markdown:
             let snippets = await review.snippets(for: doc.reviews.flatMap(\.threads))
-            let text = ReviewMarkdown.render(doc, template: Self.markdownTemplate()) { _, t in snippets[SnippetKey(t)] }
+            let text = ReviewMarkdown.render(doc, template: markdownTemplate()) { _, t in snippets[SnippetKey(t)] }
             return (Data(text.utf8), "review-\(name).md")
         }
     }
@@ -508,6 +565,7 @@ public final class RepositoryModel {
     public func importReviews(from data: Data) async throws -> ImportSummary {
         guard let store else { throw ExportFailure.nothingToExport }
         let summary = try await store.importReviews(try ReviewExport.decode(data))
+        noticeTitle = L("Import finished")
         notice = L("Imported %d reviews: %d comment threads with %d comments, and %d viewed files.",
                    summary.reviews, summary.threads, summary.comments, summary.viewed)
         guard repository != nil else { return summary }
@@ -529,7 +587,17 @@ public final class RepositoryModel {
     }
 
     /// The Markdown wording in the app's language.
-    static func markdownTemplate() -> MarkdownTemplate {
+    /// The export template: the one set in Settings, or the built-in one in the app's language.
+    func markdownTemplate() -> MarkdownTemplate {
+        AppSettings.exportTemplate(defaults) ?? Self.defaultMarkdownTemplate()
+    }
+
+    /// Saves the Markdown export template; the built-in one is stored as nothing.
+    public func setMarkdownTemplate(_ t: MarkdownTemplate) {
+        AppSettings.setExportTemplate(t == Self.defaultMarkdownTemplate() ? nil : t, defaults)
+    }
+
+    static func defaultMarkdownTemplate() -> MarkdownTemplate {
         MarkdownTemplate(
             document: "# " + L("Code review: %@", "{{repository}}") + "\n\n" + L("Exported %@.", "{{date}}") + "\n",
             review: "## {{title}}\n\n**" + L("Status:") + "** {{status}} · **" + L("Files viewed:") + "** {{viewed}} · **"

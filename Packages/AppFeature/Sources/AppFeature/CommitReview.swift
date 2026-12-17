@@ -73,6 +73,10 @@ public final class CommitReview: DiffTableSource {
     private let store: ReviewStore?
     private let repoID: Int64?
     private let author: String
+    /// What git is asked for (settings: context, whitespace, algorithm, renames).
+    private let options: DiffOptions
+    /// Moves the review status by itself as the state chart says (setting "自动状态").
+    private let autoStatus: Bool
     private let statusChanged: @MainActor (ObjectID, ReviewStatus) -> Void
     @ObservationIgnored private var collapsed: Set<Int> = []
     @ObservationIgnored private var peeked: Set<Int> = []
@@ -104,8 +108,10 @@ public final class CommitReview: DiffTableSource {
     nonisolated static let highlighter = Highlighter()
 
     init(commit: Commit, repo: OpenedRepository, store: ReviewStore?, repoID: Int64?, layout: DisplayRowBuilder.Layout,
-         author: String, statusChanged: @escaping @MainActor (ObjectID, ReviewStatus) -> Void) {
+         author: String, settings: AppSettings = AppSettings(),
+         statusChanged: @escaping @MainActor (ObjectID, ReviewStatus) -> Void) {
         self.commit = commit
+        options = settings.diffOptions; autoStatus = settings.autoStatus
         parent = commit.parents.first
         session = nil
         self.repo = repo; self.store = store; self.repoID = repoID; self.layout = layout
@@ -115,8 +121,9 @@ public final class CommitReview: DiffTableSource {
     /// A range session (M2-03): the diff from `mergeBase` to `head`, which is what
     /// `git diff base...head` shows.
     init(session: ReviewSessionRecord, head: Commit, mergeBase: ObjectID?, repo: OpenedRepository, store: ReviewStore?,
-         repoID: Int64?, layout: DisplayRowBuilder.Layout, author: String) {
+         repoID: Int64?, layout: DisplayRowBuilder.Layout, author: String, settings: AppSettings = AppSettings()) {
         commit = head
+        options = settings.diffOptions; autoStatus = settings.autoStatus
         parent = mergeBase
         self.session = session
         self.repo = repo; self.store = store; self.repoID = repoID; self.layout = layout
@@ -144,8 +151,6 @@ public final class CommitReview: DiffTableSource {
             var out: [FileDiff] = []
             diffCalls += 1
             // Large files arrive with only their hunk headers; "load diff" parses them (§6.2).
-            var options = DiffOptions()
-            options.deferLargeBodies = true
             for try await f in repo.backend.diff(from: parent, to: commit.oid, options: options) {
                 out.append(f)
             }
@@ -471,6 +476,7 @@ public final class CommitReview: DiffTableSource {
         if on { viewed[p] = .some(blob?.hex) } else { viewed[p] = nil }
         peeked.remove(f)
         rebuild()
+        if on, autoStatus, status == .unreviewed { await setStatus(.inProgress) }
         if on, let next = files.indices.first(where: { $0 > f && !isViewed($0) }) ?? files.indices.first(where: { !isViewed($0) }) {
             scroll(toFile: next)
         }
@@ -666,6 +672,7 @@ public final class CommitReview: DiffTableSource {
         }
         drafts[id] = nil
         rebuild()
+        if autoStatus, status == .unreviewed || status == .inProgress { await setStatus(.changesRequested) }
     }
 
     public func reply(_ thread: ThreadID, body: String) async {
@@ -688,6 +695,7 @@ public final class CommitReview: DiffTableSource {
     public func setResolved(_ resolved: Bool, thread: ThreadID) async {
         guard let store else { return }
         await change { try await store.setResolved(resolved, thread: thread) }
+        if autoStatus, resolved, status == .changesRequested, unresolvedThreads.isEmpty { await setStatus(.approved) }
     }
 
     private func change(_ body: () async throws -> Void) async {

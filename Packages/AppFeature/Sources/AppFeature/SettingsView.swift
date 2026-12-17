@@ -1,0 +1,283 @@
+import AppKit
+import DiffCore
+import GitKit
+import ReviewStore
+import SwiftUI
+
+// MARK: - Settings window (M2-16, design plan §7 "设置项")
+
+/// The app's Settings window (⌘,): General, Appearance, Git, Review, Privacy and Data.
+public struct SettingsView: View {
+    @Bindable var model: RepositoryModel
+
+    /// Shows the settings of `model`.
+    public init(model: RepositoryModel) { self.model = model }
+
+    public var body: some View {
+        TabView {
+            GeneralSettings(model: model)
+                .tabItem { Label(L("General"), systemImage: "gearshape") }
+            AppearanceSettings()
+                .tabItem { Label(L("Appearance"), systemImage: "paintpalette") }
+            GitSettings(model: model)
+                .tabItem { Label(L("Git"), systemImage: "arrow.triangle.branch") }
+            ReviewSettings(model: model)
+                .tabItem { Label(L("Review"), systemImage: "checkmark.bubble") }
+            PrivacySettings()
+                .tabItem { Label(L("Privacy"), systemImage: "hand.raised") }
+            DataSettings(model: model)
+                .tabItem { Label(L("Data"), systemImage: "externaldrive") }
+        }
+        .frame(width: 560)
+        .frame(minHeight: 360)
+    }
+}
+
+/// Default view, context lines and restoring the last session.
+struct GeneralSettings: View {
+    @Bindable var model: RepositoryModel
+    @AppStorage(SettingsKey.contextLines) private var contextLines = 3
+    @AppStorage(SettingsKey.restoreLastSession) private var restoreLastSession = true
+
+    var body: some View {
+        Form {
+            Picker(L("Default view"), selection: $model.layout) {
+                Text(L("Unified")).tag(DisplayRowBuilder.Layout.unified)
+                Text(L("Split")).tag(DisplayRowBuilder.Layout.split)
+            }
+            Stepper(value: $contextLines, in: 0...20) {
+                Text(L("Context lines: %ld", contextLines))
+            }
+            .onChange(of: contextLines) { Task { await model.settingsChanged() } }
+            Toggle(L("Reopen the last repository at launch"), isOn: $restoreLastSession)
+        }
+        .formStyle(.grouped)
+    }
+}
+
+/// Theme, font size and tab width.
+struct AppearanceSettings: View {
+    @AppStorage(SettingsKey.theme) private var theme = "system"
+    @AppStorage(PreferenceKey.fontSize) private var fontSize = 12.0
+    @AppStorage(SettingsKey.tabWidth) private var tabWidth = 4
+
+    var body: some View {
+        Form {
+            Picker(L("Theme"), selection: $theme) {
+                Text(L("Match the system")).tag("system")
+                Text(L("Light")).tag("light")
+                Text(L("Dark")).tag("dark")
+            }
+            Stepper(value: $fontSize, in: 9...24, step: 1) {
+                Text(L("Diff font size: %ld pt", Int(fontSize)))
+            }
+            Stepper(value: $tabWidth, in: 1...16) {
+                Text(L("Tab width: %ld spaces", tabWidth))
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+/// The git program, diff algorithm, rename threshold and whitespace (US-16).
+struct GitSettings: View {
+    @Bindable var model: RepositoryModel
+    @AppStorage(SettingsKey.gitPath) private var gitPath = ""
+    @AppStorage(SettingsKey.diffAlgorithm) private var algorithm = DiffOptions.Algorithm.histogram.rawValue
+    @AppStorage(SettingsKey.renameThreshold) private var renameThreshold = 50
+    @AppStorage(SettingsKey.showWhitespaceChanges) private var showWhitespace = true
+
+    var body: some View {
+        Form {
+            Section {
+                HStack {
+                    TextField(L("Git program"), text: $gitPath, prompt: Text(L("Found automatically")))
+                    Button(L("Choose…")) { chooseGit() }
+                }
+            } footer: {
+                Text(L("Used the next time a repository opens.")).foregroundStyle(.secondary)
+            }
+            Section {
+                Picker(L("Diff algorithm"), selection: $algorithm) {
+                    Text(verbatim: "histogram").tag(DiffOptions.Algorithm.histogram.rawValue)
+                    Text(verbatim: "patience").tag(DiffOptions.Algorithm.patience.rawValue)
+                    Text(verbatim: "myers").tag(DiffOptions.Algorithm.myers.rawValue)
+                    Text(verbatim: "minimal").tag(DiffOptions.Algorithm.minimal.rawValue)
+                }
+                Stepper(value: $renameThreshold, in: 1...100, step: 5) {
+                    Text(L("Rename similarity: %ld%%", renameThreshold))
+                }
+                Toggle(L("Show whitespace changes"), isOn: $showWhitespace)
+            }
+        }
+        .formStyle(.grouped)
+        .onChange(of: algorithm) { Task { await model.settingsChanged() } }
+        .onChange(of: renameThreshold) { Task { await model.settingsChanged() } }
+        .onChange(of: showWhitespace) { Task { await model.settingsChanged() } }
+    }
+
+    private func chooseGit() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.treatsFilePackagesAsDirectories = true
+        panel.message = L("Choose the git program to use")
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        gitPath = url.path
+    }
+}
+
+/// Author name, automatic status and the Markdown export template.
+struct ReviewSettings: View {
+    @Bindable var model: RepositoryModel
+    @AppStorage(PreferenceKey.authorName) private var authorName = ""
+    @AppStorage(SettingsKey.autoStatus) private var autoStatus = false
+    @State private var editingTemplate = false
+
+    var body: some View {
+        Form {
+            TextField(L("Author name"), text: $authorName, prompt: Text(NSFullUserName()))
+            Section {
+                Toggle(L("Set the review status automatically"), isOn: $autoStatus)
+                    .onChange(of: autoStatus) { Task { await model.settingsChanged() } }
+            } footer: {
+                Text(L("Marking a file viewed sets In progress, an open comment sets Changes requested, and resolving the last comment sets Approved."))
+                    .foregroundStyle(.secondary)
+            }
+            LabeledContent(L("Markdown export")) {
+                Button(L("Edit Template…")) { editingTemplate = true }
+            }
+        }
+        .formStyle(.grouped)
+        .sheet(isPresented: $editingTemplate) { TemplateEditor(model: model) }
+    }
+}
+
+/// Edits the parts of the Markdown export template (`{{…}}` fields stay as written).
+struct TemplateEditor: View {
+    @Bindable var model: RepositoryModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var template = RepositoryModel.defaultMarkdownTemplate()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(L("Markdown Export Template")).font(.headline)
+            Text(L("Fields in double braces, like {{title}}, are filled in on export."))
+                .font(.callout).foregroundStyle(.secondary)
+            Form {
+                part(L("Document"), $template.document)
+                part(L("Each review"), $template.review)
+                part(L("Each file"), $template.file)
+                part(L("Each thread"), $template.thread)
+                part(L("Each comment"), $template.comment)
+            }
+            .formStyle(.grouped)
+            HStack {
+                Button(L("Restore Default")) { template = RepositoryModel.defaultMarkdownTemplate() }
+                Spacer()
+                Button(L("Cancel"), role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(L("Save")) { model.setMarkdownTemplate(template); dismiss() }
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding()
+        .frame(width: 560, height: 520)
+        .onAppear { template = model.markdownTemplate() }
+    }
+
+    private func part(_ title: String, _ text: Binding<String>) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.subheadline)
+            TextEditor(text: text)
+                .font(.system(.body, design: .monospaced))
+                .frame(minHeight: 48)
+        }
+    }
+}
+
+/// Update checks and crash reports. Nothing leaves the Mac in this build.
+struct PrivacySettings: View {
+    var body: some View {
+        Form {
+            Section {
+                Toggle(L("Check for updates"), isOn: .constant(false)).disabled(true)
+                Toggle(L("Send crash reports"), isOn: .constant(false)).disabled(true)
+            } footer: {
+                Text(L("This build has no update check and no crash reporting, so nothing is sent anywhere."))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+/// "设置 > 数据": restore from a backup, export every review, delete all review data (§10b).
+struct DataSettings: View {
+    @Bindable var model: RepositoryModel
+    @State private var backups: [BackupInfo] = []
+    @State private var restoring: BackupInfo?
+    @State private var confirmDelete = false
+
+    var body: some View {
+        Form {
+            Section {
+                if backups.isEmpty {
+                    Text(L("No backups yet. One is made each day the app opens.")).foregroundStyle(.secondary)
+                }
+                ForEach(backups, id: \.url) { b in
+                    HStack {
+                        VStack(alignment: .leading) {
+                            Text(title(b))
+                            Text(detail(b)).font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button(L("Restore…")) { restoring = b }
+                    }
+                }
+            } header: {
+                Text(L("Restore from Backup"))
+            } footer: {
+                Text(L("The current reviews are kept as a backup, so a restore can be undone."))
+                    .foregroundStyle(.secondary)
+            }
+            Section {
+                Button(L("Export All Reviews…")) { RootActions.exportAll(model) }
+                    .disabled(model.repository == nil)
+                Button(L("Delete All Review Data…"), role: .destructive) { confirmDelete = true }
+            }
+        }
+        .formStyle(.grouped)
+        .onAppear { backups = model.backups() }
+        .confirmationDialog(L("Restore this backup?"), isPresented: restoringShown, presenting: restoring) { b in
+            Button(L("Restore")) { Task { await model.restore(b); backups = model.backups() } }
+            Button(L("Cancel"), role: .cancel) {}
+        } message: { b in
+            Text(L("Reviews will go back to how they were on %@.", b.date.formatted(date: .abbreviated, time: .shortened)))
+        }
+        .confirmationDialog(L("Delete all review data?"), isPresented: $confirmDelete) {
+            Button(L("Delete"), role: .destructive) { Task { await model.deleteAllReviewData(); backups = model.backups() } }
+            Button(L("Cancel"), role: .cancel) {}
+        } message: {
+            Text(L("Every comment, status and viewed mark in every repository will be removed. Backups are kept."))
+        }
+    }
+
+    private var restoringShown: Binding<Bool> {
+        Binding(get: { restoring != nil }, set: { if !$0 { restoring = nil } })
+    }
+
+    private func title(_ b: BackupInfo) -> String {
+        let date = b.date.formatted(date: .abbreviated, time: .shortened)
+        switch b.kind {
+        case .daily: return L("Daily backup, %@", date)
+        case .preMigration: return L("Before an upgrade, %@", date)
+        case .replaced: return L("Replaced by a restore, %@", date)
+        case .other: return b.url.lastPathComponent
+        }
+    }
+
+    private func detail(_ b: BackupInfo) -> String {
+        guard let r = b.repositories, let c = b.comments else { return L("Can't be read") }
+        return L("%ld repositories, %ld comments", r, c)
+    }
+}

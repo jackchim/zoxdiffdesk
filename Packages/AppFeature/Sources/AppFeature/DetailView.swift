@@ -10,6 +10,7 @@ import SwiftUI
 struct DetailView: View {
     @Bindable var model: RepositoryModel
     @AppStorage(PreferenceKey.fontSize) private var fontSize = 12.0
+    @AppStorage(SettingsKey.tabWidth) private var tabWidth = 4
 
     var body: some View {
         if let review = model.review {
@@ -56,6 +57,7 @@ struct DetailView: View {
     private var metrics: DiffMetrics {
         var m = DiffMetrics()
         m.fontSize = CGFloat(min(max(fontSize, 9), 24))
+        m.tabWidth = min(max(tabWidth, 1), 16)
         return m
     }
 }

@@ -11,5 +11,8 @@ struct ZoxDiffDeskApp: App {
                 .frame(minWidth: 1000, minHeight: 600)
         }
         .commands { AppCommands(model: model) }
+        Settings {
+            SettingsView(model: model)
+        }
     }
 }

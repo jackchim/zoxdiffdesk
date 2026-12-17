@@ -43,7 +43,8 @@ public typealias RepositoryOpening = @Sendable (URL, RepositoryOpener.Decision?,
 public enum RepositoryOpeners {
     /// The real opener: system git, trust inspection, identity (design plan §9.2).
     public static let live: RepositoryOpening = { url, decision, trustOwner in
-        let opener = RepositoryOpener(git: try await GitLocator().locate(), blobPoolSize: 2)
+        let opener = RepositoryOpener(git: try await GitLocator().locate(customPath: UserDefaults.standard.string(forKey: SettingsKey.gitPath)),
+                                      blobPoolSize: 2)
         switch try await opener.open(url, decision: decision, trustOwnerForSession: trustOwner) {
         case .needsTrustDecision(let r): return .needsTrustDecision(r)
         case .dubiousOwnership(let p): return .dubiousOwnership(path: p)
