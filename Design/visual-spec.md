@@ -1,6 +1,6 @@
 # Visual spec — draft (M0-08)
 
-Status: **draft for the M0-09 review**. High-fidelity designs follow in M1-19.
+Status: **draft, reviewed at M0-09 (2026-12-17)**. High-fidelity designs follow in M1-19.
 Source of truth for colours: `Packages/DiffUI/Sources/DiffUI/DiffPalette.swift`.
 Specimens: [`specimen-light.svg`](specimen-light.svg), [`specimen-dark.svg`](specimen-dark.svg)
 (regenerate with `python3 Tools/design/make-specimens.py`).
@@ -55,6 +55,13 @@ variant is M1-19 work.
 - Sticky while its file is on screen: path, rename arrow (`old → new`), mode change, `+N −M`,
   "Viewed" checkbox on the right (M1).
 
-## Open questions for the owner
-1. Dark background: neutral `#111418` (this draft) or the window's system background?
-2. Gutter `+`/`−` column in split view as well, or unified only?
+## Provisional defaults (owner did not choose at M0-09)
+These were open questions at the M0-09 gate. The owner confirmed D1–D6 without answering them,
+so the draft uses the defaults below until M1-19 (high-fidelity design review) settles them.
+
+1. **Dark background: fixed `#111418`** (provisional). A fixed colour keeps every line
+   background's contrast checkable in tests; the system window background varies with the
+   desktop tint and "Increase contrast". Revisit in M1-19.
+2. **`+` / `−` sign column in both unified and split view** (provisional). Colour must never
+   be the only cue (§7 principles), and split view otherwise relies on colour alone.
+   Revisit in M1-19.

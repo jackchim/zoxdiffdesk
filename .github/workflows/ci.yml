@@ -28,12 +28,15 @@ jobs:
     container: swift:6.1-noble
     timeout-minutes: 30
     steps:
-      - run: apt-get update -q && apt-get install -yq git python3
+      - run: apt-get update -q && apt-get install -yq git python3 libsqlite3-dev
       - uses: actions/checkout@v4
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - run: swift --version && git --version
       - name: Build and test
         run: swift build --build-tests && swift test --skip-build
+      - name: Resolved dependency versions
+        if: always()
+        run: cat Package.resolved || true
       - name: Locate failing suite
         if: failure()
         run: ci/test-by-suite.sh
@@ -50,12 +53,14 @@ jobs:
     name: macOS · swift test + app build
     runs-on: macos-15
     timeout-minutes: 45
+    env:
+      ZDD_WERROR: "1"
     steps:
       - uses: actions/checkout@v4
       - run: sudo xcode-select -s /Applications/Xcode_16.4.app || true
       - run: swift --version && git --version && xcodebuild -version
       - name: Build (warnings are errors)
-        run: swift build --build-tests -Xswiftc -warnings-as-errors
+        run: swift build --build-tests
       - name: Test
         timeout-minutes: 15
         run: ci/watchdog.sh 480 swift test --skip-build

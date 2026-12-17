@@ -11,7 +11,7 @@ public struct DiffOptions: Hashable, Sendable {
     public init() {}
 }
 
-public struct Commit: Hashable, Sendable {
+public struct Commit: Hashable, Sendable, Identifiable {
     public var oid: ObjectID
     public var parents: [ObjectID]
     public var authorName: String
@@ -21,6 +21,16 @@ public struct Commit: Hashable, Sendable {
     public var committerDate: Date
     public var subject: String
     public var body: String
+
+    public var id: ObjectID { oid }
+    public var isMerge: Bool { parents.count > 1 }
+
+    public init(oid: ObjectID, parents: [ObjectID], authorName: String, authorEmail: String, authorDate: Date,
+                committerName: String, committerDate: Date, subject: String, body: String) {
+        self.oid = oid; self.parents = parents; self.authorName = authorName; self.authorEmail = authorEmail
+        self.authorDate = authorDate; self.committerName = committerName; self.committerDate = committerDate
+        self.subject = subject; self.body = body
+    }
 }
 
 public struct Ref: Hashable, Sendable {
@@ -29,6 +39,10 @@ public struct Ref: Hashable, Sendable {
     /// For annotated tags: the object the tag points to.
     public var peeled: ObjectID?
     public var upstream: String?
+
+    public init(name: String, target: ObjectID, peeled: ObjectID? = nil, upstream: String? = nil) {
+        self.name = name; self.target = target; self.peeled = peeled; self.upstream = upstream
+    }
 }
 
 public struct RepositoryInfo: Hashable, Sendable {
@@ -37,10 +51,19 @@ public struct RepositoryInfo: Hashable, Sendable {
     public var commonDir: URL
     public var isShallow: Bool
     public var objectFormat: String
+
+    public init(topLevel: URL, gitDir: URL, commonDir: URL, isShallow: Bool, objectFormat: String) {
+        self.topLevel = topLevel; self.gitDir = gitDir; self.commonDir = commonDir
+        self.isShallow = isShallow; self.objectFormat = objectFormat
+    }
 }
 
-/// Contract C1 (design plan appendix A.2). The UI and the review store depend only on this
-/// protocol, so a libgit2 backend can replace hot paths later.
+/// Contract C1 (design plan appendix A.2, frozen at M1-01; see docs/contracts.md). The UI and
+/// the review store depend only on this protocol, so a libgit2 backend can replace hot paths
+/// later, and `FakeGitBackend` lets the UI be built and tested without git.
+///
+/// Error contract: unknown revisions throw `GitError.failed`; missing objects throw
+/// `GitError.missingObject`; a cancelled consumer stops the underlying work.
 public protocol GitBackend: Sendable {
     func repositoryInfo() async throws -> RepositoryInfo
     func resolve(_ rev: String) async throws -> ObjectID

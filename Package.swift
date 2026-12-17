@@ -2,11 +2,21 @@
 // ZoxDiffDesk — module layout follows design plan v1.3, §4.2 and appendix A.1.
 // Pure-Swift modules (DiffCore, GitKit, Highlight, ReviewStore, RepoWatch) build and test on
 // macOS and Linux. AppKit/SwiftUI modules (DiffUI, AppFeature) are added only on macOS.
+import Foundation
 import PackageDescription
 
-let strict: [SwiftSetting] = [
+var strict: [SwiftSetting] = [
     .enableUpcomingFeature("ExistentialAny"),
 ]
+// CI sets ZDD_WERROR=1 so warnings in our own targets fail the build. Passing
+// -Xswiftc -warnings-as-errors instead would also hit GRDB and SwiftTreeSitter.
+if ProcessInfo.processInfo.environment["ZDD_WERROR"] == "1" {
+    strict.append(.unsafeFlags(["-warnings-as-errors"]))
+}
+
+// Third-party dependencies (decisions D4 and D5, confirmed at the M0-09 gate).
+let grdb: Target.Dependency = .product(name: "GRDB", package: "GRDB.swift")
+let treeSitter: Target.Dependency = .product(name: "SwiftTreeSitter", package: "SwiftTreeSitter")
 
 func module(_ name: String, deps: [Target.Dependency] = []) -> Target {
     .target(name: name, dependencies: deps,
@@ -30,8 +40,8 @@ var products: [Product] = [
 var targets: [Target] = [
     module("DiffCore"),
     module("GitKit", deps: ["DiffCore"]),
-    module("Highlight"),
-    module("ReviewStore", deps: ["GitKit"]),
+    module("Highlight", deps: [treeSitter]),
+    module("ReviewStore", deps: ["GitKit", "DiffCore", grdb]),
     module("RepoWatch"),
     .target(name: "TestSupport", dependencies: ["GitKit"], path: "Packages/TestSupport/Sources/TestSupport", swiftSettings: strict),
     .executableTarget(name: "zdd-bench", dependencies: ["GitKit", "DiffCore"],
@@ -59,6 +69,10 @@ let package = Package(
     name: "ZoxDiffDesk",
     platforms: [.macOS(.v15)],
     products: products,
+    dependencies: [
+        .package(url: "https://github.com/groue/GRDB.swift", from: "7.0.0"),
+        .package(url: "https://github.com/ChimeHQ/SwiftTreeSitter", from: "0.9.0"),
+    ],
     targets: targets,
     swiftLanguageModes: [.v6]
 )

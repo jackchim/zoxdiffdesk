@@ -41,7 +41,7 @@ final class DiffRowView: NSView {
     }
 }
 
-/// A minimal unified diff table: NSTableView rows backed by `DiffRowBuilder`.
+/// A minimal unified diff table: NSTableView rows backed by `DisplayRowBuilder` (contract C2).
 /// The full renderer (split view, word diff, selection model) is M1/M2 work; the M0
 /// prototypes in Prototypes/ScrollProto measure the approach.
 public struct DiffTableView: NSViewRepresentable {
@@ -76,13 +76,13 @@ public struct DiffTableView: NSViewRepresentable {
     @MainActor
     public final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate {
         var files: [FileDiff] = []
-        var rows: [DiffRow] = []
+        var rows: [DisplayRow] = []
         var cache: [Int: CTLine] = [:]
         let metrics = DiffMetrics()
 
         func update(_ f: [FileDiff]) {
             files = f
-            rows = DiffRowBuilder().rows(for: f)
+            rows = DisplayRowBuilder(layout: .unified).rows(for: f)
             cache.removeAll()
         }
 
@@ -102,31 +102,57 @@ public struct DiffTableView: NSViewRepresentable {
             v.fill = p.background.nsColor
             var text = ""
             var color = p.text.nsColor
+            func paint(_ line: DiffLine) {
+                switch line.kind {
+                case .addition: v.fill = solid(p.additionBackground); v.gutterFill = solid(p.additionGutter)
+                case .deletion: v.fill = solid(p.deletionBackground); v.gutterFill = solid(p.deletionGutter)
+                case .context: break
+                }
+            }
+            func lineText(_ r: LineRef) -> String {
+                let line = files[r.file].hunks[r.hunk].lines[r.line]
+                let prefix = Character(Unicode.Scalar(line.kind.rawValue))
+                return String(prefix) + String(decoding: files[r.file].text(of: line), as: UTF8.self)
+            }
             switch rows[row] {
             case .fileHeader(let f):
                 let file = files[f]
                 text = (file.newPath ?? file.oldPath)?.description ?? "?"
                 v.fill = solid(p.fileHeaderBackground); v.gutterFill = v.fill
-            case .note(let f):
-                text = files[f].isBinary ? "Binary file" : "No content changes"
+            case .placeholder(_, let reason):
+                switch reason {
+                case .binary: text = "Binary file"
+                case .noContentChange: text = "No content changes"
+                case .tooLarge(let n): text = "Large diff (\(n) lines) not shown"
+                case .collapsed: text = "Collapsed"
+                case .viewed: text = "Viewed"
+                }
                 color = p.secondaryText.nsColor
+            case .expander(_, let gap):
+                text = "\u{22EF} \(gap.count) unchanged lines"
+                v.fill = solid(p.hunkHeaderBackground); v.gutterFill = v.fill
+                color = p.hunkHeaderText.nsColor
             case .hunkHeader(let f, let h):
                 let hunk = files[f].hunks[h]
                 text = "@@ -\(hunk.oldStart),\(hunk.oldCount) +\(hunk.newStart),\(hunk.newCount) @@"
                     + String(decoding: files[f].storage[hunk.sectionRange], as: UTF8.self)
                 v.fill = solid(p.hunkHeaderBackground); v.gutterFill = v.fill
                 color = p.hunkHeaderText.nsColor
-            case .line(let f, let h, let l):
-                let line = files[f].hunks[h].lines[l]
+            case .unified(let r):
+                let line = files[r.file].hunks[r.hunk].lines[r.line]
                 v.oldNumber = line.oldNumber.map(String.init) ?? ""
                 v.newNumber = line.newNumber.map(String.init) ?? ""
-                let prefix = Character(Unicode.Scalar(line.kind.rawValue))
-                text = String(prefix) + String(decoding: files[f].text(of: line), as: UTF8.self)
-                switch line.kind {
-                case .addition: v.fill = solid(p.additionBackground); v.gutterFill = solid(p.additionGutter)
-                case .deletion: v.fill = solid(p.deletionBackground); v.gutterFill = solid(p.deletionGutter)
-                case .context: break
-                }
+                text = lineText(r)
+                paint(line)
+            case .split(_, let left, let right):
+                // Split view proper arrives with M1-12; until then show both halves on one row.
+                text = (left.map(lineText) ?? "") + "  \u{2502}  " + (right.map(lineText) ?? "")
+                if let l = left { v.oldNumber = files[l.file].hunks[l.hunk].lines[l.line].oldNumber.map(String.init) ?? "" }
+                if let r = right { v.newNumber = files[r.file].hunks[r.hunk].lines[r.line].newNumber.map(String.init) ?? "" }
+            case .thread(let id):
+                // Comment threads render with M1-15.
+                text = "Thread \(id)"
+                color = p.secondaryText.nsColor
             }
             if let cached = cache[row] { v.line = cached } else {
                 let a = NSAttributedString(string: text, attributes: [.font: metrics.font, .foregroundColor: color])
