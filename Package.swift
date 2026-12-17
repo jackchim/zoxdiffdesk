@@ -5,14 +5,15 @@
 import Foundation
 import PackageDescription
 
-var strict: [SwiftSetting] = [
-    .enableUpcomingFeature("ExistentialAny"),
-]
 // CI sets ZDD_WERROR=1 so warnings in our own targets fail the build. Passing
 // -Xswiftc -warnings-as-errors instead would also hit GRDB and SwiftTreeSitter.
-if ProcessInfo.processInfo.environment["ZDD_WERROR"] == "1" {
-    strict.append(.unsafeFlags(["-warnings-as-errors"]))
-}
+let strict: [SwiftSetting] = {
+    var s: [SwiftSetting] = [.enableUpcomingFeature("ExistentialAny")]
+    if ProcessInfo.processInfo.environment["ZDD_WERROR"] == "1" {
+        s.append(.unsafeFlags(["-warnings-as-errors"]))
+    }
+    return s
+}()
 
 // Third-party dependencies (decisions D4 and D5, confirmed at the M0-09 gate).
 let grdb: Target.Dependency = .product(name: "GRDB", package: "GRDB.swift")
