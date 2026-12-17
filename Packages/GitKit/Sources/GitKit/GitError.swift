@@ -63,7 +63,8 @@ public enum GitError: Error, Equatable, Sendable, CustomStringConvertible {
             return .corrupt(firstLine(e))
         }
         if e.contains("missing blob object") || e.contains("not a valid object name") || e.contains("Not a valid object name")
-            || e.contains("could not get object info") || e.contains("unable to read") {
+            || e.contains("could not get object info") || e.contains("unable to read")
+            || e.contains(": bad file") {   // "fatal: git cat-file <oid>: bad file" for an unknown full name
             return .missingObject(firstLine(e))
         }
         return .failed(status: status, stderr: e, arguments: arguments)
