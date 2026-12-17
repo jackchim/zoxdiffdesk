@@ -510,30 +510,9 @@ struct CommitListView: View {
                     Button(L("Open Repository…")) { RootActions.openPanel(model) }
                 }
             } else {
-                let visible = model.visibleCommits
-                let query = CommitSearch.Query(model.searchText)
-                List(selection: $model.selection) {
-                    ForEach(visible) { c in
-                        CommitRow(commit: c, status: model.status(of: c), shallowEdge: model.shallowBoundary.contains(c.oid),
-                                  query: query).tag(c.oid)
-                            .onAppear { if c.oid == model.commits.last?.oid { Task { await model.loadMore() } } }
-                    }
-                    if model.loadingMore {
-                        ProgressView().frame(maxWidth: .infinity)
-                    }
-                }
-                .listStyle(.inset)
+                commitList
                 if !model.searchText.isEmpty || model.statusFilter != nil {
-                    searchFooter(found: visible.count)
-                }
-                .overlay {
-                    if model.visibleCommits.isEmpty && !model.loadingMore {
-                        if model.searchText.isEmpty {
-                            ContentUnavailableView(L("No commits"), systemImage: "tray")
-                        } else {
-                            ContentUnavailableView.search(text: model.searchText)
-                        }
-                    }
+                    searchFooter(found: model.visibleCommits.count)
                 }
             }
         }
@@ -544,6 +523,35 @@ struct CommitListView: View {
 }
 
 extension CommitListView {
+    /// The loaded commits that pass the search and filters, with the search words in bold.
+    var commitList: some View {
+        let query = CommitSearch.Query(model.searchText)
+        return List(selection: $model.selection) {
+            ForEach(model.visibleCommits) { (c: Commit) in
+                CommitRow(commit: c, status: model.status(of: c), shallowEdge: model.shallowBoundary.contains(c.oid),
+                          query: query)
+                    .tag(c.oid)
+                    .onAppear { if c.oid == model.commits.last?.oid { Task { await model.loadMore() } } }
+            }
+            if model.loadingMore {
+                ProgressView().frame(maxWidth: .infinity)
+            }
+        }
+        .listStyle(.inset)
+        .overlay { emptyList }
+    }
+
+    /// Shown over an empty list: no commits, or nothing matches the search.
+    @ViewBuilder var emptyList: some View {
+        if model.visibleCommits.isEmpty && !model.loadingMore {
+            if model.searchText.isEmpty {
+                ContentUnavailableView(L("No commits"), systemImage: "tray")
+            } else {
+                ContentUnavailableView.search(text: model.searchText)
+            }
+        }
+    }
+
     /// The path filter, as a field or, once set, a removable token; and the status filter.
     @ViewBuilder var filters: some View {
         HStack(spacing: 6) {
