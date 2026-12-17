@@ -107,18 +107,19 @@ public struct DiffStreamParser: Sendable {
             pendingMeta = try Self.parseMeta(tok)
             rawExpect = .path1
         case .path1:
-            pendingPath1 = GitPath(bytes: Array(tok))
-            if pendingMeta!.status.hasTwoPaths { rawExpect = .path2 } else { commitRaw(new: pendingPath1!) }
+            let path = GitPath(bytes: Array(tok))
+            pendingPath1 = path
+            if pendingMeta?.status.hasTwoPaths == true { rawExpect = .path2 } else { commitRaw(old: path, new: path) }
         case .path2:
-            commitRaw(new: GitPath(bytes: Array(tok)))
+            commitRaw(old: pendingPath1 ?? GitPath(bytes: []), new: GitPath(bytes: Array(tok)))
         }
     }
 
-    private mutating func commitRaw(new: GitPath) {
-        let m = pendingMeta!
+    private mutating func commitRaw(old: GitPath, new: GitPath) {
+        guard let m = pendingMeta else { return }
         rawEntries.append(RawEntry(oldMode: m.oldMode, newMode: m.newMode, oldOID: m.oldOID, newOID: m.newOID,
                                    status: m.status, scoreDigits: m.score,
-                                   oldPath: pendingPath1!, newPath: new))
+                                   oldPath: old, newPath: new))
         unmatched.append(rawEntries.count - 1)
         pendingMeta = nil; pendingPath1 = nil; rawExpect = .meta
     }
@@ -126,7 +127,11 @@ public struct DiffStreamParser: Sendable {
     static func parseMeta(_ tok: ArraySlice<UInt8>) throws -> (String, String, String, String, FileStatus, String) {
         let s = String(decoding: tok, as: UTF8.self)
         let f = s.split(separator: " ", omittingEmptySubsequences: false)
-        guard f.count == 5, f[0].hasPrefix(":"), let letter = f[4].utf8.first else {
+        // git writes the record in ASCII: modes, object names, an upper-case status letter and
+        // a decimal score. Anything else would not survive re-serialisation (found by M2-20).
+        guard tok.allSatisfy({ $0 >= 0x20 && $0 < 0x7F }), f.count == 5, f[0].hasPrefix(":"),
+              let letter = f[4].utf8.first, (UInt8(ascii: "A")...UInt8(ascii: "Z")).contains(letter),
+              f[4].utf8.dropFirst().allSatisfy({ (UInt8(ascii: "0")...UInt8(ascii: "9")).contains($0) }) else {
             throw DiffParseError.badRawRecord(s)
         }
         let digits = String(f[4].dropFirst())

@@ -30,10 +30,14 @@ struct LargeFileTests {
         let repo = try TestRepo()
         try repo.write("README.md", "start\n"); try repo.commit("Start")
 
+        // Written 1 MB at a time, so the test itself does not raise the peak it measures.
         let line = Array("0123456789 abcdefghijklmnopqrstuvwxyz 0123456789\n".utf8)   // 50 bytes
-        var big = Data(); big.reserveCapacity(line.count * 1_048_576)
-        for _ in 0..<1_048_576 { big.append(contentsOf: line) }
-        try repo.write("data/big.txt", data: big)
+        let block = Data((0..<20_971).flatMap { _ in line })                           // ~1 MB
+        let bigURL = try repo.write("data/big.txt", data: Data())
+        let handle = try FileHandle(forWritingTo: bigURL)
+        for _ in 0..<50 { try handle.write(contentsOf: block) }
+        try handle.write(contentsOf: Data((0..<(1_048_576 - 50 * 20_971)).flatMap { _ in line }))
+        try handle.close()
         var png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D])
         png.append(Data((0..<4000).map { UInt8(truncatingIfNeeded: $0 &* 31) }))
         try repo.write("assets/logo.png", data: png)
@@ -43,6 +47,7 @@ struct LargeFileTests {
         try repo.write("Cargo.lock", "version = 3\n")
         try repo.write("src/main.c", "int main(void) { return 0; }\n")
         try repo.commit("Big drop")
+        try repo.write("README.md", "later\n"); try repo.commit("Later")
 
         let launch = try Launch(env: try AppEnvironment())
         _ = try await launch.open(repo.url)

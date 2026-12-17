@@ -76,6 +76,19 @@ struct MutatedPatchTests {
         #expect(throws: DiffParseError.self) { _ = try DiffStreamParser.parseHunkHeader(Array("@@ -1 +1,2147483648 @@".utf8)[...], base: 0) }
     }
 
+    /// Found by the fuzzer (M2-20): a status field of non-ASCII bytes was accepted and came out
+    /// of the serialiser as different bytes.
+    @Test func nonASCIIRawRecordsAreRejected() {
+        let zero = Array(String(repeating: "0", count: 40).utf8)
+        let meta = Array(":100644 100644 ".utf8) + zero + [0x20] + zero + [0x20, 0xC5, 0x4D, 0xFF]
+        let bytes = meta + [0] + Array("f".utf8) + [0, 0]
+        #expect(throws: DiffParseError.self) { _ = try DiffStreamParser.parse(bytes) }
+        let lower = Array(":100644 100644 ".utf8) + zero + [0x20] + zero + Array(" m".utf8) + [0] + Array("f".utf8) + [0, 0]
+        #expect(throws: DiffParseError.self) { _ = try DiffStreamParser.parse(lower) }
+        let score = Array(":100644 100644 ".utf8) + zero + [0x20] + zero + Array(" R1x".utf8) + [0] + Array("f".utf8) + [0, 0]
+        #expect(throws: DiffParseError.self) { _ = try DiffStreamParser.parse(score) }
+    }
+
     @Test func damagedPatchesAreHandled() throws {
         let patches = try GoldenTests.cases().map { name in
             Array(try Data(contentsOf: GoldenTests.dir.appendingPathComponent("\(name).zdiff")))
