@@ -5,6 +5,8 @@ on:
     branches: [main, "claude/**"]
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: "17 10 * * *"
 
 permissions:
   contents: read
@@ -22,6 +24,17 @@ jobs:
       - run: ci/check-golden.sh
       - run: ci/check-design.sh
       - run: ci/check-strings.sh
+
+  fuzz:
+    name: Linux · fuzz DiffCore
+    runs-on: ubuntu-24.04
+    container: swift:6.1-noble
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      # M2-20: two minutes on every push; 30 minutes nightly, or with [fuzz30] in the commit message.
+      - name: Fuzz the diff parser
+        run: ci/fuzz.sh ${{ (github.event_name == 'schedule' || contains(github.event.head_commit.message, '[fuzz30]')) && 1800 || 120 }}
 
   linux:
     name: Linux · swift test + zdd-bench
@@ -64,7 +77,12 @@ jobs:
         run: swift build --build-tests
       - name: Test
         timeout-minutes: 15
+        env:
+          ZDD_TIMINGS: alone
         run: ci/watchdog.sh 480 swift test --skip-build
+      - name: First-screen timings, run alone (M1-11, M1-12)
+        timeout-minutes: 10
+        run: swift test --skip-build --filter FirstScreenTests
       - name: Locate failing suite
         if: failure()
         run: ci/test-by-suite.sh

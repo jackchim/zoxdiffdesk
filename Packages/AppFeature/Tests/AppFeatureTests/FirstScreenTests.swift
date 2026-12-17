@@ -11,8 +11,13 @@ import TestSupport
 /// First-screen timings (M1-11, M1-12). The plan's budgets (300 ms and 500 ms) are for the
 /// benchmark Mac; CI runners are shared and slower, so these tests print the measurement and
 /// fail only far above the budget. The release numbers come from the benchmark machine.
+///
+/// Timings taken while other suites run in parallel measure the runner's load, not the app
+/// (one run gave a 1650 ms median beside 233 ms alone), so CI's main test step sets
+/// `ZDD_TIMINGS=alone` to leave them out and a later step runs this suite by itself.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .disabled(if: ProcessInfo.processInfo.environment["ZDD_TIMINGS"] == "alone",
+                              "run by itself in a later CI step"))
 struct FirstScreenTests {
     /// Draws the diff in an offscreen window and returns the table inside it.
     static func render(_ review: CommitReview) throws -> NSTableView {
