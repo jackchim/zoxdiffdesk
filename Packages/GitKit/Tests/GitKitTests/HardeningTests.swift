@@ -81,11 +81,12 @@ final class EvilRepo: @unchecked Sendable {
 @Suite(.serialized, .timeLimit(.minutes(3)))
 struct HardeningTests {
     @Test func fixtureIsArmed() throws {
-        // Control: a plain porcelain `git diff` runs the external diff driver, proving the
+        // Control: a plain porcelain `git diff` runs the repository's diff driver (the
+        // attribute's `diff.evil.command` takes precedence over `diff.external`), proving the
         // fixture would catch a regression.
         let evil = try EvilRepo()
         _ = try? TestRepo.exec(evil.repo.git, ["diff", "HEAD~1", "HEAD"], cwd: evil.repo.url)
-        #expect(evil.repo.sentinels.contains("external-diff"), "sentinels: \(evil.repo.sentinels)")
+        #expect(evil.repo.sentinels.contains("diff-command"), "sentinels: \(evil.repo.sentinels)")
     }
 
     @Test func trustInspectionListsRepositoryCommands() async throws {
