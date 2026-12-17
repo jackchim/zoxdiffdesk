@@ -172,6 +172,22 @@ struct StagingTests {
         #expect(try Self.status(repo)["a.txt"] == "??")
     }
 
+    /// The staged view of a repository with no commit yet compares the index with the empty
+    /// tree, so a file can be staged and unstaged there from the view (M2-10).
+    @Test func stagedViewBeforeTheFirstCommit() async throws {
+        let repo = try TestRepo()
+        try repo.write("a.txt", "a\n")
+        let b = try await backend(repo)
+        #expect(try await b.collect(b.worktreeDiff(staged: true, options: DiffOptions())).isEmpty)
+        try await b.stage(try await Self.untracked(b, "a.txt"), from: .untracked)
+        #expect(try Self.status(repo)["a.txt"] == "A ")
+        let shown = try await Self.shown(b, staged: true, "a.txt")
+        #expect(shown.raw?.status == .added)
+        #expect(shown.additions == 1)
+        try await b.unstage(shown)
+        #expect(try Self.status(repo)["a.txt"] == "??")
+    }
+
     @Test func refusesWhatChangedAfterItWasShown() async throws {
         let repo = try TestRepo()
         try repo.write("a.txt", "1\n")

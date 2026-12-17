@@ -88,14 +88,16 @@ public struct CLIGitBackend: GitBackend {
 
     /// `diff-index --cached HEAD` (staged) or `diff-files` (not staged). `-0` lists a conflicted
     /// path as unmerged, with no patch, instead of a combined diff the parser does not read.
-    public static func worktreeArguments(staged: Bool, options o: DiffOptions) -> [String] {
+    /// - Parameter base: what staged changes are compared with: HEAD, or the empty tree before
+    ///   the first commit.
+    public static func worktreeArguments(staged: Bool, options o: DiffOptions, base: String = "HEAD") -> [String] {
         var a = staged
             ? ["diff-index", "--cached", "-p", "--raw", "-z", "--full-index", "--no-ext-diff", "--no-textconv",
                "-M\(o.renameThreshold)%"]
             : ["diff-files", "-0", "-p", "--raw", "-z", "--full-index", "--no-ext-diff", "--no-textconv"]
         a += ["--diff-algorithm=\(o.algorithm.rawValue)", "-U\(o.context)"]
         if o.ignoreWhitespace { a.append("-w") }
-        if staged { a.append("HEAD") }
+        if staged { a.append(base) }
         a.append("--")
         return a
     }
@@ -106,11 +108,42 @@ public struct CLIGitBackend: GitBackend {
     }
 
     public func worktreeDiff(staged: Bool, options: DiffOptions = DiffOptions()) -> AsyncThrowingStream<FileDiff, any Error> {
-        let stream = parsedStream(Self.worktreeArguments(staged: staged, options: options),
-                                  deferring: options.deferLargeBodies ? .standard : nil)
+        let limit: LargeFileLimit? = options.deferLargeBodies ? .standard : nil
+        if staged { return stagedDiff(options: options, deferring: limit) }
+        let stream = parsedStream(Self.worktreeArguments(staged: false, options: options), deferring: limit)
         // Under -w a file with only whitespace changes also comes without a patch; keep those.
-        guard !staged, !options.ignoreWhitespace else { return stream }
+        guard !options.ignoreWhitespace else { return stream }
         return Self.filtered(stream) { !Self.isStatOnly($0) }
+    }
+
+    /// The index against HEAD. Before the first commit there is no HEAD, so everything in the
+    /// index is compared with the empty tree and shows as added (M2-10).
+    func stagedDiff(options: DiffOptions, deferring limit: LargeFileLimit?) -> AsyncThrowingStream<FileDiff, any Error> {
+        let (out, cont) = AsyncThrowingStream<FileDiff, any Error>.makeStream()
+        let backend = self
+        let task = Task {
+            do {
+                let base = try await backend.stagedBase()
+                let args = Self.worktreeArguments(staged: true, options: options, base: base)
+                for try await f in backend.parsedStream(args, deferring: limit) { cont.yield(f) }
+                cont.finish()
+            } catch {
+                cont.finish(throwing: error)
+            }
+        }
+        cont.onTermination = { @Sendable _ in task.cancel() }
+        return out
+    }
+
+    /// "HEAD", or the empty tree's object name when HEAD has no commit yet. The empty tree is
+    /// hashed without writing it.
+    func stagedBase() async throws -> String {
+        let head = try await runner.runStatus(["rev-parse", "--verify", "--quiet", "HEAD^{commit}"])
+        if head.status == 0 { return "HEAD" }
+        let out = try await runner.run(["hash-object", "-t", "tree", "--stdin"], input: .data(Data()))
+        let hex = String(decoding: out, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard ObjectID(hex: hex) != nil else { throw GitError.badOutput("hash-object printed \(hex)") }
+        return hex
     }
 
     /// `diff-files` lists a file whose stat data in the index is stale but whose content and

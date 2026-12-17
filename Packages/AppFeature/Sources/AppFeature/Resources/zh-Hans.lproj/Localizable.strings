@@ -304,3 +304,34 @@
 "git printed nothing for %d seconds and was stopped. Nothing else was affected." = "git 已经 %d 秒没有输出，已被停止。其他内容未受影响。";
 "git reported an error" = "git 报告了错误";
 "macOS hasn't allowed ZoxDiffDesk to read %@. Allow it in System Settings > Privacy & Security > Files and Folders, then try again." = "macOS 没有允许 ZoxDiffDesk 读取 %@。请在“系统设置 > 隐私与安全性 > 文件与文件夹”中允许后重试。";
+
+/* Uncommitted changes (M2-10) */
+"%@ changed after it was shown. The list was read again; look at the file, then try again." = "%@ 在显示之后又改过了。列表已重新读取，请再看一遍这个文件后重试。";
+"%@ uses this repository's “%@” filter, which safe mode turns off, so it would be stored unfiltered. Trust the repository's filters to stage it, or use git in Terminal." = "%@ 使用此仓库的“%@”过滤器，安全模式下它被关闭，暂存会存入未经过滤的内容。请信任此仓库的过滤器后再暂存，或在终端里用 git。";
+"%d staged · %d unstaged · %d untracked" = "已暂存 %d · 未暂存 %d · 未跟踪 %d";
+"Can't stage in safe mode" = "安全模式下无法暂存";
+"Can't stage this file" = "无法暂存这个文件";
+"Conflict" = "冲突";
+"No file selected" = "未选择文件";
+"No uncommitted changes" = "没有未提交的变更";
+"Nothing was changed" = "没有做任何改动";
+"Put this file, as shown, into the next commit" = "把这个文件按显示的内容放进下一次提交";
+"Read the working tree and the index again" = "重新读取工作区和暂存区";
+"Refresh" = "刷新";
+"Resolve merge conflicts with your own tools; ZoxDiffDesk doesn't stage them." = "请用你自己的工具解决合并冲突；ZoxDiffDesk 不暂存冲突文件。";
+"Resolve the conflict in %@ with your own tools first. ZoxDiffDesk doesn't stage or unstage conflicts." = "请先用你自己的工具解决 %@ 的冲突。ZoxDiffDesk 不暂存也不取消暂存冲突文件。";
+"Review and stage changes that aren't committed yet" = "审阅并暂存还没提交的改动";
+"Safe mode: the repository's filters are not applied, so this may differ from git status." = "安全模式：工作区 diff 未应用仓库过滤器，可能与 git status 不同。";
+"Stage" = "暂存";
+"Staged (%d)" = "已暂存（%d）";
+"Staging %@ would record it as a submodule. Use git in Terminal if that is what you want." = "暂存 %@ 会把它记录为子模块。如果你确实要这样做，请在终端里用 git。";
+"Take this file out of the next commit" = "把这个文件移出下一次提交";
+"The name of %@ isn't valid UTF-8, so it can't be passed to git safely. Use git in Terminal." = "%@ 的文件名不是有效的 UTF-8，无法安全地传给 git。请在终端里用 git。";
+"The working tree and the index match HEAD." = "工作区和暂存区都与 HEAD 一致。";
+"This file has a merge conflict" = "这个文件有合并冲突";
+"This folder is a repository of its own" = "这个文件夹本身是一个仓库";
+"Uncommitted Changes" = "未提交变更";
+"Unstage" = "取消暂存";
+"Unstaged (%d)" = "未暂存（%d）";
+"Untracked (%d)" = "未跟踪（%d）";
+"Working Tree" = "工作区";

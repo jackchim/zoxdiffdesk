@@ -304,3 +304,34 @@
 "git printed nothing for %d seconds and was stopped. Nothing else was affected." = "git printed nothing for %d seconds and was stopped. Nothing else was affected.";
 "git reported an error" = "git reported an error";
 "macOS hasn't allowed ZoxDiffDesk to read %@. Allow it in System Settings > Privacy & Security > Files and Folders, then try again." = "macOS hasn't allowed ZoxDiffDesk to read %@. Allow it in System Settings > Privacy & Security > Files and Folders, then try again.";
+
+/* Uncommitted changes (M2-10) */
+"%@ changed after it was shown. The list was read again; look at the file, then try again." = "%@ changed after it was shown. The list was read again; look at the file, then try again.";
+"%@ uses this repository's “%@” filter, which safe mode turns off, so it would be stored unfiltered. Trust the repository's filters to stage it, or use git in Terminal." = "%@ uses this repository's “%@” filter, which safe mode turns off, so it would be stored unfiltered. Trust the repository's filters to stage it, or use git in Terminal.";
+"%d staged · %d unstaged · %d untracked" = "%d staged · %d unstaged · %d untracked";
+"Can't stage in safe mode" = "Can't stage in safe mode";
+"Can't stage this file" = "Can't stage this file";
+"Conflict" = "Conflict";
+"No file selected" = "No file selected";
+"No uncommitted changes" = "No uncommitted changes";
+"Nothing was changed" = "Nothing was changed";
+"Put this file, as shown, into the next commit" = "Put this file, as shown, into the next commit";
+"Read the working tree and the index again" = "Read the working tree and the index again";
+"Refresh" = "Refresh";
+"Resolve merge conflicts with your own tools; ZoxDiffDesk doesn't stage them." = "Resolve merge conflicts with your own tools; ZoxDiffDesk doesn't stage them.";
+"Resolve the conflict in %@ with your own tools first. ZoxDiffDesk doesn't stage or unstage conflicts." = "Resolve the conflict in %@ with your own tools first. ZoxDiffDesk doesn't stage or unstage conflicts.";
+"Review and stage changes that aren't committed yet" = "Review and stage changes that aren't committed yet";
+"Safe mode: the repository's filters are not applied, so this may differ from git status." = "Safe mode: the repository's filters are not applied, so this may differ from git status.";
+"Stage" = "Stage";
+"Staged (%d)" = "Staged (%d)";
+"Staging %@ would record it as a submodule. Use git in Terminal if that is what you want." = "Staging %@ would record it as a submodule. Use git in Terminal if that is what you want.";
+"Take this file out of the next commit" = "Take this file out of the next commit";
+"The name of %@ isn't valid UTF-8, so it can't be passed to git safely. Use git in Terminal." = "The name of %@ isn't valid UTF-8, so it can't be passed to git safely. Use git in Terminal.";
+"The working tree and the index match HEAD." = "The working tree and the index match HEAD.";
+"This file has a merge conflict" = "This file has a merge conflict";
+"This folder is a repository of its own" = "This folder is a repository of its own";
+"Uncommitted Changes" = "Uncommitted Changes";
+"Unstage" = "Unstage";
+"Unstaged (%d)" = "Unstaged (%d)";
+"Untracked (%d)" = "Untracked (%d)";
+"Working Tree" = "Working Tree";

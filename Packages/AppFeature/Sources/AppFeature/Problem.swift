@@ -110,6 +110,7 @@ enum ProblemGuide {
                            actions: actions, details: details)
         }
         if let f = StoreFailure(error) { return problem(for: f, details: details) }
+        if let s = error as? StagingError { return problem(for: s, details: details) }
         guard let g = error as? GitError else {
             return Problem(code: "app.unexpected", title: L("Something went wrong"), message: error.localizedDescription,
                            actions: [.copyDetails], details: details)
@@ -172,6 +173,32 @@ enum ProblemGuide {
             Problem(code: failure.code, title: L("Can't save"),
                     message: L("Reviews are read-only until the review database is restored. What you wrote stays on screen but isn't saved."),
                     actions: [.restoreBackup], details: details)
+        }
+    }
+
+    /// Staging refused a file (M2-05); nothing was written to the index.
+    static func problem(for error: StagingError, details: String = "") -> Problem {
+        switch error {
+        case .changedSinceShown(let p):
+            Problem(code: error.code, title: L("Nothing was changed"),
+                    message: L("%@ changed after it was shown. The list was read again; look at the file, then try again.", p.description),
+                    details: details)
+        case .unmerged(let p):
+            Problem(code: error.code, title: L("This file has a merge conflict"),
+                    message: L("Resolve the conflict in %@ with your own tools first. ZoxDiffDesk doesn't stage or unstage conflicts.", p.description),
+                    details: details)
+        case .filterDisabled(let p, let driver):
+            Problem(code: error.code, title: L("Can't stage in safe mode"),
+                    message: L("%@ uses this repository's “%@” filter, which safe mode turns off, so it would be stored unfiltered. Trust the repository's filters to stage it, or use git in Terminal.", p.description, driver),
+                    details: details)
+        case .nestedRepository(let p):
+            Problem(code: error.code, title: L("This folder is a repository of its own"),
+                    message: L("Staging %@ would record it as a submodule. Use git in Terminal if that is what you want.", p.description),
+                    details: details)
+        case .unsupportedPath(let p):
+            Problem(code: error.code, title: L("Can't stage this file"),
+                    message: L("The name of %@ isn't valid UTF-8, so it can't be passed to git safely. Use git in Terminal.", p.description),
+                    details: details)
         }
     }
 

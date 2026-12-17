@@ -13,7 +13,9 @@ struct DetailView: View {
     @AppStorage(SettingsKey.tabWidth) private var tabWidth = 4
 
     var body: some View {
-        if let review = model.review {
+        if let workingTree = model.workingTree {
+            WorkingTreeView(model: model, review: workingTree)
+        } else if let review = model.review {
             VStack(spacing: 0) {
                 if let session = review.session {
                     SessionHeader(review: review, session: session, headMoved: model.sessionHeadMoved,

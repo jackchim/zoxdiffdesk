@@ -331,6 +331,14 @@ struct SidebarView: View {
                 }
             }
             if model.repository != nil {
+                Section(L("Working Tree")) {
+                    Button { Task { await model.showWorkingTree() } } label: {
+                        Label(L("Uncommitted Changes"), systemImage: "pencil.and.list.clipboard")
+                    }
+                    .buttonStyle(.plain)
+                    .fontWeight(model.workingTree != nil ? .semibold : .regular)
+                    .help(L("Review and stage changes that aren't committed yet"))
+                }
                 sessionSection
                 if let review = model.review, !review.unresolvedThreads.isEmpty {
                     UnresolvedSection(review: review)

@@ -135,3 +135,17 @@ extension CountingBackend: ExtendedGitBackend {
         return e.diff(from: parent, to: commit, options: options, paths: paths)
     }
 }
+
+/// Staging from the working-tree view (M2-10) goes through the counter as well.
+extension CountingBackend: StagingBackend {
+    func stage(_ shown: FileDiff, from source: StageSource) async throws {
+        counter.hit("stage")
+        guard let s = inner as? any StagingBackend else { throw TestFailure("no staging") }
+        try await s.stage(shown, from: source)
+    }
+    func unstage(_ shown: FileDiff) async throws {
+        counter.hit("unstage")
+        guard let s = inner as? any StagingBackend else { throw TestFailure("no staging") }
+        try await s.unstage(shown)
+    }
+}

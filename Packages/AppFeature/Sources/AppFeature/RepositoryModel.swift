@@ -65,6 +65,9 @@ public final class RepositoryModel {
     private var searchIndex = CommitSearch()
     public var selection: ObjectID? { didSet { if selection != oldValue { select() } } }
     public private(set) var review: CommitReview?
+    /// Uncommitted changes, shown instead of a commit (M2-10, US-11); nil while a commit or a
+    /// range is shown.
+    public private(set) var workingTree: WorkingTreeReview?
     /// Range review sessions of the open repository, most recently used first (M2-03).
     public private(set) var sessions: [ReviewSessionRecord] = []
     /// The session `review` shows; nil while a single commit is shown.
@@ -80,6 +83,7 @@ public final class RepositoryModel {
         didSet {
             defaults.set(layout == .split ? "split" : "unified", forKey: PreferenceKey.layout)
             review?.layout = layout
+            workingTree?.layout = layout
         }
     }
 
@@ -309,7 +313,7 @@ public final class RepositoryModel {
         commits = []; statuses = [:]; refs = []; review = nil; selection = nil; revision = "HEAD"
         searchIndex.removeAll(); searchText = ""; pathFilter = ""
         sessions = []; activeSession = nil; sessionHeadMoved = false; sessionHasNewCommits = false
-        shallowBoundary = []
+        shallowBoundary = []; workingTree = nil
         watchTask?.cancel(); watchTask = nil
         if let store, await store.isReadOnly {
             // §10b: a read-only database still shows the reviews it has (M2-25).
@@ -333,12 +337,16 @@ public final class RepositoryModel {
 
     // MARK: Auto refresh (M2-09)
 
-    /// Watches the repository's git directory and reloads history when refs or HEAD move.
+    /// Watches the repository's git directory and reloads history when refs or HEAD move. The
+    /// working tree is watched too while uncommitted changes are shown (§4.6).
     private func startWatching(_ repo: OpenedRepository, gen: Int) async {
         #if canImport(CoreServices)
-        guard let info = try? await repo.backend.repositoryInfo(), gen == generation else { return }
+        let worktree = workingTree != nil
+        guard let info = try? await repo.backend.repositoryInfo(), gen == generation,
+              worktree == (workingTree != nil) else { return }
+        watchTask?.cancel()
         let watcher = RepoWatcher(layout: RepoLayout(topLevel: info.topLevel.path, gitDir: info.gitDir.path,
-                                                     commonDir: info.commonDir.path), watchWorkingTree: false)
+                                                     commonDir: info.commonDir.path), watchWorkingTree: worktree)
         watchTask = Task { [weak self] in
             for await batch in watcher.changes {
                 guard let self, gen == self.generation else { break }
@@ -356,6 +364,9 @@ public final class RepositoryModel {
         guard let repo = repository else { return }
         // §4.8 "仓库被移动或删除": close the window's repository, keep its reviews.
         if !FileManager.default.fileExists(atPath: repo.url.path) { closeMissingRepository(); return }
+        if let wt = workingTree, !changes.isDisjoint(with: [.indexChanged, .worktreeChanged, .headMoved, .refsChanged]) {
+            await wt.reload()
+        }
         guard changes.contains(.refsChanged) || changes.contains(.headMoved) else { return }
         let gen = generation
         refs = (try? await repo.backend.refs()) ?? refs
@@ -383,7 +394,7 @@ public final class RepositoryModel {
             searchIndex = CommitSearch(page)
             statuses = known.filter { listed.contains($0.key) }
             hasMore = page.count == limit
-            if activeSession == nil, selection.map({ !listed.contains($0) }) ?? true {
+            if activeSession == nil, workingTree == nil, selection.map({ !listed.contains($0) }) ?? true {
                 selection = page.first?.oid
             }
             await loadStatuses(page.filter { known[$0.oid] == nil })
@@ -480,7 +491,7 @@ public final class RepositoryModel {
         watchTask?.cancel(); watchTask = nil
         repository = nil; url = nil
         commits = []; statuses = [:]; refs = []; searchIndex.removeAll(); hasMore = false
-        sessions = []; activeSession = nil; shallowBoundary = []
+        sessions = []; activeSession = nil; shallowBoundary = []; workingTree = nil
         selection = nil; review = nil
         report(ProblemGuide.problem(for: RepositoryMissing(path: repo.url.path, identity: repo.identity), url: repo.url))
     }
@@ -539,6 +550,7 @@ public final class RepositoryModel {
 
     private func select() {
         activeSession = nil; sessionHeadMoved = false; sessionHasNewCommits = false
+        closeWorkingTree()
         guard let repo = repository, let oid = selection, let commit = commits.first(where: { $0.oid == oid }) else {
             review = nil; return
         }
@@ -555,6 +567,34 @@ public final class RepositoryModel {
         guard !list.isEmpty else { return }
         let i = list.firstIndex { $0.oid == selection } ?? (delta > 0 ? -1 : list.count)
         selection = list[max(0, min(list.count - 1, i + delta))].oid
+    }
+
+    // MARK: Uncommitted changes (M2-10, US-11)
+
+    /// Shows the working tree and the index in place of a commit, and watches the working tree
+    /// while they are shown. Choosing a commit or a range review goes back.
+    public func showWorkingTree() async {
+        guard let repo = repository else { return }
+        if let wt = workingTree { await wt.reload(); return }
+        selection = nil
+        review = nil; activeSession = nil; sessionHeadMoved = false; sessionHasNewCommits = false
+        let wt = WorkingTreeReview(repo: repo, layout: layout, settings: settings)
+        workingTree = wt
+        rewatch()
+        await wt.reload()
+    }
+
+    private func closeWorkingTree() {
+        guard workingTree != nil else { return }
+        workingTree = nil
+        rewatch()
+    }
+
+    /// Starts watching again, with or without the working tree as `workingTree` needs.
+    private func rewatch() {
+        guard watchesRepository, let repo = repository else { return }
+        let gen = generation
+        Task { await self.startWatching(repo, gen: gen) }
     }
 
     // MARK: Review sessions (M2-03)
@@ -603,6 +643,7 @@ public final class RepositoryModel {
             await reloadSessions()
             let record = sessions.first { $0.id == found.id } ?? found
             selection = nil
+            closeWorkingTree()
             activeSession = record
             sessionHeadMoved = moved
             sessionHasNewCommits = false
