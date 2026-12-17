@@ -17,6 +17,7 @@ note "model" "$(sysctl -n hw.model)"
 note "chip" "$(sysctl -n machdep.cpu.brand_string)"
 note "memory" "$(( $(sysctl -n hw.memsize) / 1073741824 )) GB"
 note "git" "$(git --version)"
+note "free disk" "$(df -h "$HOME" | awk 'NR==2 {print $4}')"
 
 power=$(pmset -g batt | head -n 1)
 case "$power" in

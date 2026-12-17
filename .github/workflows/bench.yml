@@ -34,14 +34,24 @@ jobs:
       - run: sudo xcode-select -s /Applications/Xcode_16.4.app || true
       - name: Machine (design plan §8 conditions, printed only)
         run: Tools/bench-machine-check.sh
-      - uses: actions/cache@v4
+      - name: Build zdd-bench (release)
+        run: swift build -c release --product zdd-bench
+      - uses: actions/cache/restore@v4
+        id: repos
         with:
           path: ~/zdd-bench-repos
           key: bench-repos-v1-${{ hashFiles('Tools/bench-repos.py') }}
       - name: Benchmark repositories
-        run: python3 Tools/bench-repos.py ~/zdd-bench-repos
-      - name: Build zdd-bench (release)
-        run: swift build -c release --product zdd-bench
+        run: |
+          python3 Tools/bench-repos.py ~/zdd-bench-repos
+          du -sh ~/zdd-bench-repos/*
+          df -h ~
+      # Saved straight away, so a later failure doesn't throw away the 10-minute Linux clone.
+      - uses: actions/cache/save@v4
+        if: steps.repos.outputs.cache-hit != 'true'
+        with:
+          path: ~/zdd-bench-repos
+          key: bench-repos-v1-${{ hashFiles('Tools/bench-repos.py') }}
       - name: Measure
         run: |
           bin="$(swift build -c release --show-bin-path)/zdd-bench"
