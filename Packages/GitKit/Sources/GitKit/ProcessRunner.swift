@@ -88,8 +88,16 @@ public struct ProcessRunner: Sendable {
             let chunk = h.availableData
             if chunk.isEmpty { h.readabilityHandler = nil } else { state.appendStderr(chunk) }
         }
-        p.terminationHandler = { proc in state.exited(proc.terminationStatus) }
-        continuation.onTermination = { @Sendable _ in handle.terminate() }
+        p.terminationHandler = { proc in
+            let status = proc.terminationStatus
+            handle.didExit()
+            state.exited(status)
+        }
+        // Only a consumer that stops early kills git. Normal completion must not call back into
+        // Process: the stream can finish from inside its termination handler.
+        continuation.onTermination = { @Sendable reason in
+            if case .cancelled = reason { handle.terminate() }
+        }
 
         do {
             try p.run()
@@ -99,7 +107,7 @@ public struct ProcessRunner: Sendable {
             continuation.finish(throwing: GitError.launchFailed("\(git.path): \(error)"))
             return handle
         }
-        handle.didLaunch()
+        handle.didLaunch(pid: p.processIdentifier)
         if case .data(let d) = input, let w = inPipe?.fileHandleForWriting {
             DispatchQueue.global().async {
                 try? w.write(contentsOf: d)
@@ -143,22 +151,26 @@ public final class GitProcess: @unchecked Sendable {
     public let stdout: AsyncThrowingStream<Data, any Error>
     let state: RunState
     private let lock = NSLock()
-    private var launched = false
+    private var launchedPid: Int32 = 0
+    private var exited = false
 
     init(process: Process, stdin: FileHandle?, stdout: AsyncThrowingStream<Data, any Error>, state: RunState) {
         self.process = process; self.stdinHandle = stdin; self.stdout = stdout; self.state = state
     }
 
-    func didLaunch() { lock.withLock { launched = true } }
+    func didLaunch(pid: Int32) { lock.withLock { launchedPid = pid } }
+    func didExit() { lock.withLock { exited = true } }
 
     /// Process id, or 0 if git could not be launched.
-    public var pid: Int32 { lock.withLock { launched ? process.processIdentifier : 0 } }
-    public var isRunning: Bool { lock.withLock { launched && process.isRunning } }
+    public var pid: Int32 { lock.withLock { launchedPid } }
+    /// True from launch until the termination handler has run.
+    public var isRunning: Bool { lock.withLock { launchedPid > 0 && !exited } }
 
-    /// Sends SIGTERM if the process is still running.
+    /// Sends SIGTERM if the process is still running. Uses the pid directly so it is safe to
+    /// call from any thread, including while `Process` is delivering its termination handler.
     public func terminate() {
         lock.withLock {
-            if launched && process.isRunning { process.terminate() }
+            if launchedPid > 0 && !exited { _ = kill(launchedPid, SIGTERM) }
         }
     }
 

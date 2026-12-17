@@ -10,6 +10,7 @@ func backend(_ repo: TestRepo, overrides: [String] = []) async throws -> CLIGitB
 }
 
 /// M0-02 / M0-03: the CLI backend reads history and diffs from real repositories.
+@Suite(.timeLimit(.minutes(2)))
 struct BackendTests {
     @Test func renameWithEdit() async throws {     // design plan §10.3 example
         let repo = try TestRepo()
@@ -127,6 +128,7 @@ struct BackendTests {
 }
 
 /// M0-02: streaming, cancellation and timeouts.
+@Suite(.timeLimit(.minutes(2)))
 struct ProcessRunnerTests {
     @Test func streamsLargeOutputCompletely() async throws {
         let repo = try TestRepo()

@@ -78,7 +78,7 @@ final class EvilRepo: @unchecked Sendable {
     }
 }
 
-@Suite(.serialized)
+@Suite(.serialized, .timeLimit(.minutes(3)))
 struct HardeningTests {
     @Test func fixtureIsArmed() throws {
         // Control: a plain porcelain `git diff` runs the external diff driver, proving the

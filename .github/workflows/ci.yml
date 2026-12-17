@@ -26,13 +26,17 @@ jobs:
     name: Linux · swift test + zdd-bench
     runs-on: ubuntu-24.04
     container: swift:6.1-noble
+    timeout-minutes: 30
     steps:
       - run: apt-get update -q && apt-get install -yq git python3
       - uses: actions/checkout@v4
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - run: swift --version && git --version
       - name: Build and test
-        run: swift test --parallel
+        run: swift build --build-tests && swift test --skip-build
+      - name: Locate failing suite
+        if: failure()
+        run: ci/test-by-suite.sh
       - name: zdd-bench compare (M0-04, last 2000 commits)
         run: ci/bench-compare.sh
       - uses: actions/upload-artifact@v4
@@ -45,6 +49,7 @@ jobs:
   macos:
     name: macOS · swift test + app build
     runs-on: macos-15
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - run: sudo xcode-select -s /Applications/Xcode_16.4.app || true
@@ -52,7 +57,11 @@ jobs:
       - name: Build (warnings are errors)
         run: swift build --build-tests -Xswiftc -warnings-as-errors
       - name: Test
-        run: swift test --skip-build --parallel
+        timeout-minutes: 15
+        run: swift test --skip-build
+      - name: Locate failing suite
+        if: failure()
+        run: ci/test-by-suite.sh
       - name: Build app (unsigned)
         run: ci/build-app.sh
       - name: Build and test prototypes (M0-05/06)
