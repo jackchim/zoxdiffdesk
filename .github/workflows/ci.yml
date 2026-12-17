@@ -67,6 +67,8 @@ jobs:
       - name: Locate failing suite
         if: failure()
         run: ci/test-by-suite.sh
+      - name: Release micro-benchmarks (M1-05, M1-07, M1-08)
+        run: swift build -c release --product zdd-bench && "$(swift build -c release --show-bin-path)/zdd-bench" micro
       - name: Build app (unsigned)
         run: ci/build-app.sh
       - name: Build and test prototypes (M0-05/06)

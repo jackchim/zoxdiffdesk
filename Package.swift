@@ -18,6 +18,8 @@ let strict: [SwiftSetting] = {
 // Third-party dependencies (decisions D4 and D5, confirmed at the M0-09 gate).
 let grdb: Target.Dependency = .product(name: "GRDB", package: "GRDB.swift")
 let treeSitter: Target.Dependency = .product(name: "SwiftTreeSitter", package: "SwiftTreeSitter")
+// tree-sitter's C library itself; the highlighter calls its query API directly (M1-07).
+let treeSitterC: Target.Dependency = .product(name: "TreeSitter", package: "tree-sitter")
 
 func module(_ name: String, deps: [Target.Dependency] = []) -> Target {
     .target(name: name, dependencies: deps,
@@ -41,15 +43,23 @@ var products: [Product] = [
 var targets: [Target] = [
     module("DiffCore"),
     module("GitKit", deps: ["DiffCore"]),
-    module("Highlight", deps: [treeSitter]),
+    // Bundled grammars for the six MVP languages (decision D4); see Grammars/README.md.
+    .target(name: "TreeSitterGrammars", path: "Packages/Highlight/Grammars",
+            exclude: ["README.md", "c/LICENSE", "javascript/LICENSE", "json/LICENSE", "markdown/LICENSE",
+                      "python/LICENSE", "swift/LICENSE", "typescript/LICENSE"],
+            publicHeadersPath: "include",
+            cSettings: [.unsafeFlags(["-w"])]),
+    .target(name: "Highlight", dependencies: ["DiffCore", treeSitter, treeSitterC, "TreeSitterGrammars"],
+            path: "Packages/Highlight/Sources/Highlight",
+            resources: [.copy("Queries")], swiftSettings: strict),
     module("ReviewStore", deps: ["GitKit", "DiffCore", grdb]),
     module("RepoWatch"),
     .target(name: "TestSupport", dependencies: ["GitKit"], path: "Packages/TestSupport/Sources/TestSupport", swiftSettings: strict),
-    .executableTarget(name: "zdd-bench", dependencies: ["GitKit", "DiffCore"],
+    .executableTarget(name: "zdd-bench", dependencies: ["GitKit", "DiffCore", "Highlight"],
                       path: "Tools/zdd-bench", swiftSettings: strict),
     tests("DiffCore", deps: ["DiffCore", "TestSupport"]),
     tests("GitKit", deps: ["GitKit", "DiffCore", "TestSupport"]),
-    tests("Highlight", deps: ["Highlight"]),
+    tests("Highlight", deps: ["Highlight", "DiffCore"]),
     tests("ReviewStore", deps: ["ReviewStore", "DiffCore", "GitKit", "TestSupport"]),
     tests("RepoWatch", deps: ["RepoWatch"]),
 ]
@@ -73,6 +83,7 @@ let package = Package(
     dependencies: [
         .package(url: "https://github.com/groue/GRDB.swift", from: "7.0.0"),
         .package(url: "https://github.com/ChimeHQ/SwiftTreeSitter", from: "0.9.0"),
+        .package(url: "https://github.com/tree-sitter/tree-sitter", from: "0.25.0"),
     ],
     targets: targets,
     swiftLanguageModes: [.v6]
