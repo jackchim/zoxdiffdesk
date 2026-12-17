@@ -35,6 +35,7 @@ let rows = SyntheticDiff.rows(count: rowCount)
 let genTime = ContinuousClock.now - genStart
 let controller = DiffController(rows: rows)
 
+@MainActor
 func writeReport(_ text: String) {
     print(text)
     if let reportPath { try? text.write(toFile: reportPath, atomically: true, encoding: .utf8) }
