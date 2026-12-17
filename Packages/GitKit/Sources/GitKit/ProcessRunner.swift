@@ -82,7 +82,7 @@ public struct ProcessRunner: Sendable {
                            onEOF: { state.stdoutClosed() })
         // Drain stderr continuously: reading it only after exit can deadlock a git that fills the pipe.
         SpawnedChild.drain(child.stderr, name: "git-stderr-\(child.pid)",
-                           onChunk: { state.appendStderr($0) }, onEOF: {})
+                           onChunk: { state.appendStderr($0) }, onEOF: { state.stderrClosed() })
         let pid = child.pid
         let waiter = Thread {
             let status = SpawnedChild.wait(pid)
@@ -200,6 +200,7 @@ final class RunState: @unchecked Sendable {
     private var stderr = Data()
     private var status: Int32?
     private var closed = false
+    private var stderrDone = false
     private var finished = false
     private var timedOut: Int?
     private var lastActivity = DispatchTime.now()
@@ -211,6 +212,8 @@ final class RunState: @unchecked Sendable {
     func appendStderr(_ d: Data) { lock.withLock { stderr.append(d); lastActivity = .now() } }
     func touch() { lock.withLock { lastActivity = .now() } }
     func stdoutClosed() { lock.withLock { closed = true; finishIfDone() } }
+    /// The error is classified from stderr, so wait for its last bytes too.
+    func stderrClosed() { lock.withLock { stderrDone = true; finishIfDone() } }
     func exited(_ s: Int32) { lock.withLock { status = s; finishIfDone() } }
     /// A timeout finishes the stream at once; the process group is being killed meanwhile.
     func markTimedOut(_ s: Int) { lock.withLock { timedOut = s; finishIfDone() } }
@@ -228,7 +231,7 @@ final class RunState: @unchecked Sendable {
             continuation.finish(throwing: GitError.timedOut(seconds: t))
             return
         }
-        guard let s = status, closed else { return }
+        guard let s = status, closed, stderrDone else { return }
         finished = true
         if s == 0 {
             continuation.finish()

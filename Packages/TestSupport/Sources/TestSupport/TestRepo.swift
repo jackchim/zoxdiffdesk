@@ -52,7 +52,10 @@ public final class TestRepo: @unchecked Sendable {
 
     public func remove(_ path: String) throws { try FileManager.default.removeItem(at: file(path)) }
 
-    public func move(_ from: String, to: String) throws { try run(["mv", from, to]) }
+    public func move(_ from: String, to: String) throws {
+        try FileManager.default.createDirectory(at: file(to).deletingLastPathComponent(), withIntermediateDirectories: true)
+        try run(["mv", from, to])
+    }
 
     /// Stages everything and commits; returns the new commit's object name.
     @discardableResult
