@@ -84,8 +84,8 @@ struct HardeningTests {
         // Control: a plain porcelain `git diff` runs the repository's diff driver (the
         // attribute's `diff.evil.command` takes precedence over `diff.external`), proving the
         // fixture would catch a regression.
-        // Retried: once in a while on a loaded CI runner the control run stopped after the
-        // smudge filter; stderr is kept for the message if it never gets there.
+        // Retried, keeping stderr for the message: on Linux, exec of a freshly written script
+        // used to fail with "Text file busy" (see TestRepo.script).
         let evil = try EvilRepo()
         var stderr = ""
         for _ in 0..<3 where !evil.repo.sentinels.contains("diff-command") {

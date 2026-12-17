@@ -122,11 +122,21 @@ public final class TestRepo: @unchecked Sendable {
     }
 
     /// Writes an executable shell script outside the repository.
+    ///
+    /// The file is written by a short-lived `/bin/sh`, not by this process. On Linux a write
+    /// descriptor opened here can be inherited by a process that a parallel test forks at the
+    /// same moment, and while any process holds it, exec fails with "Text file busy" (seen in
+    /// CI). That would also let a hardening test pass for the wrong reason.
     @discardableResult
     public func script(_ name: String, _ body: String) throws -> URL {
         let f = url.deletingLastPathComponent().appendingPathComponent(name)
-        try Data("#!/bin/sh\n\(body)\n".utf8).write(to: f)
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: f.path)
+        let r = try BlockingProcess.run("/bin/sh", ["-c", "printf '%s' \"$1\" > \"$2\" && chmod 755 \"$2\"", "sh",
+                                                    "#!/bin/sh\n\(body)\n", f.path],
+                                        environment: ProcessInfo.processInfo.environment)
+        guard r.status == 0 else {
+            throw NSError(domain: "TestRepo", code: Int(r.status), userInfo: [
+                NSLocalizedDescriptionKey: "writing \(name) failed: \(String(decoding: r.stderr, as: UTF8.self))"])
+        }
         return f
     }
 
