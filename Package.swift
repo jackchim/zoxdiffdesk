@@ -70,14 +70,19 @@ products += [
     .library(name: "AppFeature", targets: ["AppFeature"]),
 ]
 targets += [
-    module("DiffUI", deps: ["DiffCore", "Highlight"]),
-    module("AppFeature", deps: ["GitKit", "DiffCore", "Highlight", "ReviewStore", "RepoWatch", "DiffUI"]),
+    // English and Simplified Chinese text lives in each module's Resources (ci/check-strings.sh).
+    .target(name: "DiffUI", dependencies: ["DiffCore", "Highlight"],
+            path: "Packages/DiffUI/Sources/DiffUI", resources: [.process("Resources")], swiftSettings: strict),
+    .target(name: "AppFeature", dependencies: ["GitKit", "DiffCore", "Highlight", "ReviewStore", "RepoWatch", "DiffUI"],
+            path: "Packages/AppFeature/Sources/AppFeature", resources: [.process("Resources")], swiftSettings: strict),
     tests("DiffUI", deps: ["DiffUI", "DiffCore"]),
+    tests("AppFeature", deps: ["AppFeature", "DiffUI", "GitKit", "DiffCore", "ReviewStore", "TestSupport"]),
 ]
 #endif
 
 let package = Package(
     name: "ZoxDiffDesk",
+    defaultLocalization: "en",
     platforms: [.macOS(.v15)],
     products: products,
     dependencies: [

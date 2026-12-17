@@ -3,165 +3,405 @@ import CoreText
 import DiffCore
 import SwiftUI
 
-/// Draws one row with Core Text. Lines are cached per row, so scrolling only draws.
-final class DiffRowView: NSView {
-    var line: CTLine?
-    var oldNumber: String = ""
-    var newNumber: String = ""
-    var fill: NSColor = .clear
-    var gutterFill: NSColor = .clear
-    var textColor: NSColor = .labelColor
-    var numberColor: NSColor = .secondaryLabelColor
-    var metrics = DiffMetrics()
-    var gutterWidth: CGFloat = 80
-
-    override var isFlipped: Bool { true }
-
-    override func draw(_ dirtyRect: NSRect) {
-        guard let ctx = NSGraphicsContext.current?.cgContext else { return }
-        fill.setFill(); bounds.fill()
-        gutterFill.setFill(); NSRect(x: 0, y: 0, width: gutterWidth, height: bounds.height).fill()
-        let attrs: [NSAttributedString.Key: Any] = [.font: metrics.font, .foregroundColor: numberColor]
-        let half = (gutterWidth - metrics.gutterPadding) / 2
-        let baseline = (bounds.height + metrics.font.capHeight) / 2
-        func drawRight(_ s: String, maxX: CGFloat) {
-            let a = NSAttributedString(string: s, attributes: attrs)
-            let w = a.size().width
-            a.draw(at: NSPoint(x: maxX - w, y: baseline - metrics.font.ascender))
-        }
-        drawRight(oldNumber, maxX: half)
-        drawRight(newNumber, maxX: half * 2)
-        if let line {
-            ctx.saveGState()
-            ctx.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
-            ctx.textPosition = CGPoint(x: gutterWidth + metrics.gutterPadding, y: baseline)
-            CTLineDraw(line, ctx)
-            ctx.restoreGState()
-        }
-    }
-}
-
-/// A minimal unified diff table: NSTableView rows backed by `DisplayRowBuilder` (contract C2).
-/// The full renderer (split view, word diff, selection model) is M1/M2 work; the M0
-/// prototypes in Prototypes/ScrollProto measure the approach.
+/// The diff area (design plan §7, M1-11 and M1-14): an `NSTableView` of display rows. Line
+/// rows are drawn with Core Text from a per-line `CTLine` cache; headers, expanders,
+/// placeholders and comment threads are small SwiftUI views hosted in their rows.
+///
+/// Unified and split view come from the same files: switching only rebuilds rows (contract C2)
+/// and never calls git. Both columns of the split view are halves of one row, so they always
+/// scroll together.
 public struct DiffTableView: NSViewRepresentable {
-    public var files: [FileDiff]
-    public init(files: [FileDiff]) { self.files = files }
+    public var source: any DiffTableSource
+    /// Changes when rows or files change.
+    public var version: Int
+    /// Changes when any file's decorations change.
+    public var decorationsVersion: Int
+    public var scrollRequest: DiffScrollRequest?
+    public var metrics: DiffMetrics
+
+    public init(source: any DiffTableSource, version: Int, decorationsVersion: Int,
+                scrollRequest: DiffScrollRequest? = nil, metrics: DiffMetrics = DiffMetrics()) {
+        self.source = source; self.version = version; self.decorationsVersion = decorationsVersion
+        self.scrollRequest = scrollRequest; self.metrics = metrics
+    }
 
     public func makeCoordinator() -> Coordinator { Coordinator() }
 
     public func makeNSView(context: Context) -> NSScrollView {
-        let table = NSTableView()
-        table.addTableColumn(NSTableColumn(identifier: .init("diff")))
+        let c = context.coordinator
+        let table = DiffNSTableView()
+        let column = NSTableColumn(identifier: .init("diff"))
+        column.resizingMask = .autoresizingMask
+        table.addTableColumn(column)
         table.headerView = nil
         table.usesAutomaticRowHeights = false
-        table.rowHeight = context.coordinator.metrics.rowHeight
         table.intercellSpacing = .zero
         table.style = .plain
-        table.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
-        table.dataSource = context.coordinator
-        table.delegate = context.coordinator
+        table.selectionHighlightStyle = .none
+        table.backgroundColor = .textBackgroundColor
+        table.columnAutoresizingStyle = .lastColumnOnlyAutoresizingStyle
+        table.dataSource = c
+        table.delegate = c
+        table.menu = c.menu
+        c.menu.delegate = c
         let scroll = NSScrollView()
         scroll.documentView = table
         scroll.hasVerticalScroller = true
         scroll.hasHorizontalScroller = true
+        scroll.autohidesScrollers = true
+        scroll.contentView.postsBoundsChangedNotifications = true
+        NotificationCenter.default.addObserver(c, selector: #selector(Coordinator.boundsChanged(_:)),
+                                               name: NSView.boundsDidChangeNotification, object: scroll.contentView)
+        NotificationCenter.default.addObserver(c, selector: #selector(Coordinator.frameChanged(_:)),
+                                               name: NSView.frameDidChangeNotification, object: scroll.contentView)
+        c.table = table
+        c.scroll = scroll
+        c.update(source: source, version: version, decorationsVersion: decorationsVersion, metrics: metrics, force: true)
         return scroll
     }
 
     public func updateNSView(_ view: NSScrollView, context: Context) {
-        context.coordinator.update(files)
-        (view.documentView as? NSTableView)?.reloadData()
+        let c = context.coordinator
+        c.update(source: source, version: version, decorationsVersion: decorationsVersion, metrics: metrics, force: false)
+        if let r = scrollRequest, r != c.lastScroll {
+            c.lastScroll = r
+            c.scroll(toRow: r.row)
+        }
     }
 
-    @MainActor
-    public final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate {
-        var files: [FileDiff] = []
-        var rows: [DisplayRow] = []
-        var cache: [Int: CTLine] = [:]
-        let metrics = DiffMetrics()
+    public static func dismantleNSView(_ view: NSScrollView, coordinator: Coordinator) {
+        NotificationCenter.default.removeObserver(coordinator)
+    }
 
-        func update(_ f: [FileDiff]) {
-            files = f
-            rows = DisplayRowBuilder(layout: .unified).rows(for: f)
-            cache.removeAll()
+    /// Keeps the table's state between SwiftUI updates.
+    @MainActor
+    public final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate {
+        weak var table: NSTableView?
+        weak var scroll: NSScrollView?
+        weak var source: (any DiffTableSource)?
+        var rows: [DisplayRow] = []
+        var files: [FileDiff] = []
+        var version = -1
+        var decorationsVersion = -1
+        var fileVersions: [Int: Int] = [:]
+        var lastScroll: DiffScrollRequest?
+        let menu = NSMenu()
+
+        var metrics = DiffMetrics()
+        var geometry = LineGeometry(metrics: DiffMetrics(), digits: 3)
+        /// Laid-out text per line and side; cleared per file when its decorations change.
+        var cache: [Int: [CacheKey: RenderedText]] = [:]
+        var threadHeights: [ThreadID: (version: Int, width: CGFloat, height: CGFloat)] = [:]
+        var appearanceIsDark = false
+        var lastWidth: CGFloat = 0
+        var lastTop = -1
+        /// The first line of a shift-click range.
+        var anchor: (file: Int, side: DiffSide, line: Int)?
+
+        struct CacheKey: Hashable { let ref: LineRef; let dark: Bool }
+
+        var palette: DiffPalette { appearanceIsDark ? .dark : .light }
+        var syntax: SyntaxPalette { appearanceIsDark ? .dark : .light }
+
+        func update(source: any DiffTableSource, version: Int, decorationsVersion: Int, metrics: DiffMetrics, force: Bool) {
+            self.source = source
+            guard let table else { return }
+            let dark = table.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            let appearanceChanged = dark != appearanceIsDark
+            appearanceIsDark = dark
+            if force || version != self.version || metrics.fontSize != self.metrics.fontSize || appearanceChanged {
+                self.version = version
+                self.decorationsVersion = decorationsVersion
+                self.metrics = metrics
+                rows = source.diffRows
+                files = source.diffFiles
+                geometry = LineGeometry(metrics: metrics, digits: Self.digits(files))
+                cache.removeAll()
+                threadHeights.removeAll()
+                fileVersions = Dictionary(uniqueKeysWithValues: files.indices.map { ($0, source.decorationsVersion(file: $0)) })
+                updateWidth()
+                table.reloadData()
+                return
+            }
+            if decorationsVersion != self.decorationsVersion {
+                self.decorationsVersion = decorationsVersion
+                var changed = Set<Int>()
+                for f in files.indices {
+                    let v = source.decorationsVersion(file: f)
+                    if fileVersions[f] != v { fileVersions[f] = v; changed.insert(f) }
+                }
+                guard !changed.isEmpty else { return }
+                for f in changed { cache[f] = nil }
+                // Redraw only visible rows of those files: same heights, so nothing moves.
+                let visible = table.rows(in: table.visibleRect)
+                var redraw = IndexSet()
+                for r in visible.location..<(visible.location + visible.length) where r < rows.count {
+                    if let f = rows[r].file, changed.contains(f) { redraw.insert(r) }
+                }
+                if !redraw.isEmpty { table.reloadData(forRowIndexes: redraw, columnIndexes: [0]) }
+            }
         }
+
+        static func digits(_ files: [FileDiff]) -> Int {
+            var m = 1
+            for f in files { if let h = f.hunks.last { m = max(m, h.oldStart + h.oldCount, h.newStart + h.newCount) } }
+            return String(m).count
+        }
+
+        /// Unified rows scroll sideways for long lines; split halves are clipped to the window.
+        func updateWidth() {
+            guard let table, let scroll, let column = table.tableColumns.first else { return }
+            let visible = scroll.contentView.bounds.width
+            var width = visible
+            if !rows.contains(where: { if case .split = $0 { true } else { false } }) {
+                var longest = 0
+                for f in files { for h in f.hunks { for l in h.lines { longest = max(longest, l.textRange.count) } } }
+                let estimate = 2 * geometry.numberWidth + geometry.signWidth + CGFloat(min(longest, 2000) + 4) * geometry.charWidth
+                width = max(visible, estimate)
+            }
+            column.width = width
+            column.minWidth = width
+            lastWidth = visible
+        }
+
+        // MARK: Scrolling
+
+        func scroll(toRow row: Int) {
+            guard let table, let scroll, row >= 0, row < rows.count else { return }
+            let r = table.rect(ofRow: row)
+            scroll.contentView.scroll(to: NSPoint(x: 0, y: r.minY))
+            scroll.reflectScrolledClipView(scroll.contentView)
+        }
+
+        @objc func boundsChanged(_ n: Notification) {
+            guard let table else { return }
+            let top = table.row(at: NSPoint(x: 0, y: table.visibleRect.minY + 1))
+            if top != lastTop, top >= 0 {
+                lastTop = top
+                source?.didScroll(topRow: top)
+            }
+        }
+
+        @objc func frameChanged(_ n: Notification) {
+            guard let table, let scroll else { return }
+            let w = scroll.contentView.bounds.width
+            guard abs(w - lastWidth) > 0.5 else { return }
+            updateWidth()
+            // Thread rows wrap to the width, so their heights change with it.
+            var threads = IndexSet()
+            for (i, r) in rows.enumerated() { if case .thread = r { threads.insert(i) } }
+            threadHeights.removeAll()
+            if !threads.isEmpty { table.noteHeightOfRows(withIndexesChanged: threads) }
+        }
+
+        // MARK: Data source and delegate
 
         public func numberOfRows(in tableView: NSTableView) -> Int { rows.count }
 
+        public func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
+            let line = metrics.rowHeight
+            switch rows[row] {
+            case .fileHeader: return 36
+            case .expander: return 28
+            case .placeholder: return 40
+            case .hunkHeader: return line + 6
+            case .unified, .split: return line
+            case .thread(let id): return threadHeight(id, width: tableView.visibleRect.width)
+            }
+        }
+
+        func threadHeight(_ id: ThreadID, width: CGFloat) -> CGFloat {
+            guard let source else { return 40 }
+            let v = source.threadVersion(id)
+            if let h = threadHeights[id], h.version == v, abs(h.width - width) < 0.5 { return h.height }
+            let host = NSHostingView(rootView: source.threadView(id).frame(width: max(width, 200)))
+            let h = max(ceil(host.fittingSize.height), 24)
+            threadHeights[id] = (v, width, h)
+            return h
+        }
+
         public func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
-            let v = (tableView.makeView(withIdentifier: .init("row"), owner: nil) as? DiffRowView) ?? {
-                let n = DiffRowView(); n.identifier = .init("row"); return n
-            }()
-            let p = DiffPalette.palette(for: tableView.effectiveAppearance)
-            func solid(_ c: RGBA) -> NSColor { c.over(p.background).nsColor }
-            v.metrics = metrics
-            v.textColor = p.text.nsColor
-            v.numberColor = p.secondaryText.nsColor
-            v.oldNumber = ""; v.newNumber = ""
-            v.gutterFill = solid(p.gutterBackground)
-            v.fill = p.background.nsColor
-            var text = ""
-            var color = p.text.nsColor
-            func paint(_ line: DiffLine) {
-                switch line.kind {
-                case .addition: v.fill = solid(p.additionBackground); v.gutterFill = solid(p.additionGutter)
-                case .deletion: v.fill = solid(p.deletionBackground); v.gutterFill = solid(p.deletionGutter)
-                case .context: break
-                }
-            }
-            func lineText(_ r: LineRef) -> String {
-                let line = files[r.file].hunks[r.hunk].lines[r.line]
-                let prefix = Character(Unicode.Scalar(line.kind.rawValue))
-                return String(prefix) + String(decoding: files[r.file].text(of: line), as: UTF8.self)
-            }
+            guard let source else { return nil }
+            let p = palette
+            let perform: (DiffAction) -> Void = { [weak self] a in self?.source?.perform(a) }
             switch rows[row] {
             case .fileHeader(let f):
-                let file = files[f]
-                text = (file.newPath ?? file.oldPath)?.description ?? "?"
-                v.fill = solid(p.fileHeaderBackground); v.gutterFill = v.fill
-            case .placeholder(_, let reason):
-                switch reason {
-                case .binary: text = "Binary file"
-                case .noContentChange: text = "No content changes"
-                case .tooLarge(let n): text = "Large diff (\(n) lines) not shown"
-                case .collapsed: text = "Collapsed"
-                case .viewed: text = "Viewed"
-                }
-                color = p.secondaryText.nsColor
-            case .expander(_, let gap):
-                text = "\u{22EF} \(gap.count) unchanged lines"
-                v.fill = solid(p.hunkHeaderBackground); v.gutterFill = v.fill
-                color = p.hunkHeaderText.nsColor
-            case .hunkHeader(let f, let h):
-                let hunk = files[f].hunks[h]
-                text = "@@ -\(hunk.oldStart),\(hunk.oldCount) +\(hunk.newStart),\(hunk.newCount) @@"
-                    + String(decoding: files[f].storage[hunk.sectionRange], as: UTF8.self)
-                v.fill = solid(p.hunkHeaderBackground); v.gutterFill = v.fill
-                color = p.hunkHeaderText.nsColor
-            case .unified(let r):
-                let line = files[r.file].hunks[r.hunk].lines[r.line]
-                v.oldNumber = line.oldNumber.map(String.init) ?? ""
-                v.newNumber = line.newNumber.map(String.init) ?? ""
-                text = lineText(r)
-                paint(line)
-            case .split(_, let left, let right):
-                // Split view proper arrives with M1-12; until then show both halves on one row.
-                text = (left.map(lineText) ?? "") + "  \u{2502}  " + (right.map(lineText) ?? "")
-                if let l = left { v.oldNumber = files[l.file].hunks[l.hunk].lines[l.line].oldNumber.map(String.init) ?? "" }
-                if let r = right { v.newNumber = files[r.file].hunks[r.hunk].lines[r.line].newNumber.map(String.init) ?? "" }
+                return host(tableView, "header", AnyView(FileHeaderBar(info: source.header(file: f), palette: p, perform: perform, file: f)))
+            case .expander(let f, let gap):
+                return host(tableView, "expander", AnyView(ExpanderBar(file: f, gap: gap, palette: p, perform: perform)))
+            case .placeholder(let f, let reason):
+                return host(tableView, "placeholder", AnyView(PlaceholderBar(file: f, reason: reason, palette: p, perform: perform)))
             case .thread(let id):
-                // Comment threads render with M1-15.
-                text = "Thread \(id)"
-                color = p.secondaryText.nsColor
+                return host(tableView, "thread", AnyView(source.threadView(id).frame(maxWidth: .infinity, alignment: .leading)))
+            case .hunkHeader(let f, let h):
+                let v = lineView(tableView)
+                let hunk = files[f].hunks[h]
+                let section = String(decoding: files[f].storage[hunk.sectionRange], as: UTF8.self)
+                let text = "@@ -\(hunk.oldStart),\(hunk.oldCount) +\(hunk.newStart),\(hunk.newCount) @@" + section
+                v.content = .text(LineText.plain(text, font: geometry.font, color: p.hunkHeaderText.nsColor),
+                                  fill: p.hunkHeaderBackground.over(p.background).nsColor,
+                                  indent: 2 * geometry.numberWidth + geometry.signWidth)
+                return v
+            case .unified(let r):
+                let v = lineView(tableView)
+                v.content = .unified(cell(r, side: nil))
+                return v
+            case .split(_, let left, let right):
+                let v = lineView(tableView)
+                v.content = .split(left.map { cell($0, side: .old) }, right.map { cell($0, side: .new) })
+                return v
             }
-            if let cached = cache[row] { v.line = cached } else {
-                let a = NSAttributedString(string: text, attributes: [.font: metrics.font, .foregroundColor: color])
-                let l = CTLineCreateWithAttributedString(a)
-                cache[row] = l
-                v.line = l
+        }
+
+        private func lineView(_ table: NSTableView) -> LineRowView {
+            let v = (table.makeView(withIdentifier: .init("line"), owner: nil) as? LineRowView) ?? {
+                let n = LineRowView(); n.identifier = .init("line"); return n
+            }()
+            v.geometry = geometry
+            let p = palette
+            v.emptyFill = p.gutterBackground.over(p.background).nsColor
+            v.separator = p.separator.nsColor
+            v.onGutterClick = { [weak self, weak v] side, line, shift in
+                guard let v else { return }
+                self?.gutterClicked(view: v, side: side, line: line, shift: shift)
             }
             v.needsDisplay = true
+            v.window?.invalidateCursorRects(for: v)
             return v
         }
+
+        private func host(_ table: NSTableView, _ id: String, _ view: AnyView) -> NSView {
+            if let h = table.makeView(withIdentifier: .init(id), owner: nil) as? NSHostingView<AnyView> {
+                h.rootView = view
+                return h
+            }
+            let h = NSHostingView(rootView: view)
+            h.identifier = .init(id)
+            return h
+        }
+
+        /// One side of a line. `side` nil means a unified row (both numbers).
+        func cell(_ r: LineRef, side: DiffSide?) -> LineCell {
+            let p = palette
+            let file = files[r.file]
+            let line = file.hunks[r.hunk].lines[r.line]
+            let key = CacheKey(ref: r, dark: appearanceIsDark)
+            let text: RenderedText
+            if let t = cache[r.file]?[key] {
+                text = t
+            } else {
+                let deco = source?.decorations(for: r) ?? .none
+                let enc = source?.encoding(file: r.file) ?? DetectedEncoding(encoding: .utf8, source: .utf8)
+                text = LineText.render(file.text(of: line), encoding: enc, decorations: deco, font: geometry.font,
+                                       color: p.text.nsColor, syntax: syntax, tabWidth: metrics.tabWidth)
+                cache[r.file, default: [:]][key] = text
+            }
+            func solid(_ c: RGBA) -> NSColor { c.over(p.background).nsColor }
+            var fill = p.background.nsColor, gutter = solid(p.gutterBackground), word = NSColor.clear
+            var sign = " ", signColor = p.secondaryText.nsColor
+            switch line.kind {
+            case .addition:
+                fill = solid(p.additionBackground); gutter = solid(p.additionGutter); word = solid(p.additionWord)
+                sign = "+"; signColor = NSColor.systemGreen
+            case .deletion:
+                fill = solid(p.deletionBackground); gutter = solid(p.deletionGutter); word = solid(p.deletionWord)
+                sign = "-"; signColor = NSColor.systemRed
+            case .context:
+                break
+            }
+            let old = line.oldNumber.map(String.init) ?? ""
+            let new = line.newNumber.map(String.init) ?? ""
+            let numbers: [String]
+            let target: (side: DiffSide, line: Int)?
+            switch side {
+            case nil:
+                numbers = [old, new]
+                target = line.kind == .deletion ? line.oldNumber.map { (side: DiffSide.old, line: $0) } : line.newNumber.map { (side: DiffSide.new, line: $0) }
+            case .old?:
+                numbers = [old]
+                target = line.oldNumber.map { (side: DiffSide.old, line: $0) }
+            case .new?:
+                numbers = [new]
+                target = line.newNumber.map { (side: DiffSide.new, line: $0) }
+            }
+            return LineCell(numbers: numbers, sign: sign, text: text, fill: fill, gutterFill: gutter, wordFill: word,
+                            numberColor: p.secondaryText.nsColor, signColor: signColor, anchor: target)
+        }
+
+        // MARK: Comments
+
+        func gutterClicked(view: LineRowView, side: DiffSide, line: Int, shift: Bool) {
+            guard let table else { return }
+            let row = table.row(for: view)
+            guard row >= 0, let f = rows[row].file else { return }
+            if shift, let a = anchor, a.file == f, a.side == side {
+                source?.perform(.comment(file: f, side: side, lines: min(a.line, line)...max(a.line, line)))
+            } else {
+                source?.perform(.comment(file: f, side: side, lines: line...line))
+            }
+            anchor = (f, side, line)
+        }
+
+        public func menuNeedsUpdate(_ menu: NSMenu) {
+            menu.removeAllItems()
+            guard let table, table.clickedRow >= 0, table.clickedRow < rows.count else { return }
+            let row = rows[table.clickedRow]
+            if let f = row.file {
+                if let a = commentTarget(row) {
+                    let item = NSMenuItem(title: L("Add Comment"), action: #selector(addComment(_:)), keyEquivalent: "")
+                    item.target = self
+                    item.representedObject = [f, a.side == .old ? 0 : 1, a.line]
+                    menu.addItem(item)
+                }
+                let copy = NSMenuItem(title: L("Copy Line"), action: #selector(copyLine(_:)), keyEquivalent: "")
+                copy.target = self
+                copy.tag = table.clickedRow
+                if commentTarget(row) != nil { menu.addItem(copy) }
+                let view = NSMenuItem(title: L("Toggle Viewed"), action: #selector(toggleViewed(_:)), keyEquivalent: "")
+                view.target = self
+                view.tag = f
+                menu.addItem(view)
+            }
+        }
+
+        func commentTarget(_ row: DisplayRow) -> (side: DiffSide, line: Int)? {
+            switch row {
+            case .unified(let r):
+                let l = files[r.file].hunks[r.hunk].lines[r.line]
+                return l.kind == .deletion ? l.oldNumber.map { (side: DiffSide.old, line: $0) } : l.newNumber.map { (side: DiffSide.new, line: $0) }
+            case .split(_, let left, let right):
+                if let r = right, let n = files[r.file].hunks[r.hunk].lines[r.line].newNumber { return (side: .new, line: n) }
+                if let l = left, let n = files[l.file].hunks[l.hunk].lines[l.line].oldNumber { return (side: .old, line: n) }
+                return nil
+            default: return nil
+            }
+        }
+
+        @objc func addComment(_ item: NSMenuItem) {
+            guard let v = item.representedObject as? [Int], v.count == 3 else { return }
+            source?.perform(.comment(file: v[0], side: v[1] == 0 ? .old : .new, lines: v[2]...v[2]))
+        }
+
+        @objc func toggleViewed(_ item: NSMenuItem) { source?.perform(.toggleViewed(file: item.tag)) }
+
+        @objc func copyLine(_ item: NSMenuItem) {
+            let refs: [LineRef]
+            switch rows[item.tag] {
+            case .unified(let r): refs = [r]
+            case .split(_, let l, let r): refs = [r ?? l].compactMap { $0 }
+            default: refs = []
+            }
+            guard let r = refs.first else { return }
+            let line = files[r.file].hunks[r.hunk].lines[r.line]
+            let enc = source?.encoding(file: r.file) ?? DetectedEncoding(encoding: .utf8, source: .utf8)
+            NSPasteboard.general.clearContents()
+            let plain = DetectedEncoding(encoding: enc.encoding, source: enc.source)
+            NSPasteboard.general.setString(TextDecoding.decode(files[r.file].text(of: line), as: plain), forType: .string)
+        }
     }
+}
+
+/// A table that keeps keyboard focus off single-letter shortcuts' way and draws no selection.
+final class DiffNSTableView: NSTableView {
+    override var acceptsFirstResponder: Bool { true }
 }

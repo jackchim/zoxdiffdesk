@@ -1,0 +1,554 @@
+import DiffCore
+import DiffUI
+import Foundation
+import GitKit
+import Highlight
+import Observation
+import ReviewStore
+import SwiftUI
+
+/// Everything about the selected commit's diff: files, rows for the current layout, review
+/// state (viewed files, status, comment threads) and progressive decorations (M1-11 to M1-18).
+///
+/// git is called once per commit, when the diff loads, and again only for blobs (highlighting
+/// and expanding context). Layout, folding, viewed marks and comments only rebuild rows.
+@MainActor @Observable
+public final class CommitReview: DiffTableSource {
+    /// A comment being written that is not saved yet; shown as a thread row with a negative id.
+    public struct Draft: Hashable, Sendable {
+        public var file: Int
+        public var side: DiffSide
+        public var lines: ClosedRange<Int>
+        public var text = ""
+    }
+
+    public let commit: Commit
+    public let parent: ObjectID?
+
+    public private(set) var files: [FileDiff] = []
+    public private(set) var loading = true
+    public private(set) var errorMessage: String?
+    public var layout: DisplayRowBuilder.Layout { didSet { if layout != oldValue { rebuild() } } }
+    /// File tree filter (substring or glob).
+    public var filter = "" { didSet { tree = FileTree(files: files, filter: filter) } }
+    public private(set) var tree = FileTree(files: [])
+    public private(set) var rows: [DisplayRow] = []
+    /// Bumped whenever rows or files change.
+    public private(set) var version = 0
+    /// Bumped whenever any file's decorations change.
+    public private(set) var decorationsTick = 0
+    public private(set) var scrollRequest: DiffScrollRequest?
+    /// The file at the top of the diff.
+    public private(set) var currentFile: Int?
+    public private(set) var status: ReviewStatus = .unreviewed
+    /// Viewed files: path → blob recorded when marked.
+    public private(set) var viewed: [String: String?] = [:]
+    public private(set) var threads: [ThreadRecord] = []
+    public private(set) var comments: [ThreadID: [CommentRecord]] = [:]
+    public var drafts: [ThreadID: Draft] = [:]
+    /// Reply text being typed under each thread (kept here so redrawn rows keep it).
+    public var replies: [ThreadID: String] = [:]
+    /// Comments being edited, with their new text.
+    public var edits: [Int64: String] = [:]
+    /// Resolved threads the user opened again to read.
+    public private(set) var expandedResolved: Set<ThreadID> = []
+    /// Number of times the diff itself was asked of git (M1-14 acceptance: switching views
+    /// does not call git again).
+    public private(set) var diffCalls = 0
+
+    private let repo: OpenedRepository
+    private let store: ReviewStore?
+    private let repoID: Int64?
+    private let author: String
+    private let statusChanged: @MainActor (ObjectID, ReviewStatus) -> Void
+    @ObservationIgnored private var collapsed: Set<Int> = []
+    @ObservationIgnored private var peeked: Set<Int> = []
+    @ObservationIgnored private var forceShow: Set<Int> = []
+    @ObservationIgnored private var topRow = 0
+    @ObservationIgnored private var scrollToken = 0
+    @ObservationIgnored private var nextDraft: ThreadID = -1
+    @ObservationIgnored private var threadVersions: [ThreadID: Int] = [:]
+    @ObservationIgnored private var syntax: [Int: (old: HighlightedText?, new: HighlightedText?)] = [:]
+    @ObservationIgnored private var emphasis: [Int: [Int: [Int: [Range<Int>]]]] = [:]
+    @ObservationIgnored private var decoVersions: [Int: Int] = [:]
+    @ObservationIgnored private var encodings: [Int: DetectedEncoding] = [:]
+    @ObservationIgnored private var encodingChoices: [String: String] = [:]
+    @ObservationIgnored private var attributes: [String: String] = [:]
+    @ObservationIgnored private var newSides: [Int: [ArraySlice<UInt8>]] = [:]
+    @ObservationIgnored private var decorating: Task<Void, Never>?
+    @ObservationIgnored private var loadTask: Task<Void, Never>?
+    private let decoding = TextDecoding(preferredLanguage: Locale.preferredLanguages.first ?? "en")
+
+    /// Shared across commits so a file seen twice is parsed once.
+    nonisolated static let highlighter = Highlighter()
+
+    init(commit: Commit, repo: OpenedRepository, store: ReviewStore?, repoID: Int64?, layout: DisplayRowBuilder.Layout,
+         author: String, statusChanged: @escaping @MainActor (ObjectID, ReviewStatus) -> Void) {
+        self.commit = commit
+        parent = commit.parents.first
+        self.repo = repo; self.store = store; self.repoID = repoID; self.layout = layout
+        self.author = author; self.statusChanged = statusChanged
+    }
+
+    // MARK: Loading
+
+    /// Starts loading, once.
+    public func start() {
+        if loadTask == nil { loadTask = Task { await self.load() } }
+    }
+
+    /// Waits until the diff and the review state are loaded.
+    public func loaded() async {
+        start()
+        await loadTask?.value
+    }
+
+    /// Loads the diff and the review state. Decorations follow in the background.
+    private func load() async {
+        loading = true
+        do {
+            var out: [FileDiff] = []
+            diffCalls += 1
+            for try await f in repo.backend.diff(from: parent, to: commit.oid, options: DiffOptions()) {
+                out.append(f)
+            }
+            files = out
+            if let store, let repoID {
+                status = try await store.status(repo: repoID, commit: commit.oid)
+                viewed = try await store.viewedFiles(repo: repoID, commit: commit.oid)
+                encodingChoices = try await store.encodings(repo: repoID)
+                try await reloadThreads()
+            }
+            let textPaths = files.filter { !$0.isBinary }.compactMap { $0.raw?.newPath.utf8String }
+            if let attrs = repo.encodingAttributes, !textPaths.isEmpty {
+                attributes = (try? await attrs(textPaths, commit.oid)) ?? [:]
+            }
+            for i in files.indices { encodings[i] = detectEncoding(i) }
+            tree = FileTree(files: files, filter: filter)
+            await revealThreadLines()
+            rebuild()
+        } catch {
+            errorMessage = String(describing: error)
+        }
+        loading = false
+        startDecorating()
+    }
+
+    private func reloadThreads() async throws {
+        guard let store, let repoID else { return }
+        threads = try await store.threads(repo: repoID, commit: commit.oid)
+        var c: [ThreadID: [CommentRecord]] = [:]
+        for t in threads { if let id = t.id { c[id] = try await store.comments(thread: id) } }
+        comments = c
+        for id in c.keys { threadVersions[id, default: 0] += 1 }
+    }
+
+    // MARK: Rows
+
+    func path(_ file: Int) -> String {
+        files[file].raw?.newPath.description ?? files[file].newPath?.description ?? "?"
+    }
+
+    /// True when the file is marked viewed and the mark still matches its blob.
+    public func isViewed(_ file: Int) -> Bool {
+        guard file < files.count, let entry = viewed[path(file)] else { return false }
+        guard let blob = entry else { return true }
+        return blob == files[file].raw?.newOID
+    }
+
+    /// Viewed files and the total, counted per raw record as in the file tree (US-08: "2/5").
+    public var progress: (viewed: Int, total: Int) {
+        let all = FileTree(files: files).leaves
+        return (all.filter { $0.fileIndex.map(isViewed) ?? false }.count, all.count)
+    }
+
+    func anchorMap() -> [ThreadAnchor: [ThreadID]] {
+        var out: [ThreadAnchor: [ThreadID]] = [:]
+        for t in threads {
+            guard let id = t.id, (comments[id]?.isEmpty == false), let f = fileIndex(path: t.path, side: t.side) else { continue }
+            out[ThreadAnchor(file: f, side: t.side, line: t.lineEnd), default: []].append(id)
+        }
+        for (id, d) in drafts.sorted(by: { $0.key > $1.key }) {
+            out[ThreadAnchor(file: d.file, side: d.side, line: d.lines.upperBound), default: []].append(id)
+        }
+        return out
+    }
+
+    func fileIndex(path: String, side: DiffSide) -> Int? {
+        files.indices.first { i in
+            let raw = files[i].raw
+            return (side == .old ? raw?.oldPath.description : raw?.newPath.description) == path
+        }
+    }
+
+    func rebuild() {
+        let viewedSet = Set(files.indices.filter { isViewed($0) && !peeked.contains($0) })
+        rows = DisplayRowBuilder(layout: layout, collapsed: collapsed, viewed: viewedSet,
+                                 forceShow: forceShow, threads: anchorMap()).rows(for: files)
+        version += 1
+    }
+
+    // MARK: DiffTableSource
+
+    public var diffFiles: [FileDiff] { files }
+    public var diffRows: [DisplayRow] { rows }
+
+    public func decorations(for ref: LineRef) -> LineDecorations {
+        guard ref.file < files.count else { return .none }
+        let line = files[ref.file].hunks[ref.hunk].lines[ref.line]
+        var d = LineDecorations()
+        if let s = syntax[ref.file] { d.syntax = HighlightedText.spans(for: line, old: s.old, new: s.new) }
+        d.emphasis = emphasis[ref.file]?[ref.hunk]?[ref.line] ?? []
+        return d
+    }
+
+    public func decorationsVersion(file: Int) -> Int { decoVersions[file] ?? 0 }
+
+    public func encoding(file: Int) -> DetectedEncoding {
+        encodings[file] ?? DetectedEncoding(encoding: .utf8, source: .utf8)
+    }
+
+    public func header(file: Int) -> FileHeaderInfo {
+        let f = files[file]
+        let raw = f.raw
+        let two = raw?.status.hasTwoPaths ?? false
+        let enc = encoding(file: file)
+        var mode: String?
+        if let r = raw, r.oldMode != r.newMode, r.oldMode != "000000", r.newMode != "000000" {
+            mode = "\(r.oldMode) → \(r.newMode)"
+        }
+        let name = TextDecoding.choices.first { $0.encoding == enc.encoding }?.id ?? "\(enc.encoding)"
+        return FileHeaderInfo(path: path(file), oldPath: two ? raw?.oldPath.description : nil,
+                              status: raw?.status.letter, similarity: raw?.status.score,
+                              additions: f.additions, deletions: f.deletions, isBinary: f.isBinary,
+                              modeChange: mode, viewed: isViewed(file),
+                              collapsed: collapsed.contains(file) || (isViewed(file) && !peeked.contains(file)),
+                              encodingName: name, encodingChoice: encodingChoices[path(file)],
+                              encodingUnknown: enc.isUnknown)
+    }
+
+    public func threadView(_ id: ThreadID) -> AnyView {
+        AnyView(ThreadView(review: self, id: id))
+    }
+
+    public func threadVersion(_ id: ThreadID) -> Int { threadVersions[id] ?? 0 }
+
+    public func perform(_ action: DiffAction) {
+        Task { await self.handle(action) }
+    }
+
+    public func didScroll(topRow: Int) {
+        self.topRow = topRow
+        if topRow < rows.count, let f = rows[topRow].file, f != currentFile { currentFile = f }
+    }
+
+    /// Carries out a user action; tests call this directly and await it.
+    public func handle(_ action: DiffAction) async {
+        switch action {
+        case .expand(let f, let gap, let d): await expand(file: f, gap: gap, direction: d)
+        case .toggleCollapsed(let f):
+            if isViewed(f) { toggle(&peeked, f) } else { toggle(&collapsed, f) }
+            rebuild()
+        case .peek(let f): toggle(&peeked, f); rebuild()
+        case .toggleViewed(let f): await setViewed(!isViewed(f), file: f)
+        case .showLarge(let f): forceShow.insert(f); rebuild()
+        case .comment(let f, let side, let lines): startDraft(file: f, side: side, lines: lines)
+        case .setEncoding(let f, let id): await setEncoding(id, file: f)
+        }
+    }
+
+    private func toggle(_ s: inout Set<Int>, _ f: Int) {
+        if s.contains(f) { s.remove(f) } else { s.insert(f) }
+    }
+
+    // MARK: Viewed and status (US-08, US-09)
+
+    public func setViewed(_ on: Bool, file f: Int) async {
+        guard f < files.count else { return }
+        let p = path(f)
+        let blob = files[f].raw.flatMap { ObjectID(hex: $0.newOID) }
+        if let store, let repoID {
+            do { try await store.setViewed(on, repo: repoID, commit: commit.oid, path: p, blob: blob) } catch {
+                errorMessage = String(describing: error); return
+            }
+        }
+        if on { viewed[p] = .some(blob?.hex) } else { viewed[p] = nil }
+        peeked.remove(f)
+        rebuild()
+        if on, let next = files.indices.first(where: { $0 > f && !isViewed($0) }) ?? files.indices.first(where: { !isViewed($0) }) {
+            scroll(toFile: next)
+        }
+    }
+
+    public func setStatus(_ s: ReviewStatus) async {
+        if let store, let repoID {
+            do { try await store.setStatus(s, repo: repoID, commit: commit.oid) } catch {
+                errorMessage = String(describing: error); return
+            }
+        }
+        status = s
+        statusChanged(commit.oid, s)
+    }
+
+    // MARK: Navigation
+
+    public func scroll(toFile f: Int) {
+        guard let row = rows.firstIndex(of: .fileHeader(file: f)) else { return }
+        scroll(toRow: row)
+        currentFile = f
+    }
+
+    func scroll(toRow row: Int) {
+        scrollToken += 1
+        scrollRequest = DiffScrollRequest(row: row, token: scrollToken)
+        topRow = row
+    }
+
+    /// ] and [ (next and previous file).
+    public func moveFile(by delta: Int) {
+        guard !files.isEmpty else { return }
+        let f = max(0, min(files.count - 1, (currentFile ?? 0) + delta))
+        scroll(toFile: f)
+    }
+
+    /// N and P (next and previous hunk).
+    public func moveHunk(by delta: Int) {
+        let headers = rows.indices.filter { if case .hunkHeader = rows[$0] { true } else { false } }
+        let target = delta > 0 ? headers.first { $0 > topRow } : headers.last { $0 < topRow }
+        if let t = target { scroll(toRow: t) }
+    }
+
+    /// V on the current file.
+    public func toggleViewedCurrent() async {
+        if let f = currentFile ?? (files.isEmpty ? nil : 0) { await setViewed(!isViewed(f), file: f) }
+    }
+
+    /// Space on the current file.
+    public func toggleCollapsedCurrent() async {
+        if let f = currentFile ?? (files.isEmpty ? nil : 0) { await handle(.toggleCollapsed(file: f)) }
+    }
+
+    // MARK: Context (US-06)
+
+    func newSide(_ f: Int) async -> [ArraySlice<UInt8>]? {
+        if let s = newSides[f] { return s }
+        guard let raw = files[f].raw, let oid = ObjectID(hex: raw.newOID), !oid.isZero,
+              let data = try? await repo.backend.blob(oid) else { return nil }
+        let lines = ContextExpansion.lines(of: Array(data))
+        newSides[f] = lines
+        return lines
+    }
+
+    public func expand(file f: Int, gap: LineGap, direction: ContextExpansion.Direction) async {
+        guard f < files.count, let side = await newSide(f) else { return }
+        files[f] = ContextExpansion.expand(files[f], gap: gap, direction: direction, newSide: side)
+        emphasis[f] = Self.wordEmphasis(files[f])
+        bumpDecorations(f)
+        rebuild()
+    }
+
+    /// Comments saved on lines that were revealed by expanding need those lines shown again.
+    private func revealThreadLines() async {
+        for t in threads {
+            guard let f = fileIndex(path: t.path, side: t.side) else { continue }
+            for _ in 0..<4 {
+                let gaps = DisplayRowBuilder().gaps(in: files[f])
+                guard let g = gaps.first(where: { (t.side == .old ? $0.old : $0.new).contains(t.lineEnd) }),
+                      let side = await newSide(f) else { break }
+                files[f] = ContextExpansion.expand(files[f], gap: g, direction: .all, newSide: side)
+            }
+        }
+    }
+
+    // MARK: Encodings (M1-27)
+
+    func detectEncoding(_ f: Int) -> DetectedEncoding {
+        let file = files[f]
+        var sample: [UInt8] = []
+        for h in file.hunks { for l in h.lines { sample += file.text(of: l); sample.append(0x0A); if sample.count > 65_536 { break } } }
+        let p = path(f)
+        let override = encodingChoices[p].flatMap { TextDecoding.choice(id: $0)?.encoding }
+        return decoding.detect(sample, attribute: attributes[p], override: override)
+    }
+
+    public func setEncoding(_ id: String?, file f: Int) async {
+        let p = path(f)
+        if let store, let repoID {
+            do { try await store.setEncoding(id, repo: repoID, path: p) } catch {
+                errorMessage = String(describing: error); return
+            }
+        }
+        encodingChoices[p] = id
+        encodings[f] = detectEncoding(f)
+        bumpDecorations(f)
+        rebuild()
+    }
+
+    // MARK: Comments (US-07)
+
+    func startDraft(file f: Int, side: DiffSide, lines: ClosedRange<Int>) {
+        // One draft per line: a second click on the same line keeps the first.
+        if drafts.values.contains(where: { $0.file == f && $0.side == side && $0.lines == lines }) { return }
+        let id = nextDraft
+        nextDraft -= 1
+        drafts[id] = Draft(file: f, side: side, lines: lines)
+        rebuild()
+    }
+
+    public func cancelDraft(_ id: ThreadID) {
+        drafts[id] = nil
+        rebuild()
+    }
+
+    /// Saves a draft as a new thread.
+    public func submitDraft(_ id: ThreadID) async {
+        guard let d = drafts[id] else { return }
+        let body = d.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !body.isEmpty else { return }
+        let thread = NewThread(commit: commit.oid, path: path(d.file), side: d.side, lines: d.lines,
+                               anchorHash: AnchorFingerprint.hash(file: files[d.file], side: d.side, line: d.lines.upperBound),
+                               body: body, author: author)
+        if let store, let repoID {
+            do {
+                _ = try await store.addThread(thread, repo: repoID)
+                try await reloadThreads()
+            } catch {
+                errorMessage = String(describing: error); return
+            }
+        }
+        drafts[id] = nil
+        rebuild()
+    }
+
+    public func reply(_ thread: ThreadID, body: String) async {
+        let text = body.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, let store else { return }
+        await change { try await store.addComment(thread: thread, body: text, author: self.author) }
+    }
+
+    public func edit(_ comment: Int64, body: String) async {
+        let text = body.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, let store else { return }
+        await change { try await store.editComment(comment, body: text) }
+    }
+
+    public func delete(_ comment: Int64) async {
+        guard let store else { return }
+        await change { try await store.deleteComment(comment) }
+    }
+
+    public func setResolved(_ resolved: Bool, thread: ThreadID) async {
+        guard let store else { return }
+        await change { try await store.setResolved(resolved, thread: thread) }
+    }
+
+    private func change(_ body: () async throws -> Void) async {
+        do {
+            try await body()
+            try await reloadThreads()
+        } catch {
+            errorMessage = String(describing: error)
+        }
+        rebuild()
+    }
+
+    public func thread(_ id: ThreadID) -> ThreadRecord? { threads.first { $0.id == id } }
+
+    /// Starts or stops editing a comment.
+    public func setEditing(_ comment: CommentRecord, _ on: Bool) {
+        guard let id = comment.id else { return }
+        edits[id] = on ? comment.bodyMd : nil
+        touch(comment.threadId)
+    }
+
+    /// Shows or hides the comments of a resolved thread.
+    public func toggleExpanded(_ id: ThreadID) {
+        if expandedResolved.contains(id) { expandedResolved.remove(id) } else { expandedResolved.insert(id) }
+        touch(id)
+    }
+
+    /// A thread's height may have changed: measure it again.
+    private func touch(_ id: ThreadID) {
+        threadVersions[id, default: 0] += 1
+        rebuild()
+    }
+
+    /// Saves an edited comment.
+    public func saveEdit(_ comment: CommentRecord) async {
+        guard let id = comment.id, let text = edits[id] else { return }
+        edits[id] = nil
+        await edit(id, body: text)
+    }
+
+    /// Sends the reply typed under a thread.
+    public func sendReply(_ id: ThreadID) async {
+        guard let text = replies[id] else { return }
+        replies[id] = nil
+        await reply(id, body: text)
+    }
+
+    /// "src/a.swift, line 42" or "lines 40–42", old side marked.
+    public func anchorLabel(path: String, side: DiffSide, lines: ClosedRange<Int>) -> String {
+        let range = lines.count == 1 ? L("line %d", lines.lowerBound) : L("lines %d–%d", lines.lowerBound, lines.upperBound)
+        return side == .old ? L("%@, %@ (old)", path, range) : "\(path), \(range)"
+    }
+
+    func draftLabel(_ d: Draft) -> String { anchorLabel(path: path(d.file), side: d.side, lines: d.lines) }
+
+    // MARK: Decorations (M1-17: progressive, no flicker)
+
+    private func bumpDecorations(_ f: Int) {
+        decoVersions[f, default: 0] += 1
+        decorationsTick += 1
+    }
+
+    nonisolated static func wordEmphasis(_ file: FileDiff) -> [Int: [Int: [Range<Int>]]] {
+        var out: [Int: [Int: [Range<Int>]]] = [:]
+        for (h, hunk) in file.hunks.enumerated() {
+            let e = WordDiff.emphasis(for: hunk, in: file)
+            if !e.isEmpty { out[h] = e }
+        }
+        return out
+    }
+
+    /// Word highlights for every file first (cheap), then syntax colours file by file, starting
+    /// at the file in view. Each result redraws only that file's visible rows.
+    private func startDecorating() {
+        decorating?.cancel()
+        let snapshot = files
+        let backend = repo.backend
+        let start = min(currentFile ?? 0, files.count)
+        decorating = Task { [weak self] in
+            let words = await Task.detached(priority: .userInitiated) {
+                snapshot.map { $0.isBinary ? [:] : CommitReview.wordEmphasis($0) }
+            }.value
+            guard let self, !Task.isCancelled else { return }
+            for (i, e) in words.enumerated() where i < self.files.count && !e.isEmpty && self.files[i] == snapshot[i] {
+                self.emphasis[i] = e
+                self.decoVersions[i, default: 0] += 1
+            }
+            self.decorationsTick += 1
+
+            let order = Array(snapshot.indices[start...]) + Array(snapshot.indices[..<start])
+            for i in order {
+                if Task.isCancelled { return }
+                let f = snapshot[i]
+                guard !f.isBinary, let raw = f.raw, raw.newMode != "160000", raw.oldMode != "160000",
+                      self.encoding(file: i).encoding == .utf8,
+                      let grammar = Highlighter.grammar(forPath: raw.newPath.description) else { continue }
+                async let old = Self.highlight(backend, raw.oldOID, grammar)
+                async let new = Self.highlight(backend, raw.newOID, grammar)
+                let pair = (await old, await new)
+                if Task.isCancelled { return }
+                if pair.0 == nil && pair.1 == nil { continue }
+                self.syntax[i] = (pair.0, pair.1)
+                self.bumpDecorations(i)
+            }
+        }
+    }
+
+    nonisolated static func highlight(_ backend: any GitBackend, _ oid: String, _ grammar: String) async -> HighlightedText? {
+        guard let o = ObjectID(hex: oid), !o.isZero, let data = try? await backend.blob(o) else { return nil }
+        return try? await highlighter.highlight(Array(data), grammar: grammar, cacheKey: oid)
+    }
+}

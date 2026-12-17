@@ -1,21 +1,14 @@
+import DiffCore
 import Foundation
 import GitKit
 import Observation
+import ReviewStore
 
-/// State for one open repository window: history on the left, the selected commit's diff on the right.
+/// State for one window: the open repository, its history and the commit under review
+/// (design plan §7.1). Everything the views show comes from here, so tests drive it directly.
 @MainActor @Observable
 public final class RepositoryModel {
-    public private(set) var url: URL?
-    public private(set) var commits: [Commit] = []
-    public private(set) var files: [FileDiff] = []
-    public private(set) var errorMessage: String?
-    public private(set) var trust: RepositoryTrust.Report?
-    public private(set) var mode: RepositoryTrust.Mode?
-    public private(set) var identity: RepositoryIdentity?
     /// A question for the user before the repository can open (M1-25).
-    public private(set) var prompt: Prompt?
-    public var selection: String? { didSet { loadDiff() } }
-
     public enum Prompt: Equatable {
         /// The repository configures commands of its own; safe mode is the default answer.
         case trust(RepositoryTrust.Report)
@@ -23,71 +16,224 @@ public final class RepositoryModel {
         case ownership(path: String?)
     }
 
-    private var backend: CLIGitBackend?
-    private var diffTask: Task<Void, Never>?
-    private var trustOwner = false
+    /// Commits shown per page of history.
+    public static let pageSize = 500
 
-    public init() {}
+    public private(set) var url: URL?
+    public private(set) var repository: OpenedRepository?
+    public private(set) var opening = false
+    public private(set) var prompt: Prompt?
+    /// Why the folder could not be opened or read.
+    public private(set) var errorMessage: String?
+    public private(set) var recents: RecentRepositories
+    public private(set) var refs: [Ref] = []
+    /// What the history shows: a branch, a tag, a commit or a range such as `main..feature`.
+    public private(set) var revision = "HEAD"
+    public private(set) var commits: [Commit] = []
+    public private(set) var hasMore = false
+    public private(set) var loadingMore = false
+    /// Review status of loaded commits that have one (US-09).
+    public private(set) var statuses: [ObjectID: ReviewStatus] = [:]
+    /// Only commits with this status are listed; nil lists all.
+    public var statusFilter: ReviewStatus?
+    public var selection: ObjectID? { didSet { if selection != oldValue { select() } } }
+    public private(set) var review: CommitReview?
 
-    /// Opens a repository (design plan §9.2). Repositories that configure their own commands,
-    /// or that another user owns, ask first through `prompt`.
-    public func open(_ url: URL, decision: RepositoryOpener.Decision? = nil, trustOwnerForSession: Bool = false) {
-        self.url = url
-        commits = []; files = []; errorMessage = nil; prompt = nil; mode = nil; backend = nil
-        trustOwner = trustOwnerForSession
-        Task {
-            do {
-                let opener = RepositoryOpener(git: try await GitLocator().locate())
-                switch try await opener.open(url, decision: decision, trustOwnerForSession: trustOwnerForSession) {
-                case .needsTrustDecision(let report):
-                    trust = report
-                    prompt = .trust(report)
-                case .dubiousOwnership(let path):
-                    prompt = .ownership(path: path)
-                case .opened(let o):
-                    trust = o.trust; mode = o.mode; identity = o.identity
-                    backend = o.backend
-                    commits = try await o.backend.log(["HEAD"], paths: [], skip: 0, limit: 500)
-                    selection = commits.first?.oid.hex
-                }
-            } catch {
-                errorMessage = (error as? GitError)?.code ?? String(describing: error)
-            }
+    /// Unified or split, remembered across launches (US-04).
+    public var layout: DisplayRowBuilder.Layout {
+        didSet {
+            defaults.set(layout == .split ? "split" : "unified", forKey: PreferenceKey.layout)
+            review?.layout = layout
         }
     }
 
+    /// The file tree beside the diff (⌥⌘B), remembered across launches.
+    public var showFileTree: Bool { didSet { defaults.set(showFileTree, forKey: PreferenceKey.showFileTree) } }
+
+    private let opener: RepositoryOpening
+    private let store: ReviewStore?
+    private let paths: AppPaths?
+    private let defaults: UserDefaults
+    private var repoID: Int64?
+    private var trustOwner = false
+    private var generation = 0
+
+    /// - Parameters:
+    ///   - opener: opens a folder; tests pass one around `FakeGitBackend`.
+    ///   - store: review data; nil keeps nothing (previews).
+    ///   - paths: where the recent list is kept; nil keeps none.
+    public init(opener: @escaping RepositoryOpening = RepositoryOpeners.live, store: ReviewStore? = nil,
+                paths: AppPaths? = nil, defaults: UserDefaults = .standard) {
+        self.opener = opener; self.store = store; self.paths = paths; self.defaults = defaults
+        recents = paths.map { RecentRepositories.load(from: $0.recentRepositories) } ?? RecentRepositories()
+        layout = defaults.string(forKey: PreferenceKey.layout) == "split" ? .split : .unified
+        showFileTree = defaults.object(forKey: PreferenceKey.showFileTree) as? Bool ?? true
+    }
+
+    /// The model the app uses: review data and the recent list in Application Support.
+    public static func live() -> RepositoryModel {
+        let paths = AppPaths.standard
+        try? FileManager.default.createDirectory(at: paths.directory, withIntermediateDirectories: true)
+        let store = try? ReviewStore(url: paths.reviewDatabase)
+        return RepositoryModel(store: store, paths: paths)
+    }
+
+    /// The name shown on comments.
+    public var author: String {
+        if let name = defaults.string(forKey: PreferenceKey.authorName), !name.isEmpty { return name }
+        let full = NSFullUserName()
+        return full.isEmpty ? NSUserName() : full
+    }
+
+    /// Commits after the status filter.
+    public var visibleCommits: [Commit] {
+        guard let f = statusFilter else { return commits }
+        return commits.filter { (statuses[$0.oid] ?? .unreviewed) == f }
+    }
+
+    public func status(of commit: Commit) -> ReviewStatus { statuses[commit.oid] ?? .unreviewed }
+
+    // MARK: Opening (M1-10, M1-25)
+
+    /// Reopens the repository that was open when the app quit (M1-10).
+    public func restoreLast() async {
+        guard let path = defaults.string(forKey: PreferenceKey.lastRepository) else { return }
+        var dir: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: path, isDirectory: &dir), dir.boolValue else { return }
+        await open(URL(fileURLWithPath: path, isDirectory: true))
+    }
+
+    /// Opens a folder (design plan §9.2). Repositories that configure their own commands, or
+    /// that another user owns, ask first through `prompt`.
+    public func open(_ url: URL, decision: RepositoryOpener.Decision? = nil, trustOwnerForSession: Bool = false) async {
+        generation += 1
+        let gen = generation
+        self.url = url
+        prompt = nil; errorMessage = nil; opening = true
+        trustOwner = trustOwnerForSession
+        defer { if gen == generation { opening = false } }
+        do {
+            let result = try await opener(url, decision, trustOwnerForSession)
+            guard gen == generation else { return }
+            switch result {
+            case .needsTrustDecision(let report): prompt = .trust(report)
+            case .dubiousOwnership(let path): prompt = .ownership(path: path)
+            case .opened(let repo): await didOpen(repo, gen: gen)
+            }
+        } catch {
+            guard gen == generation else { return }
+            errorMessage = Self.message(for: error, url: url)
+            if repository == nil { self.url = nil }
+        }
+    }
+
+    private func didOpen(_ repo: OpenedRepository, gen: Int) async {
+        repository = repo
+        url = repo.url
+        commits = []; statuses = [:]; refs = []; review = nil; selection = nil; revision = "HEAD"
+        repoID = try? await store?.repository(identity: repo.identity, displayName: repo.displayName, path: repo.url.path)
+        recents.opened(RecentRepositories.Item(identity: repo.identity, displayName: repo.displayName,
+                                               path: repo.url.path, openedAt: Date()))
+        if let paths { try? recents.save(to: paths.recentRepositories) }
+        defaults.set(repo.url.path, forKey: PreferenceKey.lastRepository)
+        refs = (try? await repo.backend.refs()) ?? []
+        guard gen == generation else { return }
+        await loadCommits(reset: true)
+    }
+
     /// The user's answer to `prompt.trust`.
-    public func answerTrust(_ decision: RepositoryOpener.Decision) {
+    public func answerTrust(_ decision: RepositoryOpener.Decision) async {
         guard let url else { return }
-        open(url, decision: decision, trustOwnerForSession: trustOwner)
+        await open(url, decision: decision, trustOwnerForSession: trustOwner)
     }
 
     /// The user's answer to `prompt.ownership`.
-    public func trustOwnerForThisSession() {
+    public func trustOwnerForThisSession() async {
         guard let url else { return }
-        open(url, trustOwnerForSession: true)
+        await open(url, trustOwnerForSession: true)
     }
 
     public func dismissPrompt() {
         prompt = nil
-        url = nil
+        if repository == nil { url = nil }
     }
 
-    private func loadDiff() {
-        diffTask?.cancel()
-        guard let b = backend, let sel = selection, let commit = commits.first(where: { $0.oid.hex == sel }) else {
-            files = []; return
+    /// Takes a repository off the recent list.
+    public func forget(_ item: RecentRepositories.Item) {
+        recents.remove(identity: item.identity)
+        if let paths { try? recents.save(to: paths.recentRepositories) }
+    }
+
+    public func dismissError() { errorMessage = nil }
+
+    static func message(for error: any Error, url: URL) -> String {
+        switch error as? GitError {
+        case .notARepository?: L("“%@” is not a git repository.", url.lastPathComponent)
+        case .notFound?: L("git was not found. Install the Xcode command line tools and try again.")
+        case .versionTooOld(let found, let required)?: L("git %@ is too old; ZoxDiffDesk needs %@ or later.", "\(found)", "\(required)")
+        case let e?: e.description
+        case nil: String(describing: error)
         }
-        diffTask = Task {
-            do {
-                var out: [FileDiff] = []
-                for try await f in b.diff(from: commit.parents.first, to: commit.oid, options: DiffOptions()) {
-                    out.append(f)
-                }
-                if !Task.isCancelled { files = out }
-            } catch {
-                if !Task.isCancelled { errorMessage = String(describing: error) }
-            }
+    }
+
+    // MARK: History (M1-12)
+
+    /// Shows a branch, tag, commit or range.
+    public func show(revision: String) async {
+        let r = revision.trimmingCharacters(in: .whitespaces)
+        self.revision = r.isEmpty ? "HEAD" : r
+        await loadCommits(reset: true)
+    }
+
+    /// The next page of history, when the list scrolls to its end.
+    public func loadMore() async {
+        guard hasMore, !loadingMore else { return }
+        await loadCommits(reset: false)
+    }
+
+    private func loadCommits(reset: Bool) async {
+        guard let repo = repository else { return }
+        let gen = generation
+        loadingMore = true
+        defer { loadingMore = false }
+        do {
+            let page = try await repo.backend.log([revision], paths: [], skip: reset ? 0 : commits.count, limit: Self.pageSize)
+            guard gen == generation else { return }
+            if reset { commits = page; statuses = [:] } else { commits += page }
+            hasMore = page.count == Self.pageSize
+            if reset, selection == nil || !commits.contains(where: { $0.oid == selection }) { selection = commits.first?.oid }
+            await loadStatuses(page)
+        } catch {
+            guard gen == generation else { return }
+            if reset { commits = []; hasMore = false }
+            errorMessage = Self.message(for: error, url: repo.url)
         }
+    }
+
+    private func loadStatuses(_ page: [Commit]) async {
+        guard let store, let repoID else { return }
+        for c in page {
+            if let s = try? await store.status(repo: repoID, commit: c.oid), s != .unreviewed { statuses[c.oid] = s }
+        }
+    }
+
+    // MARK: Review
+
+    private func select() {
+        guard let repo = repository, let oid = selection, let commit = commits.first(where: { $0.oid == oid }) else {
+            review = nil; return
+        }
+        let r = CommitReview(commit: commit, repo: repo, store: store, repoID: repoID, layout: layout, author: author,
+                             statusChanged: { [weak self] oid, s in self?.statuses[oid] = s })
+        review = r
+        r.start()
+    }
+
+    /// J and K: the next or previous commit in the list.
+    public func moveSelection(by delta: Int) {
+        let list = visibleCommits
+        guard !list.isEmpty else { return }
+        let i = list.firstIndex { $0.oid == selection } ?? (delta > 0 ? -1 : list.count)
+        selection = list[max(0, min(list.count - 1, i + delta))].oid
     }
 }

@@ -1,18 +1,104 @@
-import DiffUI
+import AppKit
+import DiffCore
 import GitKit
+import ReviewStore
 import SwiftUI
 
-/// The main window: commit list and a unified diff, with the trust prompt from M1-25.
+/// The main window (design plan §7.1): repositories and refs, the commit list, and the
+/// selected commit's diff with its file tree. Folders can be dropped anywhere on it (M1-10).
 public struct RootView: View {
+    @Bindable var model: RepositoryModel
+    @State private var keyMonitor: Any?
+    @State private var restored = false
+
+    public init(model: RepositoryModel) { self.model = model }
+
+    public var body: some View {
+        NavigationSplitView {
+            SidebarView(model: model)
+                .navigationSplitViewColumnWidth(min: 180, ideal: 220, max: 320)
+        } content: {
+            CommitListView(model: model)
+                .navigationSplitViewColumnWidth(min: 260, ideal: 340, max: 520)
+        } detail: {
+            DetailView(model: model)
+        }
+        .toolbar { toolbar }
+        .navigationTitle(model.repository?.displayName ?? "ZoxDiffDesk")
+        .navigationSubtitle(model.repository == nil ? "" : model.revision)
+        .dropDestination(for: URL.self) { urls, _ in
+            guard let url = urls.first else { return false }
+            Task { await model.open(url) }
+            return true
+        }
+        .alert(promptTitle, isPresented: promptShown) { promptButtons } message: { Text(promptMessage) }
+        .alert(L("Can't open the repository"), isPresented: errorShown) {
+            Button(L("OK")) { model.dismissError() }
+        } message: {
+            Text(model.errorMessage ?? "")
+        }
+        .task {
+            guard !restored else { return }
+            restored = true
+            await model.restoreLast()
+        }
+        .onAppear {
+            keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+                let handled = MainActor.assumeIsolated { ReviewKeys.handle(event, model: model) }
+                return handled ? nil : event
+            }
+        }
+        .onDisappear {
+            if let m = keyMonitor { NSEvent.removeMonitor(m) }
+            keyMonitor = nil
+        }
+    }
+
+    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .navigation) {
+            Button(L("Open Repository…"), systemImage: "folder") { RootActions.openPanel(model) }
+                .help(L("Open Repository… (⌘O)"))
+        }
+        ToolbarItem {
+            Picker(L("Layout"), selection: $model.layout) {
+                Label(L("Unified"), systemImage: "rectangle").tag(DisplayRowBuilder.Layout.unified)
+                Label(L("Split"), systemImage: "rectangle.split.2x1").tag(DisplayRowBuilder.Layout.split)
+            }
+            .pickerStyle(.segmented)
+            .help(L("Unified (⌘1) or split (⌘2) view"))
+        }
+        ToolbarItem {
+            Toggle(isOn: $model.showFileTree) { Label(L("File Tree"), systemImage: "sidebar.squares.left") }
+                .help(L("Show or hide the file tree (⌥⌘B)"))
+        }
+        if let mode = model.repository?.mode, mode != .normal {
+            ToolbarItem {
+                if mode == .safe {
+                    Label(L("Safe mode"), systemImage: "lock.shield")
+                        .help(L("This repository configures its own commands; they are not run."))
+                } else {
+                    Label(L("Filters trusted"), systemImage: "checkmark.shield")
+                        .help(L("This repository's clean/smudge filters run. Diff drivers and hooks never do."))
+                }
+            }
+        }
+    }
+
+    // MARK: Prompts (M1-25)
+
     private var promptShown: Binding<Bool> {
         // Every button answers the prompt itself, so the setter has nothing to do.
         Binding(get: { model.prompt != nil }, set: { _ in })
     }
 
+    private var errorShown: Binding<Bool> {
+        Binding(get: { model.errorMessage != nil && model.prompt == nil }, set: { if !$0 { model.dismissError() } })
+    }
+
     private var promptTitle: String {
         switch model.prompt {
-        case .trust?: "This repository runs its own commands"
-        case .ownership?: "This repository belongs to another user"
+        case .trust?: L("This repository runs its own commands")
+        case .ownership?: L("This repository belongs to another user")
         case nil: ""
         }
     }
@@ -20,76 +106,219 @@ public struct RootView: View {
     private var promptMessage: String {
         switch model.prompt {
         case .trust(let report)?:
-            let lines = report.entries.prefix(8).map { "\($0.key) = \($0.value)" }
-            let more = report.entries.count > 8 ? "\n…and \(report.entries.count - 8) more" : ""
-            return "Its git configuration asks to run these programs:\n\n" + lines.joined(separator: "\n") + more
-                + "\n\nSafe mode runs none of them. Trusting runs only the clean/smudge filters; "
-                + "diff drivers, external diff, fsmonitor and hooks never run."
+            let lines = report.entries.prefix(8).map { "\($0.key) = \($0.value)" }.joined(separator: "\n")
+            let more = report.entries.count > 8 ? "\n" + L("…and %d more", report.entries.count - 8) : ""
+            return L("Its git configuration asks to run these programs:") + "\n\n" + lines + more + "\n\n"
+                + L("Safe mode runs none of them. Trusting runs only the clean/smudge filters; diff drivers, external diff, fsmonitor and hooks never run.")
         case .ownership(let path)?:
-            return "git refuses to read \(path ?? "it") because another user owns it. "
-                + "You can trust it for this session only; nothing is written to your git configuration."
+            return L("git refuses to read %@ because another user owns it. You can trust it for this session only; nothing is written to your git configuration.",
+                     path ?? model.url?.path ?? "")
         case nil:
             return ""
         }
     }
 
-    @State private var model = RepositoryModel()
-    @State private var picking = false
+    @ViewBuilder private var promptButtons: some View {
+        switch model.prompt {
+        case .trust?:
+            Button(L("Open in Safe Mode")) { Task { await model.answerTrust(.safeMode) } }.keyboardShortcut(.defaultAction)
+            Button(L("Trust Filters")) { Task { await model.answerTrust(.trustFilters) } }
+            Button(L("Cancel"), role: .cancel) { model.dismissPrompt() }
+        case .ownership?:
+            Button(L("Trust for This Session")) { Task { await model.trustOwnerForThisSession() } }
+            Button(L("Cancel"), role: .cancel) { model.dismissPrompt() }
+        case nil:
+            EmptyView()
+        }
+    }
+}
 
-    public init() {}
+/// Actions shared by the toolbar and the menus.
+@MainActor
+public enum RootActions {
+    /// ⌘O: choose a folder.
+    public static func openPanel(_ model: RepositoryModel) {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.prompt = L("Open")
+        panel.message = L("Choose a folder inside a git repository")
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        Task { await model.open(url) }
+    }
+}
 
-    public var body: some View {
-        NavigationSplitView {
-            List(model.commits, id: \.oid.hex, selection: $model.selection) { c in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(c.subject).lineLimit(1)
-                    Text("\(String(c.oid.hex.prefix(8))) · \(c.authorName)")
-                        .font(.caption).foregroundStyle(.secondary)
+// MARK: - Sidebar
+
+/// Recent repositories, then the open repository's branches and tags.
+struct SidebarView: View {
+    @Bindable var model: RepositoryModel
+
+    private func refs(_ prefix: String) -> [Ref] {
+        model.refs.filter { $0.name.hasPrefix(prefix) && !$0.name.hasSuffix("/HEAD") }
+    }
+
+    var body: some View {
+        List {
+            Section(L("Recent")) {
+                if model.recents.items.isEmpty {
+                    Text(L("Drop a folder here or press ⌘O")).foregroundStyle(.secondary).font(.callout)
+                }
+                ForEach(model.recents.items, id: \.identity) { item in
+                    Button {
+                        Task { await model.open(URL(fileURLWithPath: item.path, isDirectory: true)) }
+                    } label: {
+                        Label(item.displayName, systemImage: item.identity == model.repository?.identity ? "folder.fill" : "folder")
+                    }
+                    .buttonStyle(.plain)
+                    .help(item.path)
+                    .contextMenu {
+                        Button(L("Remove from List")) { model.forget(item) }
+                        Button(L("Show in Finder")) {
+                            NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: item.path)])
+                        }
+                    }
                 }
             }
-            .navigationSplitViewColumnWidth(min: 220, ideal: 300)
-        } detail: {
-            if let message = model.errorMessage {
-                ContentUnavailableView("Can't read repository", systemImage: "exclamationmark.triangle",
-                                       description: Text(message))
-            } else if model.url == nil {
+            if model.repository != nil {
+                refSection(L("Branches"), prefix: "refs/heads/", icon: "arrow.triangle.branch")
+                refSection(L("Remote Branches"), prefix: "refs/remotes/", icon: "network")
+                refSection(L("Tags"), prefix: "refs/tags/", icon: "tag")
+            }
+        }
+        .listStyle(.sidebar)
+    }
+
+    @ViewBuilder private func refSection(_ title: String, prefix: String, icon: String) -> some View {
+        let list = refs(prefix)
+        if !list.isEmpty {
+            Section(title) {
+                ForEach(list, id: \.name) { ref in
+                    let name = String(ref.name.dropFirst(prefix.count))
+                    Button { Task { await model.show(revision: name) } } label: {
+                        Label(name, systemImage: icon).lineLimit(1)
+                    }
+                    .buttonStyle(.plain)
+                    .fontWeight(model.revision == name ? .semibold : .regular)
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Commit list
+
+/// The commit list (M1-12): pages of 500, review status badges and a status filter (US-09).
+struct CommitListView: View {
+    @Bindable var model: RepositoryModel
+    @State private var revisionText = ""
+    @FocusState private var revisionFocused: Bool
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 6) {
+                TextField(L("Branch, tag or range (main..feature)"), text: $revisionText)
+                    .textFieldStyle(.roundedBorder)
+                    .focused($revisionFocused)
+                    .onSubmit { Task { await model.show(revision: revisionText) } }
+                Picker(L("Status"), selection: $model.statusFilter) {
+                    Text(L("All")).tag(ReviewStatus?.none)
+                    ForEach(ReviewStatus.allCases, id: \.self) { s in Text(StatusBadge.title(s)).tag(Optional(s)) }
+                }
+                .labelsHidden()
+                .fixedSize()
+                .help(L("Show only commits with this review status"))
+            }
+            .padding(8)
+            Divider()
+            if model.repository == nil {
                 ContentUnavailableView {
-                    Label("Open a repository", systemImage: "folder")
+                    Label(L("No repository"), systemImage: "folder.badge.questionmark")
+                } description: {
+                    Text(L("Drop a folder here or press ⌘O"))
                 } actions: {
-                    Button("Open…") { picking = true }
+                    Button(L("Open Repository…")) { RootActions.openPanel(model) }
                 }
             } else {
-                DiffTableView(files: model.files)
+                List(selection: $model.selection) {
+                    ForEach(model.visibleCommits) { c in
+                        CommitRow(commit: c, status: model.status(of: c)).tag(c.oid)
+                            .onAppear { if c.oid == model.commits.last?.oid { Task { await model.loadMore() } } }
+                    }
+                    if model.loadingMore { ProgressView().frame(maxWidth: .infinity) }
+                }
+                .listStyle(.inset)
+                .overlay {
+                    if model.visibleCommits.isEmpty && !model.loadingMore {
+                        ContentUnavailableView(L("No commits"), systemImage: "tray")
+                    }
+                }
             }
         }
-        .toolbar {
-            Button("Open…", systemImage: "folder") { picking = true }
-            if model.mode == .safe {
-                Label("Safe mode", systemImage: "lock.shield")
-                    .help("This repository configures its own commands; they are not run.")
-            } else if model.mode == .trusted {
-                Label("Filters trusted", systemImage: "checkmark.shield")
-                    .help("This repository's clean/smudge filters run. Diff drivers and hooks never do.")
+        .onChange(of: model.revision) { _, r in revisionText = r == "HEAD" ? "" : r }
+        .onReceive(NotificationCenter.default.publisher(for: .zddFocusRevision)) { _ in revisionFocused = true }
+    }
+}
+
+extension Notification.Name {
+    /// ⇧⌘R: focus the revision field to choose what to compare.
+    static let zddFocusRevision = Notification.Name("zddFocusRevision")
+}
+
+struct CommitRow: View {
+    let commit: Commit
+    let status: ReviewStatus
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 6) {
+                Text(commit.subject).lineLimit(1)
+                Spacer(minLength: 4)
+                if status != .unreviewed { StatusBadge(status: status) }
             }
-        }
-        .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { result in
-            if case .success(let url) = result { model.open(url) }
-        }
-        .alert(promptTitle, isPresented: promptShown) {
-            switch model.prompt {
-            case .trust?:
-                Button("Open in Safe Mode") { model.answerTrust(.safeMode) }.keyboardShortcut(.defaultAction)
-                Button("Trust Filters") { model.answerTrust(.trustFilters) }
-                Button("Cancel", role: .cancel) { model.dismissPrompt() }
-            case .ownership?:
-                Button("Trust for This Session") { model.trustOwnerForThisSession() }
-                Button("Cancel", role: .cancel) { model.dismissPrompt() }
-            case nil:
-                EmptyView()
+            HStack(spacing: 6) {
+                Text(String(commit.oid.hex.prefix(8))).font(.caption.monospaced())
+                Text(commit.authorName).lineLimit(1)
+                Spacer(minLength: 4)
+                Text(commit.authorDate, style: .date)
+                if commit.isMerge { Image(systemName: "arrow.triangle.merge").help(L("Merge commit")) }
             }
-        } message: {
-            Text(promptMessage)
+            .font(.caption)
+            .foregroundStyle(.secondary)
         }
-        .navigationTitle(model.url?.lastPathComponent ?? "ZoxDiffDesk")
+        .padding(.vertical, 2)
+    }
+}
+
+/// Review status as a small coloured label.
+struct StatusBadge: View {
+    let status: ReviewStatus
+
+    static func title(_ s: ReviewStatus) -> String {
+        switch s {
+        case .unreviewed: L("Unreviewed")
+        case .inProgress: L("In progress")
+        case .approved: L("Approved")
+        case .changesRequested: L("Changes requested")
+        }
+    }
+
+    static func color(_ s: ReviewStatus) -> Color {
+        switch s {
+        case .unreviewed: .secondary
+        case .inProgress: .orange
+        case .approved: .green
+        case .changesRequested: .red
+        }
+    }
+
+    var body: some View {
+        Text(Self.title(status))
+            .font(.caption2.weight(.semibold))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 1)
+            .foregroundStyle(Self.color(status))
+            .background(Capsule().fill(Self.color(status).opacity(0.15)))
     }
 }

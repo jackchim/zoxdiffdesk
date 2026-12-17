@@ -171,3 +171,17 @@ struct ContextExpansionTests {
         #expect(ContextExpansion.expand(f, gap: gap, direction: .all, newSide: Array(Self.newSide.prefix(20))) == f)
     }
 }
+
+struct AnchorFingerprintTests {
+    @Test func ignoresWhitespaceAndDependsOnNeighbours() throws {
+        let f = try #require(DiffStreamParser.parse(Array(ContextExpansionTests.patch.utf8)).files.first)
+        let a = AnchorFingerprint.hash(file: f, side: .new, line: 11)
+        #expect(a.count == 16)
+        #expect(a == AnchorFingerprint.hash(file: f, side: .new, line: 11))
+        #expect(a != AnchorFingerprint.hash(file: f, side: .new, line: 12))
+        #expect(a != AnchorFingerprint.hash(file: f, side: .old, line: 11))   // "eleven" vs "11"
+        let spaced = try #require(DiffStreamParser.parse(Array(ContextExpansionTests.patch
+            .replacingOccurrences(of: "+eleven", with: "+  elev en\t").utf8)).files.first)
+        #expect(AnchorFingerprint.hash(file: spaced, side: .new, line: 11) == a)
+    }
+}

@@ -165,12 +165,17 @@ struct MadeReposTests {
         let bytes = Array(gb.storage[line.textRange])
         #expect(bytes == [0xC4, 0xE3, 0xBA, 0xC3])
         #if canImport(Darwin)
-        let e = TextDecoding().detect(bytes)
+        let e = TextDecoding(preferredLanguage: "zh-Hans").detect(bytes)
         #expect(TextDecoding.decode(bytes, as: e) == "你好")
         #endif
         let path = try await DiffShapesTests.checked(b, try await MadeRepos.commit(b, "non-UTF-8 path"))
         #expect(path.count == 1)
-        #expect(path.first?.newPath?.bytes == Array("na".utf8) + [0xEF] + Array("ve-".utf8) + [0xE9] + Array(".txt".utf8))
+        var expected: [UInt8] = Array("na".utf8)
+        expected.append(0xEF)
+        expected += Array("ve-".utf8)
+        expected.append(0xE9)
+        expected += Array(".txt".utf8)
+        #expect(path.first?.newPath?.bytes == expected)
         #expect(path.first?.newPath?.utf8String == nil)
     }
 

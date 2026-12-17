@@ -1,0 +1,32 @@
+/* DiffUI strings. Keys are the English text; ci/check-strings.sh keeps both tables complete. */
+
+"%@ (unknown encoding)" = "%@（编码未知）";
+"%d hidden lines" = "隐藏了 %d 行";
+"%d%% similar" = "相似度 %d%%";
+"Add Comment" = "添加评论";
+"Added" = "新增";
+"Automatic" = "自动";
+"Binary" = "二进制";
+"Binary file not shown" = "二进制文件，不显示内容";
+"Collapse file" = "折叠文件";
+"Collapsed" = "已折叠";
+"Copied" = "复制";
+"Copy Line" = "复制这一行";
+"Deleted" = "删除";
+"Expand" = "展开";
+"Expand file" = "展开文件";
+"Large diff (%d lines) not shown" = "此 diff 较大（%d 行），未显示";
+"Load diff" = "加载";
+"Mark as viewed (V)" = "标记为已查看（V）";
+"Modified" = "修改";
+"No content changes" = "内容无变化";
+"Renamed" = "重命名";
+"Show" = "显示";
+"Show 20 above" = "向上展开 20 行";
+"Show 20 below" = "向下展开 20 行";
+"Show all" = "全部展开";
+"Text encoding for this file" = "此文件的文本编码";
+"Toggle Viewed" = "切换“已查看”";
+"Type changed" = "类型变化";
+"Viewed" = "已查看";
+"Viewed, collapsed" = "已查看，已折叠";

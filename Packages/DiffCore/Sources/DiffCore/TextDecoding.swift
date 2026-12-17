@@ -10,6 +10,10 @@ public struct DetectedEncoding: Hashable, Sendable {
     public var bomLength: Int = 0
     /// True when nothing matched and the text is shown byte by byte as Latin-1 ("encoding unknown").
     public var isUnknown: Bool { source == .fallback }
+
+    public init(encoding: String.Encoding, source: Source, bomLength: Int = 0) {
+        self.encoding = encoding; self.source = source; self.bomLength = bomLength
+    }
 }
 
 /// Detection order: the user's choice for this file → `working-tree-encoding` attribute → BOM →

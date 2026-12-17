@@ -27,6 +27,8 @@ targets:
       path: App/Resources/Info.plist
       properties:
         CFBundleDisplayName: ZoxDiffDesk
+        CFBundleDevelopmentRegion: en
+        CFBundleLocalizations: [en, zh-Hans]
         CFBundleShortVersionString: "0.0.1"
         CFBundleVersion: "1"
         LSApplicationCategoryType: public.app-category.developer-tools
