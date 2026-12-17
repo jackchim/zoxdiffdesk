@@ -29,7 +29,7 @@ struct MigrationFixtureTests {
         config.foreignKeysEnabled = false
         let q = try DatabaseQueue(path: url.path, configuration: config)
         try await q.write { try $0.execute(sql: sql) }
-        let broken: [Row] = try await q.read { db in try Row.fetchAll(db, sql: "PRAGMA foreign_key_check") }
+        let broken: [String] = try await q.read { db in try Row.fetchAll(db, sql: "PRAGMA foreign_key_check").map { "\($0)" } }
         #expect(broken.isEmpty, "\(version): \(broken)")
         try q.close()
         return url
