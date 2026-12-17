@@ -4,10 +4,10 @@ set -eu
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 python3 -I Tools/design/make-specimens.py "$tmp" >/dev/null
-for n in light dark; do cmp "Design/specimen-$n.svg" "$tmp/specimen-$n.svg"; done
+for n in light dark light-hc dark-hc; do cmp "Design/specimen-$n.svg" "$tmp/specimen-$n.svg"; done
 echo "design specimens OK"
-# M1-19/M1-20: the hi-fi mockups must match their generator, which also fails on any
-# syntax colour below 4.5:1.
+# M1-19/M1-20/M2-18: the hi-fi mockups must match their generator, which also fails on any
+# syntax colour below 4.5:1, and on any "Increase contrast" colour below its target.
 mkdir "$tmp/hifi"
 python3 -I Tools/design/make-mockups.py "$tmp/hifi" >/dev/null
 for f in Design/hifi/*.svg; do cmp "$f" "$tmp/hifi/$(basename "$f")"; done

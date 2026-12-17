@@ -63,9 +63,41 @@ public struct DiffPalette: Sendable {
         hunkHeaderBackground: RGBA(0x388BFD26), hunkHeaderText: RGBA(0x8C96A1FF),
         fileHeaderBackground: RGBA(0x161A1FFF), separator: RGBA(0x30363DFF), selection: RGBA(0x388BFD4D))
 
+    /// Light "Increase contrast" values (M2-18): GitHub's light high-contrast diff colours,
+    /// near-black text and a darker separator. Text keeps 7:1 on every line background, word
+    /// highlights included, and line numbers keep 7:1 on every gutter.
+    public static let lightHighContrast = DiffPalette(
+        background: RGBA(0xFFFFFFFF), text: RGBA(0x0E1116FF), secondaryText: RGBA(0x40464DFF),
+        gutterBackground: RGBA(0xF0F3F6FF),
+        additionBackground: RGBA(0xD2FEDBFF), additionGutter: RGBA(0xB4F5C4FF), additionWord: RGBA(0x82E596FF),
+        deletionBackground: RGBA(0xFFE6E3FF), deletionGutter: RGBA(0xFFD7D2FF), deletionWord: RGBA(0xFFBAB4FF),
+        hunkHeaderBackground: RGBA(0xD1EEFFFF), hunkHeaderText: RGBA(0x40464DFF),
+        fileHeaderBackground: RGBA(0xF0F3F6FF), separator: RGBA(0x88929DFF), selection: RGBA(0x0349B44D))
+
+    /// Dark "Increase contrast" values (M2-18): a darker background, brighter text and tints
+    /// (green #09B43A, red #FF6A69, blue #409EFF at the same 15% / 25% / 40%), and a separator
+    /// that stands out at 5:1.
+    public static let darkHighContrast = DiffPalette(
+        background: RGBA(0x0A0C10FF), text: RGBA(0xF0F3F6FF), secondaryText: RGBA(0xBDC4CCFF),
+        gutterBackground: RGBA(0x12161CFF),
+        additionBackground: RGBA(0x09B43A26), additionGutter: RGBA(0x09B43A40), additionWord: RGBA(0x09B43A66),
+        deletionBackground: RGBA(0xFF6A6926), deletionGutter: RGBA(0xFF6A6940), deletionWord: RGBA(0xFF6A6966),
+        hunkHeaderBackground: RGBA(0x409EFF26), hunkHeaderText: RGBA(0xBDC4CCFF),
+        fileHeaderBackground: RGBA(0x12161CFF), separator: RGBA(0x7A828EFF), selection: RGBA(0x409EFF4D))
+
+    /// The palette for one of the four appearances.
+    public static func palette(_ appearance: PaletteAppearance) -> DiffPalette {
+        switch appearance {
+        case .light: .light
+        case .dark: .dark
+        case .lightHighContrast: .lightHighContrast
+        case .darkHighContrast: .darkHighContrast
+        }
+    }
+
     /// Picks the palette for an appearance.
-    public static func palette(for appearance: NSAppearance) -> DiffPalette {
-        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .dark : .light
+    public static func palette(for appearance: NSAppearance, increaseContrast: Bool = false) -> DiffPalette {
+        palette(PaletteAppearance(appearance, increaseContrast: increaseContrast))
     }
 }
 
@@ -96,6 +128,20 @@ public struct SyntaxPalette: Sendable {
         constant: RGBA(0x79C0FFFF), type: RGBA(0xFFA657FF), function: RGBA(0xD2A8FFFF), property: RGBA(0x79C0FFFF),
         tag: RGBA(0x7EE787FF), attribute: RGBA(0x79C0FFFF), escape: RGBA(0x7EE787FF), label: RGBA(0xFFA657FF))
 
+    /// Light "Increase contrast" values (M2-18): GitHub's light high-contrast code colours,
+    /// darkened where needed so every token keeps 7:1 on every line background and 5:1 on word
+    /// highlights.
+    public static let lightHighContrast = SyntaxPalette(
+        keyword: RGBA(0x9A101EFF), string: RGBA(0x032563FF), comment: RGBA(0x464D56FF), number: RGBA(0x023B95FF),
+        constant: RGBA(0x023B95FF), type: RGBA(0x702C00FF), function: RGBA(0x5E2AB4FF), property: RGBA(0x023B95FF),
+        tag: RGBA(0x024C1AFF), attribute: RGBA(0x023B95FF), escape: RGBA(0x024C1AFF), label: RGBA(0x702C00FF))
+
+    /// Dark "Increase contrast" values (M2-18), with the same limits as the light ones.
+    public static let darkHighContrast = SyntaxPalette(
+        keyword: RGBA(0xFFB1AFFF), string: RGBA(0xADDCFFFF), comment: RGBA(0xC5CCD4FF), number: RGBA(0x91CBFFFF),
+        constant: RGBA(0x91CBFFFF), type: RGBA(0xFFB757FF), function: RGBA(0xDBB7FFFF), property: RGBA(0x91CBFFFF),
+        tag: RGBA(0x72F088FF), attribute: RGBA(0x91CBFFFF), escape: RGBA(0x72F088FF), label: RGBA(0xFFB757FF))
+
     /// Colour for a token; nil means the line's normal text colour.
     public func color(for token: TokenKind) -> RGBA? {
         switch token {
@@ -115,10 +161,53 @@ public struct SyntaxPalette: Sendable {
         }
     }
 
-    /// Picks the palette for an appearance.
-    public static func palette(for appearance: NSAppearance) -> SyntaxPalette {
-        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .dark : .light
+    /// The palette for one of the four appearances.
+    public static func palette(_ appearance: PaletteAppearance) -> SyntaxPalette {
+        switch appearance {
+        case .light: .light
+        case .dark: .dark
+        case .lightHighContrast: .lightHighContrast
+        case .darkHighContrast: .darkHighContrast
+        }
     }
+
+    /// Picks the palette for an appearance.
+    public static func palette(for appearance: NSAppearance, increaseContrast: Bool = false) -> SyntaxPalette {
+        palette(PaletteAppearance(appearance, increaseContrast: increaseContrast))
+    }
+}
+
+/// Which of the four palettes to draw with (design plan §7): light or dark, each with an
+/// "Increase contrast" variant.
+public enum PaletteAppearance: String, CaseIterable, Hashable, Sendable {
+    case light, dark, lightHighContrast, darkHighContrast
+
+    /// The appearance names this type tells apart, in the order `bestMatch(from:)` is asked.
+    static var names: [NSAppearance.Name] {
+        [.aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua]
+    }
+
+    /// Maps an appearance name. `increaseContrast` is the system's "Increase contrast"
+    /// setting, used when the name itself is not a high-contrast one.
+    public init(name: NSAppearance.Name?, increaseContrast: Bool = false) {
+        if name == .accessibilityHighContrastAqua {
+            self = .lightHighContrast
+        } else if name == .accessibilityHighContrastDarkAqua {
+            self = .darkHighContrast
+        } else if name == .darkAqua {
+            self = increaseContrast ? .darkHighContrast : .dark
+        } else {
+            self = increaseContrast ? .lightHighContrast : .light
+        }
+    }
+
+    /// The palette for a view's effective appearance.
+    public init(_ appearance: NSAppearance, increaseContrast: Bool = false) {
+        self.init(name: appearance.bestMatch(from: Self.names), increaseContrast: increaseContrast)
+    }
+
+    /// Whether this is one of the dark palettes.
+    public var isDark: Bool { self == .dark || self == .darkHighContrast }
 }
 
 /// Metrics shared by the table and the row views.

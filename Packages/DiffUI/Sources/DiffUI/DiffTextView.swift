@@ -54,6 +54,11 @@ public struct DiffTableView: NSViewRepresentable {
                                                name: NSView.boundsDidChangeNotification, object: scroll.contentView)
         NotificationCenter.default.addObserver(c, selector: #selector(Coordinator.frameChanged(_:)),
                                                name: NSView.frameDidChangeNotification, object: scroll.contentView)
+        // M2-18: follow light/dark and "Increase contrast" even when SwiftUI does not update.
+        NSWorkspace.shared.notificationCenter.addObserver(
+            c, selector: #selector(Coordinator.displayOptionsChanged(_:)),
+            name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
+        table.onAppearanceChange = { [weak c] in c?.appearanceMayHaveChanged() }
         c.table = table
         c.scroll = scroll
         c.update(source: source, version: version, decorationsVersion: decorationsVersion, metrics: metrics, force: true)
@@ -71,6 +76,7 @@ public struct DiffTableView: NSViewRepresentable {
 
     public static func dismantleNSView(_ view: NSScrollView, coordinator: Coordinator) {
         NotificationCenter.default.removeObserver(coordinator)
+        NSWorkspace.shared.notificationCenter.removeObserver(coordinator)
     }
 
     /// Keeps the table's state between SwiftUI updates.
@@ -92,23 +98,43 @@ public struct DiffTableView: NSViewRepresentable {
         /// Laid-out text per line and side; cleared per file when its decorations change.
         var cache: [Int: [CacheKey: RenderedText]] = [:]
         var threadHeights: [ThreadID: (version: Int, width: CGFloat, height: CGFloat)] = [:]
-        var appearanceIsDark = false
+        var appearance = PaletteAppearance.light
         var lastWidth: CGFloat = 0
         var lastTop = -1
         /// The first line of a shift-click range.
         var anchor: (file: Int, side: DiffSide, line: Int)?
 
-        struct CacheKey: Hashable { let ref: LineRef; let dark: Bool }
+        struct CacheKey: Hashable { let ref: LineRef; let appearance: PaletteAppearance }
 
-        var palette: DiffPalette { appearanceIsDark ? .dark : .light }
-        var syntax: SyntaxPalette { appearanceIsDark ? .dark : .light }
+        var palette: DiffPalette { .palette(appearance) }
+        var syntax: SyntaxPalette { .palette(appearance) }
+
+        /// The palette appearance for the table as it is drawn now.
+        func currentAppearance(_ table: NSTableView) -> PaletteAppearance {
+            PaletteAppearance(table.effectiveAppearance,
+                              increaseContrast: NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast)
+        }
+
+        /// Redraws everything with the new palette when the appearance changed.
+        func appearanceMayHaveChanged() {
+            guard let table else { return }
+            let now = currentAppearance(table)
+            guard now != appearance else { return }
+            appearance = now
+            cache.removeAll()
+            table.reloadData()
+        }
+
+        @objc func displayOptionsChanged(_ n: Notification) {
+            appearanceMayHaveChanged()
+        }
 
         func update(source: any DiffTableSource, version: Int, decorationsVersion: Int, metrics: DiffMetrics, force: Bool) {
             self.source = source
             guard let table else { return }
-            let dark = table.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            let appearanceChanged = dark != appearanceIsDark
-            appearanceIsDark = dark
+            let now = currentAppearance(table)
+            let appearanceChanged = now != appearance
+            appearance = now
             if force || version != self.version || metrics.fontSize != self.metrics.fontSize || metrics.tabWidth != self.metrics.tabWidth || appearanceChanged {
                 self.version = version
                 self.decorationsVersion = decorationsVersion
@@ -285,7 +311,7 @@ public struct DiffTableView: NSViewRepresentable {
             let p = palette
             let file = files[r.file]
             let line = file.hunks[r.hunk].lines[r.line]
-            let key = CacheKey(ref: r, dark: appearanceIsDark)
+            let key = CacheKey(ref: r, appearance: appearance)
             let text: RenderedText
             if let t = cache[r.file]?[key] {
                 text = t
@@ -404,4 +430,11 @@ public struct DiffTableView: NSViewRepresentable {
 /// A table that keeps keyboard focus off single-letter shortcuts' way and draws no selection.
 final class DiffNSTableView: NSTableView {
     override var acceptsFirstResponder: Bool { true }
+    /// Called when light/dark or high contrast may have changed.
+    var onAppearanceChange: (() -> Void)?
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        onAppearanceChange?()
+    }
 }

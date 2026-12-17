@@ -34,10 +34,16 @@ def component(v, alpha=True):
     return {"color-space": "srgb", "components": {
         "red": f"0x{r:02X}", "green": f"0x{g:02X}", "blue": f"0x{b:02X}", "alpha": f"{a:.3f}"}}
 
-def colorset(light, dark):
+DARK = {"appearance": "luminosity", "value": "dark"}
+HIGH = {"appearance": "contrast", "value": "high"}
+
+def colorset(light, dark, light_hc, dark_hc):
+    """Any and Dark, each with its "Increase contrast" (M2-18) variant."""
     return {"colors": [
         {"idiom": "universal", "color": component(light)},
-        {"idiom": "universal", "appearances": [{"appearance": "luminosity", "value": "dark"}], "color": component(dark)},
+        {"idiom": "universal", "appearances": [DARK], "color": component(dark)},
+        {"idiom": "universal", "appearances": [HIGH], "color": component(light_hc)},
+        {"idiom": "universal", "appearances": [DARK, HIGH], "color": component(dark_hc)},
     ], "info": INFO}
 
 def icon_svg():
@@ -49,17 +55,19 @@ SIZES = [(16, 1), (16, 2), (32, 1), (32, 2), (128, 1), (128, 2), (256, 1), (256,
 
 def write(catalog):
     dump(os.path.join(catalog, "Contents.json"), {"info": INFO})
-    # Named colours: diff palette (M0-08) and syntax palette (M1-19), light and dark.
+    # Named colours: diff palette (M0-08) and syntax palette (M1-19), light and dark, with the
+    # M2-18 "Increase contrast" variants.
     diff = specimens.palettes()
     syntax = mockups.SYNTAX
     names = []
     for key in diff["light"]:
         names.append(f"Diff/{key}")
-        dump(os.path.join(catalog, "Diff", f"{key}.colorset", "Contents.json"), colorset(diff["light"][key], diff["dark"][key]))
+        dump(os.path.join(catalog, "Diff", f"{key}.colorset", "Contents.json"),
+             colorset(*(diff[m][key] for m in specimens.NAMES)))
     for key in syntax["light"]:
         names.append(f"Syntax/{key}")
         dump(os.path.join(catalog, "Syntax", f"{key}.colorset", "Contents.json"),
-             colorset(syntax["light"][key] << 8 | 0xFF, syntax["dark"][key] << 8 | 0xFF))
+             colorset(*(syntax[m][key] << 8 | 0xFF for m in specimens.NAMES)))
     for group in ("Diff", "Syntax"):
         dump(os.path.join(catalog, group, "Contents.json"), {"info": INFO, "properties": {"provides-namespace": True}})
     # App icon.

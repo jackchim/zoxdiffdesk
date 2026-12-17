@@ -29,6 +29,46 @@
           "alpha": "0.400"
         }
       }
+    },
+    {
+      "idiom": "universal",
+      "appearances": [
+        {
+          "appearance": "contrast",
+          "value": "high"
+        }
+      ],
+      "color": {
+        "color-space": "srgb",
+        "components": {
+          "red": "0x82",
+          "green": "0xE5",
+          "blue": "0x96",
+          "alpha": "1.000"
+        }
+      }
+    },
+    {
+      "idiom": "universal",
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        },
+        {
+          "appearance": "contrast",
+          "value": "high"
+        }
+      ],
+      "color": {
+        "color-space": "srgb",
+        "components": {
+          "red": "0x09",
+          "green": "0xB4",
+          "blue": "0x3A",
+          "alpha": "0.400"
+        }
+      }
     }
   ],
   "info": {

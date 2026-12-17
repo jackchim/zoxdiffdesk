@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="421" viewBox="0 0 760 421">
+<rect width="760" height="421" fill="rgb(10,12,16)"/>
+<text x="16" y="28" font-family="-apple-system, Helvetica, sans-serif" font-size="15" font-weight="600" fill="rgb(240,243,246)">ZoxDiffDesk · M2-18 increased contrast · dark</text>
+<rect x="0" y="41" width="760" height="23" fill="rgb(18,22,28)"/>
+<line x1="0" y1="64" x2="760" y2="64" stroke="rgb(122,130,142)"/>
+<text x="12" y="57" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, Noto Sans Mono CJK SC, monospace" font-size="12" fill="rgb(240,243,246)">Sources/Render.swift  <tspan fill="rgb(189,196,204)">+4 −2</tspan></text>
+<rect x="0" y="64" width="760" height="17" fill="rgba(64,158,255,0.149)"/>
+<text x="114" y="76.5" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, Noto Sans Mono CJK SC, monospace" font-size="12" fill="rgb(189,196,204)">@@ -12,7 +12,8 @@ func render(_ file: FileDiff) -&gt; [Row] {</text>
+<rect x="0" y="81" width="92" height="17" fill="rgb(18,22,28)"/>
+<text x="38" y="93.5" text-anchor="end" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, Noto Sans Mono CJK SC, monospace" font-size="12" fill="rgb(189,196,204)">12</text>
+<text x="84" y="93.5" text-anchor="end" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, Noto Sans Mono CJK SC, monospace" font-size="12" fill="rgb(189,196,204)">12</text>
+<text x="104" y="93.5" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, Noto Sans Mono CJK SC, monospace" font-size="12" fill="rgb(189,196,204)"> </text>
+<text x="122" y="93.5" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, Noto Sans Mono CJK SC, monospace" font-size="12" xml:space="preserve" fill="rgb(240,243,246)">    var rows: [Row] = []</text>
+<rect x="0" y="98" width="92" height="17" fill="rgb(18,22,28)"/>
+<text x="38" y="110.5" text-anchor="end" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, Noto Sans Mono CJK SC, monospace" font-size="12" fill="rgb(189,196,204)">13</text>
+<text x="84" y="110.5" text-anchor="end" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, Noto Sans Mono CJK SC, monospace" font-size="12" fill="rgb(189,196,204)">13</text>
+<text x="104" y="110.5" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, Noto Sans Mono CJK SC, monospace" font-size="12" fill="rgb(189,196,204)"> </text>
+<text x="122" y="110.5" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, Noto Sans Mono CJK SC, monospace" font-size="12" xml:space="preserve" fill="rgb(240,243,246)">    for hunk in file.hunks {</text>
+<rect x="0" y="115" width="760" height="17" fill="rgba(255,106,105,0.149)"/>
+<rect x="0" y="115" width="92" height="17" fill="rgba(255,106,105,0.251)"/>
+<rect x="273.6" y="116" width="43.3" height="15" rx="2" fill="rgba(255,106,105,0.400)"/>
+<text x="38" y="127.5" text-anchor="end" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, Noto Sans Mono CJK SC, monospace" font-size="12" fill="rgb(189,196,204)">14</text>
+<text x="104" y="127.5" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, Noto Sans Mono CJK SC, monospace" font-size="12" fill="rgb(189,196,204)">−</text>
+<text x="122" y="127.5" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, Noto Sans Mono CJK SC, monospace" font-size="12" xml:space="preserve" fill="rgb(240,243,246)">        rows.append(.header(hunk))</text>
+<rect x="0" y="132" width="760" height="17" fill="rgba(9,180,58,0.149)"/>
+<rect x="0" y="132" width="92" height="17" fill="rgba(9,180,58,0.251)"/>
+<rect x="273.6" y="133" width="72.2" height="15" rx="2" fill="rgba(9,180,58,0.400)"/>
+<rect x="381.9" y="133" width="130.0" height="15" rx="2" fill="rgba(9,180,58,0.400)"/>
+<text x="84" y="144.5" text-anchor="end" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, Noto Sans Mono CJK SC, monospace" font-size="12" fill="rgb(189,196,204)">14</text>
+<text x="104" y="144.5" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, Noto Sans Mono CJK SC, monospace" font-size="12" fill="rgb(189,196,204)">+</text>
+<text x="122" y="144.5" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, Noto Sans Mono CJK SC, monospace" font-size="12" xml:space="preserve" fill="rgb(240,243,246)">        rows.append(.hunkHeader(hunk, collapsed: false))</text>
+<rect x="0" y="149" width="760" height="17" fill="rgba(9,180,58,0.149)"/>
+<rect x="0" y="149" width="92" height="17" fill="rgba(9,180,58,0.251)"/>
+<text x="84" y="161.5" text-anchor="end" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, Noto Sans Mono CJK SC, monospace" font-size="12" fill="rgb(189,196,204)">15</text>
+<text x="104" y="161.5" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, Noto Sans Mono CJK SC, monospace" font-size="12" fill="rgb(189,196,204)">+</text>
+<text x="122" y="161.5" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, Noto Sans Mono CJK SC, monospace" font-size="12" xml:space="preserve" fill="rgb(240,243,246)">        // 中文注释：按侧复制只取该侧文本</text>
+<rect x="0" y="166" width="92" height="17" fill="rgb(18,22,28)"/>
+<text x="38" y="178.5" text-anchor="end" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, Noto Sans Mono CJK SC, monospace" font-size="12" fill="rgb(189,196,204)">15</text>
+<text x="84" y="178.5" text-anchor="end" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, Noto Sans Mono CJK SC, monospace" font-size="12" fill="rgb(189,196,204)">16</text>
+<text x="104" y="178.5" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, Noto Sans Mono CJK SC, monospace" font-size="12" fill="rgb(189,196,204)"> </text>
+<text x="122" y="178.5" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, Noto Sans Mono CJK SC, monospace" font-size="12" xml:space="preserve" fill="rgb(240,243,246)">        for line in hunk.lines {</text>
+<rect x="0" y="183" width="760" height="17" fill="rgba(255,106,105,0.149)"/>
+<rect x="0" y="183" width="92" height="17" fill="rgba(255,106,105,0.251)"/>
+<text x="38" y="195.5" text-anchor="end" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, Noto Sans Mono CJK SC, monospace" font-size="12" fill="rgb(189,196,204)">16</text>
+<text x="104" y="195.5" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, Noto Sans Mono CJK SC, monospace" font-size="12" fill="rgb(189,196,204)">−</text>
+<text x="122" y="195.5" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, Noto Sans Mono CJK SC, monospace" font-size="12" xml:space="preserve" fill="rgb(240,243,246)">            rows.append(.line(line))</text>
+<rect x="0" y="200" width="760" height="17" fill="rgba(9,180,58,0.149)"/>
+<rect x="0" y="200" width="92" height="17" fill="rgba(9,180,58,0.251)"/>
+<rect x="367.5" y="201" width="93.9" height="15" rx="2" fill="rgba(9,180,58,0.400)"/>
+<text x="84" y="212.5" text-anchor="end" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, Noto Sans Mono CJK SC, monospace" font-size="12" fill="rgb(189,196,204)">17</text>
+<text x="104" y="212.5" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, Noto Sans Mono CJK SC, monospace" font-size="12" fill="rgb(189,196,204)">+</text>
+<text x="122" y="212.5" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, Noto Sans Mono CJK SC, monospace" font-size="12" xml:space="preserve" fill="rgb(240,243,246)">            rows.append(.line(line, side: .both))</text>
+<rect x="0" y="217" width="92" height="17" fill="rgb(18,22,28)"/>
+<text x="38" y="229.5" text-anchor="end" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, Noto Sans Mono CJK SC, monospace" font-size="12" fill="rgb(189,196,204)">17</text>
+<text x="84" y="229.5" text-anchor="end" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, Noto Sans Mono CJK SC, monospace" font-size="12" fill="rgb(189,196,204)">18</text>
+<text x="104" y="229.5" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, Noto Sans Mono CJK SC, monospace" font-size="12" fill="rgb(189,196,204)"> </text>
+<text x="122" y="229.5" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, Noto Sans Mono CJK SC, monospace" font-size="12" xml:space="preserve" fill="rgb(240,243,246)">        }</text>
+<rect x="16" y="259" width="36" height="36" rx="4" fill="rgba(9,180,58,0.149)" stroke="rgb(122,130,142)"/>
+<text x="58" y="273" font-family="-apple-system, Helvetica, sans-serif" font-size="10" fill="rgb(240,243,246)">additionBackground</text>
+<text x="58" y="287" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, Noto Sans Mono CJK SC, monospace" font-size="10" fill="rgb(189,196,204)">#09B43A @15%</text>
+<rect x="202" y="259" width="36" height="36" rx="4" fill="rgba(9,180,58,0.251)" stroke="rgb(122,130,142)"/>
+<text x="244" y="273" font-family="-apple-system, Helvetica, sans-serif" font-size="10" fill="rgb(240,243,246)">additionGutter</text>
+<text x="244" y="287" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, Noto Sans Mono CJK SC, monospace" font-size="10" fill="rgb(189,196,204)">#09B43A @25%</text>
+<rect x="388" y="259" width="36" height="36" rx="4" fill="rgba(9,180,58,0.400)" stroke="rgb(122,130,142)"/>
+<text x="430" y="273" font-family="-apple-system, Helvetica, sans-serif" font-size="10" fill="rgb(240,243,246)">additionWord</text>
+<text x="430" y="287" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, Noto Sans Mono CJK SC, monospace" font-size="10" fill="rgb(189,196,204)">#09B43A @40%</text>
+<rect x="574" y="259" width="36" height="36" rx="4" fill="rgba(255,106,105,0.149)" stroke="rgb(122,130,142)"/>
+<text x="616" y="273" font-family="-apple-system, Helvetica, sans-serif" font-size="10" fill="rgb(240,243,246)">deletionBackground</text>
+<text x="616" y="287" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, Noto Sans Mono CJK SC, monospace" font-size="10" fill="rgb(189,196,204)">#FF6A69 @15%</text>
+<rect x="16" y="311" width="36" height="36" rx="4" fill="rgba(255,106,105,0.251)" stroke="rgb(122,130,142)"/>
+<text x="58" y="325" font-family="-apple-system, Helvetica, sans-serif" font-size="10" fill="rgb(240,243,246)">deletionGutter</text>
+<text x="58" y="339" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, Noto Sans Mono CJK SC, monospace" font-size="10" fill="rgb(189,196,204)">#FF6A69 @25%</text>
+<rect x="202" y="311" width="36" height="36" rx="4" fill="rgba(255,106,105,0.400)" stroke="rgb(122,130,142)"/>
+<text x="244" y="325" font-family="-apple-system, Helvetica, sans-serif" font-size="10" fill="rgb(240,243,246)">deletionWord</text>
+<text x="244" y="339" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, Noto Sans Mono CJK SC, monospace" font-size="10" fill="rgb(189,196,204)">#FF6A69 @40%</text>
+<rect x="388" y="311" width="36" height="36" rx="4" fill="rgba(64,158,255,0.149)" stroke="rgb(122,130,142)"/>
+<text x="430" y="325" font-family="-apple-system, Helvetica, sans-serif" font-size="10" fill="rgb(240,243,246)">hunkHeaderBackground</text>
+<text x="430" y="339" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, Noto Sans Mono CJK SC, monospace" font-size="10" fill="rgb(189,196,204)">#409EFF @15%</text>
+<rect x="574" y="311" width="36" height="36" rx="4" fill="rgb(18,22,28)" stroke="rgb(122,130,142)"/>
+<text x="616" y="325" font-family="-apple-system, Helvetica, sans-serif" font-size="10" fill="rgb(240,243,246)">gutterBackground</text>
+<text x="616" y="339" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, Noto Sans Mono CJK SC, monospace" font-size="10" fill="rgb(189,196,204)">#12161C</text>
+<rect x="16" y="363" width="36" height="36" rx="4" fill="rgba(64,158,255,0.302)" stroke="rgb(122,130,142)"/>
+<text x="58" y="377" font-family="-apple-system, Helvetica, sans-serif" font-size="10" fill="rgb(240,243,246)">selection</text>
+<text x="58" y="391" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, Noto Sans Mono CJK SC, monospace" font-size="10" fill="rgb(189,196,204)">#409EFF @30%</text>
+<rect x="202" y="363" width="36" height="36" rx="4" fill="rgb(240,243,246)" stroke="rgb(122,130,142)"/>
+<text x="244" y="377" font-family="-apple-system, Helvetica, sans-serif" font-size="10" fill="rgb(240,243,246)">text</text>
+<text x="244" y="391" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, Noto Sans Mono CJK SC, monospace" font-size="10" fill="rgb(189,196,204)">#F0F3F6</text>
+<rect x="388" y="363" width="36" height="36" rx="4" fill="rgb(189,196,204)" stroke="rgb(122,130,142)"/>
+<text x="430" y="377" font-family="-apple-system, Helvetica, sans-serif" font-size="10" fill="rgb(240,243,246)">secondaryText</text>
+<text x="430" y="391" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, Noto Sans Mono CJK SC, monospace" font-size="10" fill="rgb(189,196,204)">#BDC4CC</text>
+<rect x="574" y="363" width="36" height="36" rx="4" fill="rgb(122,130,142)" stroke="rgb(122,130,142)"/>
+<text x="616" y="377" font-family="-apple-system, Helvetica, sans-serif" font-size="10" fill="rgb(240,243,246)">separator</text>
+<text x="616" y="391" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, Noto Sans Mono CJK SC, monospace" font-size="10" fill="rgb(189,196,204)">#7A828E</text>
+</svg>

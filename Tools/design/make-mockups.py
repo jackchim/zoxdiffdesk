@@ -24,7 +24,7 @@ def _syntax():
     import re
     src = open(os.path.join(ROOT, "Packages/DiffUI/Sources/DiffUI/DiffPalette.swift"), encoding="utf-8").read()
     out = {}
-    for name in ("light", "dark"):
+    for name in specimens.NAMES:
         body = src[src.index(f"public static let {name} = SyntaxPalette("):]
         body = body[:body.index("\n\n")]
         out[name] = {k: int(v, 16) >> 8 for k, v in re.findall(r"(\w+): RGBA\(0x([0-9A-Fa-f]{8})\)", body)}
@@ -66,6 +66,30 @@ def over(v, base):
 def contrast(fg, bg):
     a, b = lum(fg), lum(bg)
     return (max(a, b) + 0.05) / (min(a, b) + 0.05)
+
+# M2-18 targets for the "Increase contrast" palettes (design plan §7 asks for at least 4.5:1).
+HC_TEXT, HC_SYNTAX_LINE, HC_SYNTAX_WORD = 7.0, 7.0, 5.0
+HC_MODES = ("lightHighContrast", "darkHighContrast")
+
+def hc_checks(name):
+    """(label, ratio, target) for every colour pair an "Increase contrast" palette must meet."""
+    p = PALETTES[name]
+    base = p["background"] >> 8
+    solid = lambda k: base if k == "background" else over(p[k], base)
+    lines = ("background", "additionBackground", "deletionBackground", "hunkHeaderBackground")
+    words = ("additionWord", "deletionWord")
+    gutters = ("gutterBackground", "additionGutter", "deletionGutter", "fileHeaderBackground")
+    def worst(col, keys):
+        k = min(keys, key=lambda k: contrast(col, solid(k)))
+        return k, contrast(col, solid(k))
+    out = []
+    k, r = worst(p["text"] >> 8, lines + words); out.append(("text", p["text"] >> 8, k, r, HC_TEXT))
+    k, r = worst(p["secondaryText"] >> 8, gutters); out.append(("secondaryText", p["secondaryText"] >> 8, k, r, HC_TEXT))
+    k, r = worst(p["hunkHeaderText"] >> 8, ("hunkHeaderBackground",)); out.append(("hunkHeaderText", p["hunkHeaderText"] >> 8, k, r, HC_TEXT))
+    for tok, col in SYNTAX[name].items():
+        k, r = worst(col, lines); out.append((tok, col, k, r, HC_SYNTAX_LINE))
+        k, r = worst(col, words); out.append((tok, col, k, r, HC_SYNTAX_WORD))
+    return out
 
 def contrast_table():
     rows = []
@@ -647,6 +671,43 @@ def syntax_sheet():
             svg.text(x + 600, y, f"{ratio:.2f}:1", 12, rgba(p["text"]) if ratio >= 4.5 else "#CF222E", 600, family=MONO, anchor="end")
     return svg.done("#FFFFFF")
 
+# ---------------------------------------------------------------- M2-18 increased contrast
+
+def contrast_sheet():
+    """Both "Increase contrast" palettes: a diff sample and every checked pair."""
+    checks = {m: hc_checks(m) for m in HC_MODES}
+    n = max(len(c) for c in checks.values())
+    sample_h = ROW * (len(LINES1) + 1) + 10
+    W, H = 1440, 100 + sample_h + 20 + 22 * n + 30
+    svg = SVG(W, H)
+    svg.text(30, 36, "增强对比度色板（M2-18）：正文与行号 ≥7:1；语法色在行底 ≥7:1、在词级高亮底 ≥5:1（设计规划 §7 要求 ≥4.5:1）", 15, "#1F2328", 600)
+    for col, mode in enumerate(HC_MODES):
+        p = PALETTES[mode]
+        x = 30 + col * 700
+        title = "浅色 · 增强对比度" if col == 0 else "深色 · 增强对比度"
+        svg.rect(x, 54, 670, H - 74, rgba(p["background"]), rx=10, stroke="#D0D7DE")
+        svg.text(x + 20, 80, title, 14, rgba(p["text"]), 600)
+        y = 92
+        hunk_row(svg, x + 1, y, 668, HUNK1, p, 2 * 40 + 22)
+        y += ROW + 4
+        for row in LINES1:
+            kind, old, new, pieces = row[:4]
+            words = row[4] if len(row) > 4 else []
+            diff_row(svg, x + 1, y, 668, kind, old, new, pieces, words, mode, p)
+            y += ROW
+        y += 30
+        svg.text(x + 20, y - 8, "颜色", 11, rgba(p["secondaryText"]), 600)
+        svg.text(x + 240, y - 8, "最差底色", 11, rgba(p["secondaryText"]), 600)
+        svg.text(x + 600, y - 8, "对比度 / 目标", 11, rgba(p["secondaryText"]), 600, anchor="end")
+        for i, (label, c, worst, ratio, target) in enumerate(checks[mode]):
+            yy = y + 12 + i * 22
+            svg.text(x + 20, yy, label, 12, hx(c), 600, family=MONO)
+            svg.text(x + 140, yy, f"#{c:06X}", 12, rgba(p["secondaryText"]), family=MONO)
+            svg.text(x + 240, yy, worst, 12, rgba(p["secondaryText"]))
+            ok = ratio >= target
+            svg.text(x + 600, yy, f"{ratio:.2f}:1 / {target:g}", 12, rgba(p["text"]) if ok else "#CF222E", 600, family=MONO, anchor="end")
+    return svg.done("#FFFFFF")
+
 if __name__ == "__main__":
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "Design", "hifi")
     os.makedirs(out, exist_ok=True)
@@ -658,10 +719,12 @@ if __name__ == "__main__":
         files[f"trust-alert-{mode}.svg"] = trust_alert(mode)
     files["icon-directions.svg"] = icon_sheet()
     files["syntax-colours.svg"] = syntax_sheet()
+    files["high-contrast.svg"] = contrast_sheet()
     for name, body in files.items():
         with open(os.path.join(out, name), "w", encoding="utf-8") as f:
             f.write(body)
     bad = [r for r in contrast_table() if r[4] < 4.5]
+    bad += [(m,) + c for m in HC_MODES for c in hc_checks(m) if c[3] < c[4]]
     for r in bad: print("LOW CONTRAST", r)
     print("wrote", len(files), "files to", out)
     sys.exit(1 if bad else 0)

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Writes the M0-08 light and dark specimen sheets (Design/specimen-*.svg).
+"""Writes the M0-08 light and dark specimen sheets and the M2-18 "Increase contrast" ones
+(Design/specimen-*.svg).
 
 Colours are read from Packages/DiffUI/Sources/DiffUI/DiffPalette.swift, so the sheets always
 show what the app draws; ci/check-design.sh fails when the committed sheets are stale.
@@ -9,10 +10,15 @@ from xml.sax.saxutils import escape
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+# Palette names in DiffPalette.swift and the file name of each specimen sheet.
+NAMES = ("light", "dark", "lightHighContrast", "darkHighContrast")
+FILES = {"light": "light", "dark": "dark", "lightHighContrast": "light-hc", "darkHighContrast": "dark-hc"}
+TITLES = {"lightHighContrast": "M2-18 increased contrast · light", "darkHighContrast": "M2-18 increased contrast · dark"}
+
 def palettes():
     src = open(os.path.join(ROOT, "Packages/DiffUI/Sources/DiffUI/DiffPalette.swift"), encoding="utf-8").read()
     out = {}
-    for name in ("light", "dark"):
+    for name in NAMES:
         body = src[src.index(f"public static let {name} = DiffPalette("):]
         body = body[:body.index("\n\n")]
         out[name] = {k: int(v, 16) for k, v in re.findall(r"(\w+): RGBA\(0x([0-9A-Fa-f]{8})\)", body)}
@@ -46,7 +52,7 @@ def sheet(name, p):
     bg = p["background"]
     o = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">',
          f'<rect width="{w}" height="{h}" fill="{rgba(bg)}"/>',
-         f'<text x="16" y="28" font-family="-apple-system, Helvetica, sans-serif" font-size="15" font-weight="600" fill="{rgba(p["text"])}">ZoxDiffDesk · M0-08 visual spec draft · {name}</text>']
+         f'<text x="16" y="28" font-family="-apple-system, Helvetica, sans-serif" font-size="15" font-weight="600" fill="{rgba(p["text"])}">ZoxDiffDesk · {TITLES.get(name, "M0-08 visual spec draft · " + name)}</text>']
     # file header
     y = top - ROW - 6
     o.append(f'<rect x="0" y="{y}" width="{w}" height="{ROW + 6}" fill="{rgba(p["fileHeaderBackground"])}"/>')
@@ -90,6 +96,6 @@ if __name__ == "__main__":
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "Design")
     os.makedirs(out, exist_ok=True)
     for name, p in palettes().items():
-        with open(os.path.join(out, f"specimen-{name}.svg"), "w", encoding="utf-8") as f:
+        with open(os.path.join(out, f"specimen-{FILES[name]}.svg"), "w", encoding="utf-8") as f:
             f.write(sheet(name, p))
     print("wrote specimens to", out)

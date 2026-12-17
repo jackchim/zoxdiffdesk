@@ -1,4 +1,5 @@
 import Foundation
+import AppKit
 import Testing
 import DiffCore
 @testable import DiffUI
@@ -41,6 +42,47 @@ struct DiffUITests {
                 #expect(contrast(p.text, bg.over(p.background)) >= 4.5)
             }
         }
+    }
+
+    /// M2-18: the "Increase contrast" palettes keep text at 7:1 on every line background, word
+    /// highlights included, line numbers at 7:1 on every gutter, and syntax colours at 7:1 on
+    /// line backgrounds and 5:1 on word highlights (design plan §7 asks for at least 4.5:1).
+    @Test func highContrastPalettes() {
+        for kind in [PaletteAppearance.lightHighContrast, .darkHighContrast] {
+            let p = DiffPalette.palette(kind)
+            let lines = [p.background, p.additionBackground, p.deletionBackground, p.hunkHeaderBackground]
+                .map { $0.over(p.background) }
+            let words = [p.additionWord, p.deletionWord].map { $0.over(p.background) }
+            let gutters = [p.gutterBackground, p.additionGutter, p.deletionGutter, p.fileHeaderBackground]
+                .map { $0.over(p.background) }
+            for bg in lines + words { #expect(contrast(p.text, bg) >= 7, "\(kind) text on \(bg.hex)") }
+            for bg in gutters { #expect(contrast(p.secondaryText, bg) >= 7, "\(kind) line numbers on \(bg.hex)") }
+            #expect(contrast(p.hunkHeaderText, p.hunkHeaderBackground.over(p.background)) >= 7)
+            #expect(contrast(p.separator.over(p.background), p.background) >= 3, "\(kind) separator")
+            let syntax = SyntaxPalette.palette(kind)
+            for token in TokenKind.allCases {
+                guard let c = syntax.color(for: token) else { continue }
+                #expect(c.alpha == 1)
+                for bg in lines { #expect(contrast(c, bg) >= 7, "\(kind) \(token) on \(bg.hex)") }
+                for bg in words { #expect(contrast(c, bg) >= 5, "\(kind) \(token) on \(bg.hex)") }
+            }
+        }
+    }
+
+    @Test func paletteAppearanceFollowsTheSystem() {
+        #expect(PaletteAppearance(name: .aqua) == .light)
+        #expect(PaletteAppearance(name: .darkAqua) == .dark)
+        #expect(PaletteAppearance(name: .accessibilityHighContrastAqua) == .lightHighContrast)
+        #expect(PaletteAppearance(name: .accessibilityHighContrastDarkAqua) == .darkHighContrast)
+        #expect(PaletteAppearance(name: .aqua, increaseContrast: true) == .lightHighContrast)
+        #expect(PaletteAppearance(name: .darkAqua, increaseContrast: true) == .darkHighContrast)
+        #expect(PaletteAppearance(name: nil) == .light)
+        if let dark = NSAppearance(named: .darkAqua) {
+            #expect(PaletteAppearance(dark) == .dark)
+            #expect(DiffPalette.palette(for: dark).background.hex == "#111418")
+            #expect(SyntaxPalette.palette(for: dark, increaseContrast: true).keyword.hex == "#FFB1AF")
+        }
+        #expect(PaletteAppearance.allCases.filter(\.isDark) == [.dark, .darkHighContrast])
     }
 
     func contrast(_ a: RGBA, _ b: RGBA) -> Double {
