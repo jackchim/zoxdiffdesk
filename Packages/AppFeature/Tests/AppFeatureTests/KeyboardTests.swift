@@ -65,6 +65,40 @@ struct KeyboardTests {
         #expect(CommandPalette.score("fid", "Find in Diff…") != nil)
     }
 
+    /// M2-17: matched letters in bold and shortcuts as key caps.
+    @Test func testPaletteRowParts() {
+        #expect(CommandPalette.matched("nh", "Next Hunk") == [0, 5])
+        #expect(CommandPalette.matched("qq", "Next Hunk").isEmpty)
+        #expect(CommandPalette.matched(":5", "Go to line 5").isEmpty)
+        let runs = CommandPalette.emphasised("nh", "Next Hunk").runs
+            .filter { $0.inlinePresentationIntent == .stronglyEmphasized }.count
+        #expect(runs == 2)
+        #expect(CommandPalette.keys("⇧⌘R") == ["⇧", "⌘", "R"])
+        #expect(CommandPalette.keys("⌥⌘F") == ["⌥", "⌘", "F"])
+        #expect(CommandPalette.keys("Space") == ["Space"])
+        #expect(CommandPalette.keys("") == [])
+    }
+
+    /// M2-17: search words are bold in commit subjects, however they are cased.
+    @Test func testSearchMatchesAreBold() {
+        let a = CommitRow.emphasised("Fix the ChannelPipeline race in pipeline tests", words: ["pipeline"])
+        #expect(String(a.characters) == "Fix the ChannelPipeline race in pipeline tests")
+        let bold = a.runs.filter { $0.inlinePresentationIntent == .stronglyEmphasized }.map { String(a[$0.range].characters) }
+        #expect(bold == ["Pipeline", "pipeline"])
+        let overlap = CommitRow.emphasised("abcd", words: ["abc", "bcd"])
+        #expect(String(overlap.characters) == "abcd")
+        #expect(String(CommitRow.emphasised("no match", words: ["zz"]).characters) == "no match")
+    }
+
+    /// Esc and a click outside close the palette; keys typed while it shows are its own.
+    @Test func testKeysPassToTheOpenPalette() async throws {
+        let launch = try Launch(env: try AppEnvironment())
+        launch.model.showPalette(query: "")
+        #expect(launch.model.paletteShown)
+        #expect(!ReviewKeys.handle(try Self.key("j"), model: launch.model))
+        launch.model.paletteShown = false
+    }
+
     @Test func testGoToLine() async throws {
         let repo = try Self.makeRepo()
         let launch = try Launch(env: try AppEnvironment())

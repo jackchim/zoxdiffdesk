@@ -83,6 +83,8 @@ public enum PreferenceKey {
     /// Path of the repository open when the app quit, reopened at launch (M1-10).
     public static let lastRepository = "lastRepositoryPath"
     public static let fontSize = "diffFontSize"
+    /// Settings > Appearance > Font: a monospaced font family; empty is SF Mono.
+    public static let fontFamily = "diffFontFamily"
     /// Name shown as the author of comments.
     public static let authorName = "reviewAuthorName"
 }

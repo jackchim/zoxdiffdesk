@@ -11,10 +11,10 @@ from the generator or if any proposed syntax colour drops below 4.5:1 on a line 
 | `trust-alert-*.svg` | M1-25 repository trust alert |
 | `syntax-colours.svg` | Proposed syntax colours with their worst-case contrast |
 | `icon-directions.svg` | Icon directions A, B and C at 1024, 128, 64, 32 and 16 px |
-| `high-contrast.svg` | M2-18 "Increase contrast" palettes with every checked contrast (awaiting review) |
-| `search-*.svg` | M2-17 commit search in the toolbar, path and status filters, find in diff (awaiting review) |
-| `command-palette-*.svg` | M2-17 command palette (⇧⌘P) over the main window (awaiting review) |
-| `settings-*.svg` | M2-17 Settings window: Appearance and Data tabs (awaiting review) |
+| `high-contrast.svg` | M2-18 "Increase contrast" palettes with every checked contrast |
+| `search-*.svg` | M2-17 commit search in the toolbar, path and status filters, find in diff |
+| `command-palette-*.svg` | M2-17 command palette (⇧⌘P) over the main window |
+| `settings-*.svg` | M2-17 Settings window: Appearance and Data tabs |
 
 **Approved by the owner on 2026-12-17 05:23 UTC** ("通过，选 A，迁移做"): the mockups as shown,
 including the dark background `#111418`, the +/− column in both views, the Chinese trust-alert
@@ -27,10 +27,13 @@ and icon A (`Design/icon/AppIcon.svg`) to `App/Resources/Assets.xcassets`.
 M2-18 adds the "Increase contrast" variants (`high-contrast.svg`, `Design/specimen-*-hc.svg`);
 the asset export writes them as the `contrast: high` appearance of each named colour.
 
-## M2-17 proposals (awaiting the owner's design review)
+## M2-17 proposals
 
-These mockups differ from the current build in a few places; each needs the owner's yes
-before it is built.
+**Approved by the owner on 2026-12-17 12:43 UTC** ("都通过"), together with the M2-18
+"Increase contrast" palettes. The build follows them: the toolbar search field
+(`CommitSearchField`), the path token and status filter (`CommitListView.filters`), the find
+highlights (`FindPalette`), the floating command palette, and the Settings font, contrast,
+backup-size and data-location rows. Word wrap follows in its own change.
 
 1. **Commit search moves to the toolbar** (§7 "工具栏只放仓库、范围选择、视图切换与搜索",
    as in the approved M1-19 mockups). The path filter becomes a removable token above the

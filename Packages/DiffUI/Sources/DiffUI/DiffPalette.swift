@@ -210,13 +210,46 @@ public enum PaletteAppearance: String, CaseIterable, Hashable, Sendable {
     public var isDark: Bool { self == .dark || self == .darkHighContrast }
 }
 
+/// Find-in-diff highlights (M2-13), approved at the M2-17 design review (2026-12-17). Each is
+/// drawn over the plain background, in place of the line's tint, so code text and every syntax
+/// colour keep 4.5:1 on it (`Tools/design/make-mockups.py`, `find_contrast()`).
+public struct FindPalette: Sendable {
+    /// Every match.
+    public var match: RGBA
+    /// The current match.
+    public var current: RGBA
+    /// The outline around the current match.
+    public var outline: RGBA
+
+    public static let light = FindPalette(match: RGBA(0xFFF1A8FF), current: RGBA(0xFFD33DFF), outline: RGBA(0xBF8700FF))
+
+    /// rgba(187, 128, 9) at 25% and 42% over the background.
+    public static let dark = FindPalette(match: RGBA(0xBB800940), current: RGBA(0xBB80096B), outline: RGBA(0xE3B341FF))
+
+    /// The highlights for one of the four appearances; "Increase contrast" keeps the same ones,
+    /// which stay above 5:1 on its backgrounds.
+    public static func palette(_ appearance: PaletteAppearance) -> FindPalette {
+        appearance.isDark ? .dark : .light
+    }
+}
+
 /// Metrics shared by the table and the row views.
 public struct DiffMetrics: Sendable {
     public var fontSize: CGFloat = 12
     public var lineHeightMultiple: CGFloat = 1.45
     public var gutterPadding: CGFloat = 8
     public var tabWidth = 4
+    /// Settings > Appearance > Font: a monospaced font family, or empty for SF Mono.
+    public var fontFamily = ""
     public init() {}
-    public var font: NSFont { NSFont.monospacedSystemFont(ofSize: fontSize, weight: .regular) }
+    /// The diff font: `fontFamily` when it is installed, SF Mono otherwise.
+    public var font: NSFont {
+        if !fontFamily.isEmpty,
+           let f = NSFont(descriptor: NSFontDescriptor(fontAttributes: [.family: fontFamily]), size: fontSize),
+           f.familyName == fontFamily {
+            return f
+        }
+        return NSFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
+    }
     public var rowHeight: CGFloat { (fontSize * lineHeightMultiple).rounded() }
 }

@@ -11,7 +11,7 @@ enum ReviewKeys {
         let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         if mods.contains(.command) || mods.contains(.control) { return false }
         if event.window?.firstResponder is NSText { return false }
-        if event.window?.attachedSheet != nil || NSApp.modalWindow != nil { return false }
+        if event.window?.attachedSheet != nil || NSApp.modalWindow != nil || model.paletteShown { return false }
         guard let key = event.charactersIgnoringModifiers?.lowercased() else { return false }
         let review = model.review
         if mods.contains(.option) {

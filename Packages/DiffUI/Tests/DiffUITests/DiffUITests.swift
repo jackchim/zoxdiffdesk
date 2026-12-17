@@ -94,6 +94,29 @@ struct DiffUITests {
         return (max(x, y) + 0.05) / (min(x, y) + 0.05)
     }
 
+    /// M2-17: code text and every syntax colour keep 4.5:1 on both find highlights, which are
+    /// drawn over the plain background.
+    @Test func findHighlightsKeepContrast() {
+        for a in PaletteAppearance.allCases {
+            let p = DiffPalette.palette(a), s = SyntaxPalette.palette(a), f = FindPalette.palette(a)
+            let colours = [p.text] + TokenKind.allCases.compactMap { s.color(for: $0) }
+            for fill in [f.match, f.current] {
+                let bg = fill.over(p.background)
+                for c in colours { #expect(contrast(c, bg) >= 4.5, "\(a) \(c.hex) on \(bg.hex)") }
+            }
+            #expect(f.outline.alpha == 1)
+        }
+    }
+
+    @Test func diffFontFamily() {
+        var m = DiffMetrics()
+        #expect(m.font.fontName == NSFont.monospacedSystemFont(ofSize: 12, weight: .regular).fontName)
+        m.fontFamily = "Menlo"
+        #expect(m.font.familyName == "Menlo")
+        m.fontFamily = "No Such Font Family"
+        #expect(m.font.fontName == NSFont.monospacedSystemFont(ofSize: 12, weight: .regular).fontName)
+    }
+
     @Test func syntaxPalette() {
         #expect(SyntaxPalette.light.color(for: .keyword)?.hex == "#A40E26")
         #expect(SyntaxPalette.dark.color(for: .string)?.hex == "#A5D6FF")

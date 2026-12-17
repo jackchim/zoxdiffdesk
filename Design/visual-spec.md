@@ -31,7 +31,7 @@ the gutter also shows `+` / `−`.
 Translucent dark colours are drawn over `background`. Every line background keeps the text at
 a contrast of at least 4.5:1 (checked by `DiffUITests.paletteHex`).
 
-## Increase contrast (M2-18, draft for owner review)
+## Increase contrast (M2-18, approved 2026-12-17)
 When macOS "Increase contrast" is on, the diff switches to `DiffPalette.lightHighContrast` /
 `darkHighContrast` and `SyntaxPalette.lightHighContrast` / `darkHighContrast`
 (`PaletteAppearance` follows the window's appearance and the system setting, live).
@@ -95,3 +95,12 @@ so the draft uses the defaults below until M1-19 (high-fidelity design review) s
 2. **`+` / `−` sign column in both unified and split view** (provisional). Colour must never
    be the only cue (§7 principles), and split view otherwise relies on colour alone.
    Revisit in M1-19.
+
+## Find in diff (M2-17, approved 2026-12-17)
+`FindPalette` holds the find highlights. Each is drawn over the plain background in place of the
+line's tint, so code text and every syntax colour keep 4.5:1 (`DiffUITests.findHighlightsKeepContrast`).
+
+| | Every match | Current match | Current outline |
+|---|---|---|---|
+| Light (and light high contrast) | `#FFF1A8` | `#FFD33D` | `#BF8700` |
+| Dark (and dark high contrast) | rgba(187,128,9,0.25) | rgba(187,128,9,0.42) | `#E3B341` |

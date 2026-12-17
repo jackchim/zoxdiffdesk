@@ -105,6 +105,9 @@ public final class RepositoryModel {
     }
 
     /// Backups of the review database, newest first (§10b).
+    /// Where review data and backups are kept, shown in Settings > Data.
+    public var dataDirectory: URL { (paths ?? .standard).directory }
+
     public func backups() -> [BackupInfo] {
         guard let url = store?.url ?? paths?.reviewDatabase else { return [] }
         return ReviewStore.backups(for: url)

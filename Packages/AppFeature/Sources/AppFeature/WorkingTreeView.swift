@@ -9,6 +9,7 @@ struct WorkingTreeView: View {
     @Bindable var model: RepositoryModel
     @Bindable var review: WorkingTreeReview
     @AppStorage(PreferenceKey.fontSize) private var fontSize = 12.0
+    @AppStorage(PreferenceKey.fontFamily) private var fontFamily = ""
     @AppStorage(SettingsKey.tabWidth) private var tabWidth = 4
 
     var body: some View {
@@ -75,6 +76,7 @@ struct WorkingTreeView: View {
         var m = DiffMetrics()
         m.fontSize = CGFloat(min(max(fontSize, 9), 24))
         m.tabWidth = min(max(tabWidth, 1), 16)
+        m.fontFamily = fontFamily
         return m
     }
 }

@@ -55,27 +55,55 @@ struct GeneralSettings: View {
     }
 }
 
-/// Theme, font size and tab width.
+/// Theme, increased contrast, font, font size and tab width (design plan §7, M2-17 mockup).
 struct AppearanceSettings: View {
     @AppStorage(SettingsKey.theme) private var theme = "system"
     @AppStorage(PreferenceKey.fontSize) private var fontSize = 12.0
+    @AppStorage(PreferenceKey.fontFamily) private var fontFamily = ""
     @AppStorage(SettingsKey.tabWidth) private var tabWidth = 4
+    @State private var families: [String] = []
+
+    /// Installed monospaced font families, sorted; SF Mono itself is the empty choice.
+    static func monospacedFamilies() -> [String] {
+        let names = NSFontManager.shared.availableFontNames(with: .fixedPitchFontMask) ?? []
+        let families = Set(names.compactMap { NSFont(name: $0, size: 12)?.familyName })
+        return families.filter { !$0.hasPrefix(".") && $0 != "SF Mono" }.sorted()
+    }
 
     var body: some View {
         Form {
-            Picker(L("Theme"), selection: $theme) {
-                Text(L("Match the system")).tag("system")
-                Text(L("Light")).tag("light")
-                Text(L("Dark")).tag("dark")
+            Section {
+                Picker(L("Theme"), selection: $theme) {
+                    Text(L("Match the system")).tag("system")
+                    Text(L("Light")).tag("light")
+                    Text(L("Dark")).tag("dark")
+                }
+                LabeledContent(L("Increase contrast")) {
+                    Text(L("Follows the system")).foregroundStyle(.secondary)
+                }
+                .help(L("Turn it on in System Settings > Accessibility > Display; diff colours then keep 7:1."))
+            } footer: {
+                Text(L("Turn it on in System Settings > Accessibility > Display; diff colours then keep 7:1."))
+                    .foregroundStyle(.secondary)
             }
-            Stepper(value: $fontSize, in: 9...24, step: 1) {
-                Text(L("Diff font size: %ld pt", Int(fontSize)))
-            }
-            Stepper(value: $tabWidth, in: 1...16) {
-                Text(L("Tab width: %ld spaces", tabWidth))
+            Section {
+                Picker(L("Font"), selection: $fontFamily) {
+                    Text(verbatim: "SF Mono").tag("")
+                    if !fontFamily.isEmpty && !families.contains(fontFamily) {
+                        Text(verbatim: fontFamily).tag(fontFamily)
+                    }
+                    ForEach(families, id: \.self) { Text(verbatim: $0).tag($0) }
+                }
+                Stepper(value: $fontSize, in: 9...24, step: 1) {
+                    Text(L("Diff font size: %ld pt", Int(fontSize)))
+                }
+                Stepper(value: $tabWidth, in: 1...16) {
+                    Text(L("Tab width: %ld spaces", tabWidth))
+                }
             }
         }
         .formStyle(.grouped)
+        .onAppear { if families.isEmpty { families = Self.monospacedFamilies() } }
     }
 }
 
@@ -244,6 +272,23 @@ struct DataSettings: View {
                 Button(L("Export All Reviews…")) { RootActions.exportAll(model) }
                     .disabled(model.repository == nil)
                 Button(L("Delete All Review Data…"), role: .destructive) { confirmDelete = true }
+            } footer: {
+                Text(L("Every comment, status and viewed mark in every repository will be removed. Backups are kept."))
+                    .foregroundStyle(.secondary)
+            }
+            Section {
+                LabeledContent(L("Review data is kept in")) {
+                    HStack {
+                        Text(verbatim: (model.dataDirectory.path as NSString).abbreviatingWithTildeInPath)
+                            .font(.caption.monospaced())
+                            .textSelection(.enabled)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                        Button(L("Show in Finder")) {
+                            NSWorkspace.shared.activateFileViewerSelecting([model.dataDirectory])
+                        }
+                    }
+                }
             }
         }
         .formStyle(.grouped)
@@ -277,7 +322,11 @@ struct DataSettings: View {
     }
 
     private func detail(_ b: BackupInfo) -> String {
-        guard let r = b.repositories, let c = b.comments else { return L("Can't be read") }
-        return L("%ld repositories, %ld comments", r, c)
+        let size = (try? b.url.resourceValues(forKeys: [.fileSizeKey]).fileSize)
+            .map { ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file) }
+        guard let r = b.repositories, let c = b.comments else {
+            return [L("Can't be read"), size].compactMap { $0 }.joined(separator: " · ")
+        }
+        return [L("%ld repositories, %ld comments", r, c), size].compactMap { $0 }.joined(separator: " · ")
     }
 }

@@ -4,7 +4,6 @@
 "%d comments" = "%d comments";
 "%d files" = "%d files";
 "%d/%d viewed" = "%d/%d viewed";
-"All" = "All";
 "Approve (⌥A)" = "Approve (⌥A)";
 "Approved" = "Approved";
 "Branch, tag or range (main..feature)" = "Branch, tag or range (main..feature)";
@@ -150,7 +149,6 @@
 "Show New Commits" = "Show New Commits";
 
 /* Commit search (M2-12) */
-"Search messages, authors and hashes" = "Search messages, authors and hashes";
 "Path" = "Path";
 "Show only commits that change this file or folder" = "Show only commits that change this file or folder";
 "Search Older Commits" = "Search Older Commits";
@@ -335,3 +333,20 @@
 "Unstaged (%d)" = "Unstaged (%d)";
 "Untracked (%d)" = "Untracked (%d)";
 "Working Tree" = "Working Tree";
+
+/* M2-17: toolbar search, path filter, command palette, Settings */
+"Filter by path" = "Filter by path";
+"All Statuses" = "All Statuses";
+"Found %ld in the last %ld commits" = "Found %ld in the last %ld commits";
+"Found %ld in all %ld commits" = "Found %ld in all %ld commits";
+"Show commits that change any file" = "Show commits that change any file";
+"Showing only commits that change %@" = "Showing only commits that change %@";
+"Search commits, authors and hashes" = "Search commits, authors and hashes";
+"Clear the search" = "Clear the search";
+"Search commit messages, authors and hashes (⌥⌘F)" = "Search commit messages, authors and hashes (⌥⌘F)";
+"↑ ↓ to choose · ↩ to run · esc to close · type : and a number to go to a line" = "↑ ↓ to choose · ↩ to run · esc to close · type : and a number to go to a line";
+"Increase contrast" = "Increase contrast";
+"Follows the system" = "Follows the system";
+"Turn it on in System Settings > Accessibility > Display; diff colours then keep 7:1." = "Turn it on in System Settings > Accessibility > Display; diff colours then keep 7:1.";
+"Font" = "Font";
+"Review data is kept in" = "Review data is kept in";

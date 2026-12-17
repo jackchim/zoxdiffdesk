@@ -4,7 +4,6 @@
 "%d comments" = "%d 条评论";
 "%d files" = "%d 个文件";
 "%d/%d viewed" = "已查看 %d/%d";
-"All" = "全部";
 "Approve (⌥A)" = "批准（⌥A）";
 "Approved" = "已批准";
 "Branch, tag or range (main..feature)" = "分支、标签或范围（main..feature）";
@@ -70,8 +69,8 @@
 "Show in Finder" = "在访达中显示";
 "Show only commits with this review status" = "只显示该审阅状态的提交";
 "Show or hide the file tree (⌥⌘B)" = "显示或隐藏文件树（⌥⌘B）";
-"Split" = "左右对比";
-"Split View" = "左右对比视图";
+"Split" = "并排";
+"Split View" = "并排视图";
 "Status" = "状态";
 "Tags" = "标签";
 "This commit changes no files." = "此提交没有改动任何文件。";
@@ -83,7 +82,7 @@
 "Trust Filters" = "信任过滤器";
 "Trust for This Session" = "仅本次会话信任";
 "Unified" = "统一";
-"Unified (⌘1) or split (⌘2) view" = "统一视图（⌘1）或左右对比视图（⌘2）";
+"Unified (⌘1) or split (⌘2) view" = "统一视图（⌘1）或并排视图（⌘2）";
 "Unified View" = "统一视图";
 "Unreviewed" = "未审阅";
 "Viewed" = "已查看";
@@ -98,7 +97,7 @@
 "Choose Range…" = "选择比较范围…";
 
 /* Review sessions (M2-03, M2-11) */
-"Review sessions need the review database." = "评审会话需要评审数据库。";
+"Review sessions need the review database." = "审阅会话需要审阅数据库。";
 "This repository can't compare branches." = "这个仓库无法比较分支。";
 "“%@” and “%@” share no history." = "“%@”和“%@”没有共同的历史。";
 "Can't show this range" = "无法显示这个范围";
@@ -106,25 +105,25 @@
 "Changes on %@ since it left %@" = "%1$@ 从 %2$@ 分出后的改动";
 "head %@" = "head %@";
 "merge base %@" = "合并基点 %@";
-"%@ has new commits since you last opened this review. Files that changed are no longer marked viewed." = "上次打开这次评审后，%@ 有了新提交。有变化的文件不再算作已看过。";
-"Review Sessions" = "评审会话";
-"New Range Review…" = "新建范围评审…";
-"Review every change on a branch since it left another, like a pull request" = "像拉取请求一样，评审一个分支从另一个分支分出后的全部改动";
+"%@ has new commits since you last opened this review. Files that changed are no longer marked viewed." = "上次打开这次审阅后，%@ 有了新提交。有变化的文件不再算作已看过。";
+"Review Sessions" = "审阅会话";
+"New Range Review…" = "新建范围审阅…";
+"Review every change on a branch since it left another, like a pull request" = "像拉取请求一样，审阅一个分支从另一个分支分出后的全部改动";
 "Delete Session" = "删除会话";
 "Unresolved Comments (%d)" = "未解决的评论（%d）";
 "Outdated" = "已过时";
 "The lines this comment was on changed; it is kept here." = "这条评论所在的行已经改变，评论保留在这里。";
-"New Range Review" = "新建范围评审";
+"New Range Review" = "新建范围审阅";
 "Shows the changes on the head branch since it left the base, as a pull request would." = "像拉取请求那样，显示 head 分支从 base 分出后的改动。";
 "Base" = "Base";
 "Head" = "Head";
-"Start Review" = "开始评审";
+"Start Review" = "开始审阅";
 
 /* Export and import (M2-15) */
-"Can't export or import reviews" = "无法导出或导入评审";
-"Imported %d reviews: %d comment threads with %d comments, and %d viewed files." = "导入了 %d 项评审：%d 个评论线程，共 %d 条评论，以及 %d 个已看过的文件。";
-"Open a commit or a review session first." = "请先打开一个提交或评审会话。";
-"Code review: %@" = "代码评审：%@";
+"Can't export or import reviews" = "无法导出或导入审阅";
+"Imported %d reviews: %d comment threads with %d comments, and %d viewed files." = "导入了 %d 项审阅：%d 个评论线程，共 %d 条评论，以及 %d 个已看过的文件。";
+"Open a commit or a review session first." = "请先打开一个提交或审阅会话。";
+"Code review: %@" = "代码审阅：%@";
 "Exported %@." = "导出于 %@。";
 "Status:" = "状态：";
 "Files viewed:" = "已看过的文件：";
@@ -133,24 +132,23 @@
 "Line %@" = "第 %@ 行";
 "old side" = "旧版本";
 "new side" = "新版本";
-"This file is not a ZoxDiffDesk review export, or it is damaged." = "这个文件不是 ZoxDiffDesk 的评审导出文件，或者已经损坏。";
+"This file is not a ZoxDiffDesk review export, or it is damaged." = "这个文件不是 ZoxDiffDesk 的审阅导出文件，或者已经损坏。";
 "This export uses format %d; this version of ZoxDiffDesk reads up to format %d. Update the app to import it." = "这个导出文件使用格式 %1$d，当前版本的 ZoxDiffDesk 最多只能读取格式 %2$d。请更新应用后再导入。";
 "This export uses format %d, which this version of ZoxDiffDesk no longer reads." = "这个导出文件使用格式 %d，当前版本的 ZoxDiffDesk 已经不再读取。";
-"Can't open this review" = "无法打开这次评审";
+"Can't open this review" = "无法打开这次审阅";
 "Import finished" = "导入完成";
 "Import" = "导入";
-"Choose a review export (.json) made by ZoxDiffDesk" = "选择 ZoxDiffDesk 导出的评审文件（.json）";
+"Choose a review export (.json) made by ZoxDiffDesk" = "选择 ZoxDiffDesk 导出的审阅文件（.json）";
 "Export as Markdown…" = "导出为 Markdown…";
 "Export as JSON…" = "导出为 JSON…";
-"Export All Reviews…" = "导出全部评审…";
-"Import Reviews…" = "导入评审…";
+"Export All Reviews…" = "导出全部审阅…";
+"Import Reviews…" = "导入审阅…";
 
 /* Auto refresh (M2-09) */
 "%@ has new commits." = "%@ 有新提交。";
 "Show New Commits" = "显示新提交";
 
 /* Commit search (M2-12) */
-"Search messages, authors and hashes" = "搜索提交信息、作者和哈希";
 "Path" = "路径";
 "Show only commits that change this file or folder" = "只显示改动了这个文件或文件夹的提交";
 "Search Older Commits" = "搜索更早的提交";
@@ -185,7 +183,7 @@
 "Type a line number in %@" = "输入 %@ 的行号";
 
 /* M2-16 settings */
-"%ld repositories, %ld comments" = "%ld 个仓库，%ld 条评论";
+"%ld repositories, %ld comments" = "%ld 个仓库 · %ld 条评论";
 "All review data was deleted." = "所有审阅数据已删除。";
 "Appearance" = "外观";
 "Author name" = "作者名";
@@ -252,7 +250,7 @@
 "The report has app, system and git versions, settings, logs and database row counts. It has no source code, commit messages or comments, and your home folder and email addresses are removed. Nothing is sent: you decide whether to send it." = "诊断包包含 App、系统和 git 的版本、设置、日志以及数据库各表的行数，不含源代码、提交信息和评论，用户主目录和邮箱地址已去除。App 不会发送任何内容，是否发送由你决定。";
 
 /* M2-23 error table */
-"%@ was moved or deleted. Its reviews are kept; choose its new folder to open it again." = "%@ 已被移动或删除。它的评审都还在；选择它的新位置即可重新打开。";
+"%@ was moved or deleted. Its reviews are kept; choose its new folder to open it again." = "%@ 已被移动或删除。它的审阅都还在；选择它的新位置即可重新打开。";
 "A different repository" = "这是另一个仓库";
 "Another git process is using this repository" = "另一个 git 进程正在使用这个仓库";
 "Apple's developer tools include git. Run this in Terminal and follow the prompts; Software Update keeps it current." = "Apple 的开发者工具自带 git。在终端运行下面的命令并按提示操作；之后由“软件更新”保持最新。";
@@ -273,9 +271,9 @@
 "Not found at %@" = "在 %@ 找不到";
 "Open Privacy Settings" = "打开隐私设置";
 "Restore a Backup…" = "恢复备份…";
-"Reviews are read-only until the review database is restored. What you wrote stays on screen but isn't saved." = "评审数据库恢复之前，评审是只读的。你写的内容会留在屏幕上，但不会保存。";
-"Reviews are shown read-only. Restore the most recent backup in Settings > Data." = "评审以只读方式显示。请在“设置 > 数据”中恢复最近的备份。";
-"Reviews were saved by a newer version" = "评审由更新版本的 ZoxDiffDesk 保存";
+"Reviews are read-only until the review database is restored. What you wrote stays on screen but isn't saved." = "审阅数据库恢复之前，审阅是只读的。你写的内容会留在屏幕上，但不会保存。";
+"Reviews are shown read-only. Restore the most recent backup in Settings > Data." = "审阅以只读方式显示。请在“设置 > 数据”中恢复最近的备份。";
+"Reviews were saved by a newer version" = "审阅由更新版本的 ZoxDiffDesk 保存";
 "Shallow clone: its parents aren't here, so it is shown as a root commit" = "浅克隆：它的父提交不在本地，所以按根提交显示";
 "Some objects aren't in this clone" = "部分对象不在这个克隆里";
 "Something went wrong" = "出了点问题";
@@ -283,8 +281,8 @@
 "The git that was found could not be started. Choose another one in Settings." = "找到的 git 无法启动。请在“设置”中选择另一个。";
 "The repository data is damaged" = "仓库数据已损坏";
 "The repository isn't there anymore" = "仓库已不在原位置";
-"The review database is busy. What you wrote stays here and is saved again shortly." = "评审数据库正忙。你写的内容会留在这里，稍后会再次保存。";
-"The review database is damaged" = "评审数据库已损坏";
+"The review database is busy. What you wrote stays here and is saved again shortly." = "审阅数据库正忙。你写的内容会留在这里，稍后会再次保存。";
+"The review database is damaged" = "审阅数据库已损坏";
 "This folder holds another repository, so it was opened as a new one. The moved one is still in the recent list." = "这个文件夹里是另一个仓库，所以按新仓库打开了。被移动的那个仍在最近列表中。";
 "This is a shallow clone. Run git fetch --unshallow in Terminal to get the rest." = "这是浅克隆。在终端运行 git fetch --unshallow 可获取其余历史。";
 "This is probably a partial clone. Run git fetch in Terminal to download them; ZoxDiffDesk never uses the network." = "这很可能是部分克隆。在终端运行 git fetch 下载它们；ZoxDiffDesk 不会联网。";
@@ -335,3 +333,20 @@
 "Unstaged (%d)" = "未暂存（%d）";
 "Untracked (%d)" = "未跟踪（%d）";
 "Working Tree" = "工作区";
+
+/* M2-17: toolbar search, path filter, command palette, Settings */
+"Filter by path" = "按路径筛选";
+"All Statuses" = "全部状态";
+"Found %ld in the last %ld commits" = "已在最近 %2$ld 个提交中找到 %1$ld 个";
+"Found %ld in all %ld commits" = "已在全部 %2$ld 个提交中找到 %1$ld 个";
+"Show commits that change any file" = "显示改动任何文件的提交";
+"Showing only commits that change %@" = "只显示改动了 %@ 的提交";
+"Search commits, authors and hashes" = "搜索提交、作者、OID";
+"Clear the search" = "清除搜索";
+"Search commit messages, authors and hashes (⌥⌘F)" = "搜索提交信息、作者和哈希（⌥⌘F）";
+"↑ ↓ to choose · ↩ to run · esc to close · type : and a number to go to a line" = "↑ ↓ 选择 · ↩ 运行 · esc 关闭 · 输入 : 加行号跳转到行";
+"Increase contrast" = "增强对比度";
+"Follows the system" = "跟随系统";
+"Turn it on in System Settings > Accessibility > Display; diff colours then keep 7:1." = "在“系统设置 > 辅助功能 > 显示”中打开，差异颜色的对比度 ≥7:1。";
+"Font" = "字体";
+"Review data is kept in" = "审阅数据保存在";

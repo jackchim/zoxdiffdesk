@@ -56,6 +56,10 @@ final class LineRowView: NSView {
     /// Colour for the empty half of a split row and the column separator.
     var emptyFill: NSColor = .clear
     var separator: NSColor = .separatorColor
+    /// Find highlights, already drawn over the background (opaque).
+    var findMatch: NSColor = .findHighlightColor
+    var findCurrent: NSColor = .findHighlightColor
+    var findOutline: NSColor = .systemOrange
     /// Called with (side, line, shift held) when the gutter is clicked.
     var onGutterClick: ((DiffSide, Int, Bool) -> Void)?
 
@@ -108,14 +112,19 @@ final class LineRowView: NSView {
             for e in text.emphasis {
                 NSRect(x: x + e.lowerBound, y: 1, width: e.upperBound - e.lowerBound, height: rect.height - 2).fill()
             }
-            // Find hits (M2-13) in the system's find colours, the current one stronger.
-            NSColor.systemYellow.withAlphaComponent(0.35).setFill()
+            // Find hits (M2-13): every match tinted, the current one stronger and outlined.
+            findMatch.setFill()
             for e in text.found where e != text.currentFound {
-                NSRect(x: x + e.lowerBound, y: 1, width: e.upperBound - e.lowerBound, height: rect.height - 2).fill()
+                NSRect(x: x + e.lowerBound - 1, y: 1, width: e.upperBound - e.lowerBound + 2, height: rect.height - 2).fill()
             }
             if let e = text.currentFound {
-                NSColor.findHighlightColor.setFill()
-                NSRect(x: x + e.lowerBound, y: 1, width: e.upperBound - e.lowerBound, height: rect.height - 2).fill()
+                let r = NSRect(x: x + e.lowerBound - 1, y: 1, width: e.upperBound - e.lowerBound + 2, height: rect.height - 2)
+                let path = NSBezierPath(roundedRect: r.insetBy(dx: 0.5, dy: 0.5), xRadius: 2, yRadius: 2)
+                findCurrent.setFill()
+                path.fill()
+                findOutline.setStroke()
+                path.lineWidth = 1
+                path.stroke()
             }
             drawLine(text.line, x: x, ctx: ctx)
         }

@@ -135,7 +135,7 @@ public struct DiffTableView: NSViewRepresentable {
             let now = currentAppearance(table)
             let appearanceChanged = now != appearance
             appearance = now
-            if force || version != self.version || metrics.fontSize != self.metrics.fontSize || metrics.tabWidth != self.metrics.tabWidth || appearanceChanged {
+            if force || version != self.version || metrics.fontSize != self.metrics.fontSize || metrics.tabWidth != self.metrics.tabWidth || metrics.fontFamily != self.metrics.fontFamily || appearanceChanged {
                 self.version = version
                 self.decorationsVersion = decorationsVersion
                 self.metrics = metrics
@@ -287,6 +287,10 @@ public struct DiffTableView: NSViewRepresentable {
             let p = palette
             v.emptyFill = p.gutterBackground.over(p.background).nsColor
             v.separator = p.separator.nsColor
+            let find = FindPalette.palette(appearance)
+            v.findMatch = find.match.over(p.background).nsColor
+            v.findCurrent = find.current.over(p.background).nsColor
+            v.findOutline = find.outline.nsColor
             v.onGutterClick = { [weak self, weak v] side, line, shift in
                 guard let v else { return }
                 self?.gutterClicked(view: v, side: side, line: line, shift: shift)

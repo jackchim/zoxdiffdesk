@@ -51,7 +51,19 @@ public struct RootView: View {
             Text(model.errorMessage ?? "")
         }
         .sheet(isPresented: $model.gitSetupShown) { GitSetupSheet(model: model) }
-        .sheet(isPresented: $model.paletteShown) { CommandPaletteView(model: model) }
+        .overlay(alignment: .top) {
+            if model.paletteShown {
+                ZStack(alignment: .top) {
+                    // A click outside the palette closes it, as Esc does.
+                    Color.black.opacity(0.001)
+                        .contentShape(Rectangle())
+                        .onTapGesture { model.paletteShown = false }
+                    CommandPaletteView(model: model)
+                        .id(model.paletteQuery)
+                        .padding(.top, 56)
+                }
+            }
+        }
         .sheet(item: $model.diagnosticReport) { DiagnosticReportSheet(report: $0) }
         .alert(model.noticeTitle ?? L("Import finished"), isPresented: noticeShown) {
             Button(L("OK")) { model.dismissNotice() }
@@ -91,6 +103,9 @@ public struct RootView: View {
         ToolbarItem {
             Toggle(isOn: $model.showFileTree) { Label(L("File Tree"), systemImage: "sidebar.squares.left") }
                 .help(L("Show or hide the file tree (⌥⌘B)"))
+        }
+        ToolbarItem(placement: .primaryAction) {
+            CommitSearchField(model: model)
         }
         if let mode = model.repository?.mode, mode != .normal {
             ToolbarItem {
@@ -475,35 +490,16 @@ struct CommitListView: View {
     @State private var revisionText = ""
     @State private var pathText = ""
     @FocusState private var revisionFocused: Bool
-    @FocusState private var searchFocused: Bool
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 6) {
-                TextField(L("Branch, tag or range (main..feature)"), text: $revisionText)
-                    .textFieldStyle(.roundedBorder)
-                    .focused($revisionFocused)
-                    .onSubmit { Task { await model.show(revision: revisionText) } }
-                Picker(L("Status"), selection: $model.statusFilter) {
-                    Text(L("All")).tag(ReviewStatus?.none)
-                    ForEach(ReviewStatus.allCases, id: \.self) { s in Text(StatusBadge.title(s)).tag(Optional(s)) }
-                }
-                .labelsHidden()
-                .fixedSize()
-                .help(L("Show only commits with this review status"))
-            }
-            .padding([.horizontal, .top], 8)
-            HStack(spacing: 6) {
-                TextField(L("Search messages, authors and hashes"), text: $model.searchText)
-                    .textFieldStyle(.roundedBorder)
-                    .focused($searchFocused)
-                TextField(L("Path"), text: $pathText)
-                    .textFieldStyle(.roundedBorder)
-                    .frame(maxWidth: 140)
-                    .onSubmit { Task { await model.show(path: pathText) } }
-                    .help(L("Show only commits that change this file or folder"))
-            }
-            .padding(8)
+            TextField(L("Branch, tag or range (main..feature)"), text: $revisionText)
+                .textFieldStyle(.roundedBorder)
+                .focused($revisionFocused)
+                .onSubmit { Task { await model.show(revision: revisionText) } }
+                .padding([.horizontal, .top], 8)
+            filters
+                .padding(8)
             Divider()
             if model.repository == nil {
                 ContentUnavailableView {
@@ -514,19 +510,22 @@ struct CommitListView: View {
                     Button(L("Open Repository…")) { RootActions.openPanel(model) }
                 }
             } else {
+                let visible = model.visibleCommits
+                let query = CommitSearch.Query(model.searchText)
                 List(selection: $model.selection) {
-                    ForEach(model.visibleCommits) { c in
-                        CommitRow(commit: c, status: model.status(of: c), shallowEdge: model.shallowBoundary.contains(c.oid)).tag(c.oid)
+                    ForEach(visible) { c in
+                        CommitRow(commit: c, status: model.status(of: c), shallowEdge: model.shallowBoundary.contains(c.oid),
+                                  query: query).tag(c.oid)
                             .onAppear { if c.oid == model.commits.last?.oid { Task { await model.loadMore() } } }
                     }
                     if model.loadingMore {
                         ProgressView().frame(maxWidth: .infinity)
-                    } else if model.hasMore, !model.searchText.isEmpty || model.statusFilter != nil {
-                        Button(L("Search Older Commits")) { Task { await model.loadMore() } }
-                            .frame(maxWidth: .infinity)
                     }
                 }
                 .listStyle(.inset)
+                if !model.searchText.isEmpty || model.statusFilter != nil {
+                    searchFooter(found: visible.count)
+                }
                 .overlay {
                     if model.visibleCommits.isEmpty && !model.loadingMore {
                         if model.searchText.isEmpty {
@@ -540,8 +539,102 @@ struct CommitListView: View {
         }
         .onChange(of: model.revision) { _, r in revisionText = r == "HEAD" ? "" : r }
         .onChange(of: model.pathFilter) { _, p in pathText = p }
-        .onReceive(NotificationCenter.default.publisher(for: .zddFocusSearch)) { _ in searchFocused = true }
         .onReceive(NotificationCenter.default.publisher(for: .zddFocusRevision)) { _ in revisionFocused = true }
+    }
+}
+
+extension CommitListView {
+    /// The path filter, as a field or, once set, a removable token; and the status filter.
+    @ViewBuilder var filters: some View {
+        HStack(spacing: 6) {
+            if model.pathFilter.isEmpty {
+                TextField(L("Filter by path"), text: $pathText)
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit { Task { await model.show(path: pathText) } }
+                    .help(L("Show only commits that change this file or folder"))
+            } else {
+                PathToken(path: model.pathFilter) { Task { await model.show(path: "") } }
+                Spacer(minLength: 4)
+            }
+            Picker(L("Status"), selection: $model.statusFilter) {
+                Text(L("All Statuses")).tag(ReviewStatus?.none)
+                ForEach(ReviewStatus.allCases, id: \.self) { s in Text(StatusBadge.title(s)).tag(Optional(s)) }
+            }
+            .labelsHidden()
+            .fixedSize()
+            .help(L("Show only commits with this review status"))
+        }
+    }
+
+    /// How many of the loaded commits match, and a button that loads older ones.
+    func searchFooter(found: Int) -> some View {
+        VStack(spacing: 6) {
+            Divider()
+            Text(model.hasMore ? L("Found %ld in the last %ld commits", found, model.commits.count)
+                               : L("Found %ld in all %ld commits", found, model.commits.count))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            if model.hasMore {
+                Button(L("Search Older Commits")) { Task { await model.loadMore() } }
+                    .disabled(model.loadingMore)
+            }
+        }
+        .padding(.bottom, 8)
+    }
+}
+
+/// The path filter above the commit list; the cross removes it.
+struct PathToken: View {
+    let path: String
+    let remove: () -> Void
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "folder").foregroundStyle(Color.accentColor)
+            Text(L("Path")).font(.caption)
+            Text(verbatim: path).font(.caption.monospaced()).lineLimit(1).truncationMode(.middle)
+            Button(action: remove) { Image(systemName: "xmark").font(.caption2.weight(.semibold)) }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+                .help(L("Show commits that change any file"))
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3)
+        .background(Capsule().fill(Color.accentColor.opacity(0.13)))
+        .help(L("Showing only commits that change %@", path))
+    }
+}
+
+/// The commit search field in the toolbar (M2-17 mockup); ⌥⌘F focuses it.
+struct CommitSearchField: View {
+    @Bindable var model: RepositoryModel
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            TextField(L("Search commits, authors and hashes"), text: $model.searchText)
+                .textFieldStyle(.plain)
+                .focused($focused)
+                .onExitCommand { model.searchText = ""; focused = false }
+            if model.searchText.isEmpty {
+                Text(verbatim: "⌥⌘F").font(.caption).foregroundStyle(.tertiary)
+            } else {
+                Button { model.searchText = "" } label: { Image(systemName: "xmark.circle.fill") }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                    .help(L("Clear the search"))
+            }
+        }
+        .padding(.horizontal, 7)
+        .padding(.vertical, 4)
+        .frame(width: 260)
+        .background(RoundedRectangle(cornerRadius: 6).fill(Color(nsColor: .controlBackgroundColor)))
+        .overlay(RoundedRectangle(cornerRadius: 6)
+            .strokeBorder(focused ? Color.accentColor.opacity(0.6) : Color(nsColor: .separatorColor), lineWidth: focused ? 2 : 1))
+        .disabled(model.repository == nil)
+        .help(L("Search commit messages, authors and hashes (⌥⌘F)"))
+        .onReceive(NotificationCenter.default.publisher(for: .zddFocusSearch)) { _ in focused = true }
     }
 }
 
@@ -557,11 +650,39 @@ struct CommitRow: View {
     let status: ReviewStatus
     /// The last commit of a shallow clone (§4.8).
     var shallowEdge = false
+    /// The commit search; its words are bold in the subject.
+    var query = CommitSearch.Query("")
+
+    /// `text` with every case-insensitive occurrence of each word in bold.
+    static func emphasised(_ text: String, words: [String]) -> AttributedString {
+        var ranges: [Range<String.Index>] = []
+        for w in words where !w.isEmpty {
+            var from = text.startIndex
+            while from < text.endIndex, let r = text.range(of: w, options: .caseInsensitive, range: from..<text.endIndex) {
+                ranges.append(r)
+                from = r.upperBound
+            }
+        }
+        ranges.sort { $0.lowerBound < $1.lowerBound }
+        var out = AttributedString(), at = text.startIndex
+        for r in ranges {
+            let start = max(r.lowerBound, at)
+            guard start < r.upperBound else { continue }
+            out += AttributedString(String(text[at..<start]))
+            var bold = AttributedString(String(text[start..<r.upperBound]))
+            bold.inlinePresentationIntent = .stronglyEmphasized
+            out += bold
+            at = r.upperBound
+        }
+        out += AttributedString(String(text[at...]))
+        return out
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 6) {
-                Text(commit.subject).lineLimit(1)
+                Text(query.isEmpty ? AttributedString(commit.subject) : Self.emphasised(commit.subject, words: query.words))
+                    .lineLimit(1)
                 Spacer(minLength: 4)
                 if status != .unreviewed { StatusBadge(status: status) }
             }

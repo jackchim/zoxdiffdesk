@@ -46,7 +46,7 @@ extension RepositoryModel {
         SettingsKey.gitPath, SettingsKey.diffAlgorithm, SettingsKey.renameThreshold,
         SettingsKey.showWhitespaceChanges, SettingsKey.autoStatus, SettingsKey.checkForUpdates,
         SettingsKey.sendCrashReports, SettingsKey.version, PreferenceKey.layout, PreferenceKey.showFileTree,
-        PreferenceKey.fontSize,
+        PreferenceKey.fontSize, PreferenceKey.fontFamily,
     ]
 
     /// Writes a diagnostic report under `Application Support/ZoxDiffDesk/Diagnostics/` and
