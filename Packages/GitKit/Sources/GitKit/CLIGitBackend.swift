@@ -75,6 +75,17 @@ public struct CLIGitBackend: GitBackend {
         return a
     }
 
+    /// `--numstat -z` with the same pair, renames and algorithm as `diffTreeArguments`; the
+    /// counts must agree with the parsed patch (M1-04) and feed the file tree (M1-13).
+    public static func numstatArguments(from parent: ObjectID?, to commit: ObjectID, options o: DiffOptions) -> [String] {
+        var a = ["diff-tree", "--numstat", "-z", "--no-commit-id", "--no-ext-diff", "--no-textconv",
+                 "-M\(o.renameThreshold)%", "--diff-algorithm=\(o.algorithm.rawValue)"]
+        if o.ignoreWhitespace { a.append("-w") }
+        if let p = parent { a += [p.hex, commit.hex] } else { a += ["--root", commit.hex] }
+        a.append("--")
+        return a
+    }
+
     public static func worktreeArguments(staged: Bool, options o: DiffOptions) -> [String] {
         var a = staged
             ? ["diff-index", "--cached", "-p", "--raw", "-z", "--full-index", "--no-ext-diff", "--no-textconv",
