@@ -73,7 +73,7 @@ struct HealthTests {
             _ = try await s.repository(identity: "r", displayName: "r", path: nil)
         }
         let q = try DatabaseQueue(path: newer.path)
-        try q.write { try $0.execute(sql: "INSERT INTO grdb_migrations (identifier) VALUES ('v99-from-the-future')") }
+        try await q.write { try $0.execute(sql: "INSERT INTO grdb_migrations (identifier) VALUES ('v99-from-the-future')") }
         try q.close()
         #expect(ReviewStore.inspect(newer) == .newer(unknown: ["v99-from-the-future"]))
     }
