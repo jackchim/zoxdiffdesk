@@ -45,9 +45,11 @@ public struct TextDecoding: Sendable {
     public func detect(_ bytes: some Collection<UInt8>, attribute: String? = nil,
                        override: String.Encoding? = nil) -> DetectedEncoding {
         if let override { return DetectedEncoding(encoding: override, source: .manual) }
-        if let a = attribute, let enc = Self.encoding(ianaName: a) {
-            let valid = Self.isValidUTF8(bytes)
-            return DetectedEncoding(encoding: valid ? .utf8 : enc, source: .attribute)
+        if let a = attribute {
+            // git keeps such files as UTF-8, so valid UTF-8 needs no lookup of the attribute's
+            // own encoding (which some platforms, e.g. Linux Foundation for GB18030, lack).
+            if Self.isValidUTF8(bytes) { return DetectedEncoding(encoding: .utf8, source: .attribute) }
+            if let enc = Self.encoding(ianaName: a) { return DetectedEncoding(encoding: enc, source: .attribute) }
         }
         let head = Array(bytes.prefix(3))
         if head.starts(with: [0xEF, 0xBB, 0xBF]) { return DetectedEncoding(encoding: .utf8, source: .bom, bomLength: 3) }
