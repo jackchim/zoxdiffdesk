@@ -15,11 +15,12 @@ concurrency:
 
 jobs:
   golden:
-    name: Golden corpus (reproducible, reference reader)
+    name: Golden corpus and design specimens
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - run: ci/check-golden.sh
+      - run: ci/check-design.sh
 
   linux:
     name: Linux · swift test + zdd-bench
@@ -54,6 +55,10 @@ jobs:
         run: swift test --skip-build --parallel
       - name: Build app (unsigned)
         run: ci/build-app.sh
+      - name: Build and test prototypes (M0-05/06)
+        run: ci/prototypes.sh
+      - name: Sandbox experiment (M0-07)
+        run: ci/sandbox-experiment.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:

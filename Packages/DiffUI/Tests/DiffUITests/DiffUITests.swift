@@ -16,11 +16,12 @@ struct DiffUITests {
 
     @Test func paletteHex() {
         #expect(DiffPalette.light.background.hex == "#FFFFFF")
-        #expect(DiffPalette.dark.selection.hex == "#3A8DFF44")
+        #expect(DiffPalette.dark.selection.hex == "#388BFD4D")
+        #expect(RGBA(0x2EA04326).over(RGBA(0x000000FF)).hex == "#07180A")
         // Text must stay readable on every line background (WCAG AA, 4.5:1).
         for p in [DiffPalette.light, DiffPalette.dark] {
             for bg in [p.background, p.additionBackground, p.deletionBackground, p.hunkHeaderBackground] {
-                #expect(contrast(p.text, bg) >= 4.5)
+                #expect(contrast(p.text, bg.over(p.background)) >= 4.5)
             }
         }
     }

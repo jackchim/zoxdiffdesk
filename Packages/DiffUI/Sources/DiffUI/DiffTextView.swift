@@ -93,11 +93,12 @@ public struct DiffTableView: NSViewRepresentable {
                 let n = DiffRowView(); n.identifier = .init("row"); return n
             }()
             let p = DiffPalette.palette(for: tableView.effectiveAppearance)
+            func solid(_ c: RGBA) -> NSColor { c.over(p.background).nsColor }
             v.metrics = metrics
             v.textColor = p.text.nsColor
             v.numberColor = p.secondaryText.nsColor
             v.oldNumber = ""; v.newNumber = ""
-            v.gutterFill = p.gutterBackground.nsColor
+            v.gutterFill = solid(p.gutterBackground)
             v.fill = p.background.nsColor
             var text = ""
             var color = p.text.nsColor
@@ -105,7 +106,7 @@ public struct DiffTableView: NSViewRepresentable {
             case .fileHeader(let f):
                 let file = files[f]
                 text = (file.newPath ?? file.oldPath)?.description ?? "?"
-                v.fill = p.fileHeaderBackground.nsColor; v.gutterFill = v.fill
+                v.fill = solid(p.fileHeaderBackground); v.gutterFill = v.fill
             case .note(let f):
                 text = files[f].isBinary ? "Binary file" : "No content changes"
                 color = p.secondaryText.nsColor
@@ -113,7 +114,7 @@ public struct DiffTableView: NSViewRepresentable {
                 let hunk = files[f].hunks[h]
                 text = "@@ -\(hunk.oldStart),\(hunk.oldCount) +\(hunk.newStart),\(hunk.newCount) @@"
                     + String(decoding: files[f].storage[hunk.sectionRange], as: UTF8.self)
-                v.fill = p.hunkHeaderBackground.nsColor; v.gutterFill = v.fill
+                v.fill = solid(p.hunkHeaderBackground); v.gutterFill = v.fill
                 color = p.hunkHeaderText.nsColor
             case .line(let f, let h, let l):
                 let line = files[f].hunks[h].lines[l]
@@ -122,8 +123,8 @@ public struct DiffTableView: NSViewRepresentable {
                 let prefix = Character(Unicode.Scalar(line.kind.rawValue))
                 text = String(prefix) + String(decoding: files[f].text(of: line), as: UTF8.self)
                 switch line.kind {
-                case .addition: v.fill = p.additionBackground.nsColor; v.gutterFill = p.additionGutter.nsColor
-                case .deletion: v.fill = p.deletionBackground.nsColor; v.gutterFill = p.deletionGutter.nsColor
+                case .addition: v.fill = solid(p.additionBackground); v.gutterFill = solid(p.additionGutter)
+                case .deletion: v.fill = solid(p.deletionBackground); v.gutterFill = solid(p.deletionGutter)
                 case .context: break
                 }
             }
