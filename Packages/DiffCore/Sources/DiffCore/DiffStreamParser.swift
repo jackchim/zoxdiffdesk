@@ -164,6 +164,13 @@ public struct DiffStreamParser: Sendable {
     // MARK: - Patch text
 
     private mutating func patchLine(_ line: ArraySlice<UInt8>) throws {
+        // A conflicted path has a raw record but no patch block: `diff-index` and `diff-files -0`
+        // print "* Unmerged path <path>" in its place (M2-05). The raw record becomes a file of
+        // its own, like any raw record without a block.
+        if line.starts(with: Self.unmergedPath), !isInHunk {
+            try closeCurrent()
+            return
+        }
         if case .header = state, line.starts(with: Self.diffGit) {
             try closeCurrent()
             additions = 0; deletions = 0; lineCount = 0
@@ -219,6 +226,11 @@ public struct DiffStreamParser: Sendable {
         f.storage.append(contentsOf: line)
         f.storage.append(10)
         return start..<(start + line.count)
+    }
+
+    private var isInHunk: Bool {
+        if case .hunk = state { return true }
+        return false
     }
 
     private mutating func addLine(_ kind: DiffLine.Kind, old: Int?, new: Int?, _ range: Range<Int>) {
@@ -321,6 +333,7 @@ public struct DiffStreamParser: Sendable {
     static let diffGit = Array("diff --git ".utf8)
     static let hunkMark = Array("@@ ".utf8)
     static let binaryFiles = Array("Binary files ".utf8)
+    static let unmergedPath = Array("* Unmerged path ".utf8)
 }
 
 /// git's C-style path quoting (quote.c, `quote_c_style`) with `core.quotePath=false`.

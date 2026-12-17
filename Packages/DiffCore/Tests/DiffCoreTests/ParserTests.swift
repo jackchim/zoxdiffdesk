@@ -178,4 +178,26 @@ struct TextDecodingTests {
         #expect(TextDecoding.defaultCandidates(for: "ja-JP") == [.shiftJIS])
         #expect(TextDecoding.defaultCandidates(for: "en-US").isEmpty)
     }
+
+    /// M2-05: a conflicted path in `diff-index --cached` or `diff-files -0` output is a raw
+    /// record with "* Unmerged path" in place of a patch block.
+    @Test func unmergedPathHasNoPatchBlock() throws {
+        let z = String(repeating: "0", count: 40)
+        let a = String(repeating: "a", count: 40), b = String(repeating: "b", count: 40)
+        let text = ":000000 100644 \(z) \(z) U\0c.txt\0:100644 100644 \(a) \(b) M\0d.txt\0\0"
+            + "* Unmerged path c.txt\ndiff --git a/d.txt b/d.txt\nindex \(a)..\(b) 100644\n--- a/d.txt\n+++ b/d.txt\n"
+            + "@@ -1 +1 @@\n-x\n+y\n"
+        let r = try DiffStreamParser.parse(Array(text.utf8))
+        #expect(r.files.count == 2)
+        let conflicted = try #require(r.files.first { $0.status == .unmerged })
+        #expect(conflicted.newPath == GitPath("c.txt"))
+        #expect(conflicted.gitHeaderRange == nil && conflicted.storage.isEmpty)
+        let changed = try #require(r.files.first { $0.status == .modified })
+        #expect(changed.additions == 1 && changed.deletions == 1)
+        // Only a conflict, as `diff-index --cached HEAD` prints it during a merge.
+        let alone = try DiffStreamParser.parse(Array(":100644 000000 \(a) \(z) U\0c.txt\0\0* Unmerged path c.txt\n".utf8))
+        #expect(alone.files.map(\.status) == [.unmerged])
+        let once = DiffSerializer.serialize(r)
+        #expect(DiffSerializer.serialize(try DiffStreamParser.parse(once)) == once)
+    }
 }

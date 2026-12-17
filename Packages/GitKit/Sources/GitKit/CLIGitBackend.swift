@@ -86,11 +86,13 @@ public struct CLIGitBackend: GitBackend {
         return a
     }
 
+    /// `diff-index --cached HEAD` (staged) or `diff-files` (not staged). `-0` lists a conflicted
+    /// path as unmerged, with no patch, instead of a combined diff the parser does not read.
     public static func worktreeArguments(staged: Bool, options o: DiffOptions) -> [String] {
         var a = staged
             ? ["diff-index", "--cached", "-p", "--raw", "-z", "--full-index", "--no-ext-diff", "--no-textconv",
                "-M\(o.renameThreshold)%"]
-            : ["diff-files", "-p", "--raw", "-z", "--full-index", "--no-ext-diff", "--no-textconv"]
+            : ["diff-files", "-0", "-p", "--raw", "-z", "--full-index", "--no-ext-diff", "--no-textconv"]
         a += ["--diff-algorithm=\(o.algorithm.rawValue)", "-U\(o.context)"]
         if o.ignoreWhitespace { a.append("-w") }
         if staged { a.append("HEAD") }
@@ -104,8 +106,36 @@ public struct CLIGitBackend: GitBackend {
     }
 
     public func worktreeDiff(staged: Bool, options: DiffOptions = DiffOptions()) -> AsyncThrowingStream<FileDiff, any Error> {
-        parsedStream(Self.worktreeArguments(staged: staged, options: options),
-                     deferring: options.deferLargeBodies ? .standard : nil)
+        let stream = parsedStream(Self.worktreeArguments(staged: staged, options: options),
+                                  deferring: options.deferLargeBodies ? .standard : nil)
+        // Under -w a file with only whitespace changes also comes without a patch; keep those.
+        guard !staged, !options.ignoreWhitespace else { return stream }
+        return Self.filtered(stream) { !Self.isStatOnly($0) }
+    }
+
+    /// `diff-files` lists a file whose stat data in the index is stale but whose content and
+    /// mode are unchanged as a raw record with no patch: after `touch`, or after an index entry
+    /// was written without stat data (staging, M2-05). `git status` refreshes these away; the
+    /// app never writes the index to do that, so it leaves them out instead.
+    static func isStatOnly(_ f: FileDiff) -> Bool {
+        guard f.gitHeaderRange == nil, let raw = f.raw else { return false }
+        return raw.status == .modified && raw.oldMode == raw.newMode
+    }
+
+    /// The files of `stream` that `keep` accepts. Cancelling the result cancels `stream`.
+    static func filtered(_ stream: AsyncThrowingStream<FileDiff, any Error>,
+                         keep: @escaping @Sendable (FileDiff) -> Bool) -> AsyncThrowingStream<FileDiff, any Error> {
+        let (out, cont) = AsyncThrowingStream<FileDiff, any Error>.makeStream()
+        let task = Task {
+            do {
+                for try await f in stream where keep(f) { cont.yield(f) }
+                cont.finish()
+            } catch {
+                cont.finish(throwing: error)
+            }
+        }
+        cont.onTermination = { @Sendable _ in task.cancel() }
+        return out
     }
 
     /// Feeds git's stdout to the parser chunk by chunk; files are yielded as soon as they are
