@@ -89,8 +89,11 @@ struct AutoRefreshTests {
     }
 
     /// US-10 with the real file watcher: a commit made outside the app is listed in 500 ms.
-    /// CI fails only past twice the target, as agreed for performance gates.
-    @Test func testACommitInTheTerminalIsListedQuickly() async throws {
+    /// CI fails only past twice the target, as agreed for performance gates. Beside the other
+    /// suites it measured the runner's load (1.4 s once, 0.6 s another time), so CI runs it alone,
+    /// as it does `FirstScreenTests`.
+    @Test(.disabled(if: ProcessInfo.processInfo.environment["ZDD_TIMINGS"] == "alone", "run by itself in a later CI step"))
+    func testACommitInTheTerminalIsListedQuickly() async throws {
         let repo = try Self.makeRepo()
         let launch = try Launch(env: try AppEnvironment(), watch: true)
         _ = try await launch.open(repo.url)
