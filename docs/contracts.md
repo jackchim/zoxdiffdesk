@@ -95,6 +95,11 @@ SQLite（GRDB 7，WAL 模式，外键开启），迁移 `v1` 的建表语句与�
 | `addThread(_:repo:)`、`threads(repo:commit:)`、`observeThreads(repo:commit:)` | 评论线程；`observe…` 在数据变化时推送新列表 |
 | `comments(thread:)`、`addComment`、`editComment`、`deleteComment` | 评论；删掉线程的最后一条评论时线程一起删除 |
 | `setResolved(_:thread:)` | 标记线程已解决 |
+| `setEncoding(_:repo:path:)`、`encodings(repo:)` | 迁移 v2：每个文件手动选的编码，按仓库加路径记录，所有提交通用 |
+
+**迁移 v2（2026-12-17 05:23 UTC 负责人批准）**：新增 `file_encoding` 表（`repo_id`、`path`、`encoding`、`updated_at`，
+`(repo_id, path)` 唯一，删除仓库时级联删除），用来保存 M1-27 的单文件编码选择（规划 §6.2）。`encoding` 存
+`TextDecoding.choices` 的标识，比如 `GB18030`。v1 的五张表不变，旧数据库打开时自动升级。
 
 本期只实现单提交审阅的线程；表里已有区间审阅需要的 `base_oid`、`head_oid` 列，接口在 M2 补上，不用改表。
 

@@ -35,4 +35,16 @@ struct DiffUITests {
         let (x, y) = (lum(a), lum(b))
         return (max(x, y) + 0.05) / (min(x, y) + 0.05)
     }
+
+    @Test func syntaxPalette() {
+        #expect(SyntaxPalette.light.color(for: .keyword)?.hex == "#A40E26")
+        #expect(SyntaxPalette.dark.color(for: .string)?.hex == "#A5D6FF")
+        #expect(SyntaxPalette.light.color(for: .plain) == nil)
+        #expect(SyntaxPalette.dark.color(for: .punctuation) == nil)
+        // Every coloured token has an opaque colour in both appearances.
+        for token in TokenKind.allCases {
+            if let c = SyntaxPalette.light.color(for: token) { #expect(c.alpha == 1) }
+            #expect((SyntaxPalette.light.color(for: token) == nil) == (SyntaxPalette.dark.color(for: token) == nil))
+        }
+    }
 }

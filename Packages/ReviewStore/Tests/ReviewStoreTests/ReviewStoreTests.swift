@@ -2,6 +2,7 @@ import Foundation
 import Testing
 import DiffCore
 import ReviewStore
+import GRDB
 
 private func oid(_ c: Character) -> ObjectID { ObjectID(hex: String(repeating: c, count: 40))! }
 
@@ -13,22 +14,22 @@ private final class Clock: @unchecked Sendable {
 }
 
 struct ReviewStoreTests {
-    @Test func migratesToV1OnDisk() async throws {
+    @Test func migratesOnDisk() async throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("zdd-store-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: dir) }
         let url = dir.appendingPathComponent("review.sqlite")
         do {
             let store = try ReviewStore(url: url)
-            #expect(try await store.appliedMigrations() == ["v1"])
+            #expect(try await store.appliedMigrations() == ["v1", "v2"])
             let repo = try await store.repository(identity: "abc", displayName: "demo", path: "/tmp/demo")
             try await store.setStatus(.approved, repo: repo, commit: oid("a"))
         }
         // Reopening keeps the data and does not migrate again.
         let again = try ReviewStore(url: url)
-        #expect(try await again.appliedMigrations() == ["v1"])
+        #expect(try await again.appliedMigrations() == ["v1", "v2"])
         let repo = try await again.repository(identity: "abc", displayName: "demo", path: "/tmp/demo")
         #expect(try await again.status(repo: repo, commit: oid("a")) == .approved)
-        #expect(ReviewStoreSchema.version == 1)
+        #expect(ReviewStoreSchema.version == 2)
     }
 
     @Test func repositoryIsKeyedByIdentity() async throws {
@@ -124,5 +125,38 @@ struct ReviewStoreTests {
                                                 anchorHash: "h", body: "b", author: "a"), repo: repo)
         let next = try await it.next()
         #expect(next?.map(\.path) == ["p"])
+    }
+
+    @Test func encodingChoicePerFile() async throws {
+        let store = try ReviewStore(inMemory: Clock().next)
+        let repo = try await store.repository(identity: "enc", displayName: "enc", path: nil)
+        try await store.setEncoding("GB18030", repo: repo, path: "docs/说明.txt")
+        try await store.setEncoding("Big5", repo: repo, path: "a.txt")
+        try await store.setEncoding("Shift_JIS", repo: repo, path: "a.txt")
+        #expect(try await store.encodings(repo: repo) == ["docs/说明.txt": "GB18030", "a.txt": "Shift_JIS"])
+        try await store.setEncoding(nil, repo: repo, path: "a.txt")
+        #expect(try await store.encodings(repo: repo) == ["docs/说明.txt": "GB18030"])
+        try await store.deleteRepository(repo)
+        let again = try await store.repository(identity: "enc", displayName: "enc", path: nil)
+        #expect(try await store.encodings(repo: again).isEmpty)
+    }
+
+    @Test func v1DatabaseUpgradesToV2() async throws {
+        // A database written before v2 gains the new table and keeps its data.
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("zdd-v1-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let url = dir.appendingPathComponent("review.sqlite")
+        do {
+            let q = try DatabaseQueue(path: url.path)
+            try ReviewStoreSchema.migrator.migrate(q, upTo: "v1")
+            try q.write { try $0.execute(sql: "INSERT INTO repository (identity, display_name, created_at) VALUES ('old', 'old', 1)") }
+        }
+        let store = try ReviewStore(url: url)
+        #expect(try await store.appliedMigrations() == ["v1", "v2"])
+        let repo = try await store.repository(identity: "old", displayName: "old", path: nil)
+        #expect(try await store.repositories().count == 1)
+        try await store.setEncoding("GB18030", repo: repo, path: "x")
+        #expect(try await store.encodings(repo: repo)["x"] == "GB18030")
     }
 }

@@ -12,6 +12,6 @@ struct ReviewKeyTests {
         #expect(key.path == "a.txt")
         #expect(key.oldBlob == String(repeating: "1", count: 40))
         #expect(key.newBlob == String(repeating: "2", count: 40))
-        #expect(ReviewStoreSchema.version == 1)
+        #expect(ReviewStoreSchema.version == 2)
     }
 }

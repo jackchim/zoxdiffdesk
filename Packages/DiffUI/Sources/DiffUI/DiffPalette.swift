@@ -1,4 +1,5 @@
 import AppKit
+import DiffCore
 
 /// An sRGB colour stored as 0xRRGGBBAA so the visual spec and the code share one source.
 public struct RGBA: Hashable, Sendable {
@@ -64,6 +65,58 @@ public struct DiffPalette: Sendable {
 
     /// Picks the palette for an appearance.
     public static func palette(for appearance: NSAppearance) -> DiffPalette {
+        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .dark : .light
+    }
+}
+
+/// Syntax colours approved at the M1-19 design review (2026-12-17). GitHub's code colours,
+/// adjusted so every token keeps 4.5:1 on every line background, word highlights included
+/// (`Tools/design/make-mockups.py` checks this and fails below 4.5:1).
+public struct SyntaxPalette: Sendable {
+    public var keyword: RGBA
+    public var string: RGBA
+    public var comment: RGBA
+    public var number: RGBA
+    public var constant: RGBA
+    public var type: RGBA
+    public var function: RGBA
+    public var property: RGBA
+    public var tag: RGBA
+    public var attribute: RGBA
+    public var escape: RGBA
+    public var label: RGBA
+
+    public static let light = SyntaxPalette(
+        keyword: RGBA(0xA40E26FF), string: RGBA(0x0A3069FF), comment: RGBA(0x4D555EFF), number: RGBA(0x0550AEFF),
+        constant: RGBA(0x0550AEFF), type: RGBA(0x953800FF), function: RGBA(0x6639BAFF), property: RGBA(0x0550AEFF),
+        tag: RGBA(0x116329FF), attribute: RGBA(0x0550AEFF), escape: RGBA(0x116329FF), label: RGBA(0x953800FF))
+
+    public static let dark = SyntaxPalette(
+        keyword: RGBA(0xFF9492FF), string: RGBA(0xA5D6FFFF), comment: RGBA(0xB1BAC4FF), number: RGBA(0x79C0FFFF),
+        constant: RGBA(0x79C0FFFF), type: RGBA(0xFFA657FF), function: RGBA(0xD2A8FFFF), property: RGBA(0x79C0FFFF),
+        tag: RGBA(0x7EE787FF), attribute: RGBA(0x79C0FFFF), escape: RGBA(0x7EE787FF), label: RGBA(0xFFA657FF))
+
+    /// Colour for a token; nil means the line's normal text colour.
+    public func color(for token: TokenKind) -> RGBA? {
+        switch token {
+        case .keyword: keyword
+        case .string: string
+        case .comment: comment
+        case .number: number
+        case .constant: constant
+        case .type: type
+        case .function: function
+        case .property: property
+        case .tag: tag
+        case .attribute: attribute
+        case .escape: escape
+        case .label: label
+        case .plain, .variable, .operator, .punctuation: nil
+        }
+    }
+
+    /// Picks the palette for an appearance.
+    public static func palette(for appearance: NSAppearance) -> SyntaxPalette {
         appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .dark : .light
     }
 }

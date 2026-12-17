@@ -12,6 +12,10 @@ from the generator or if any proposed syntax colour drops below 4.5:1 on a line 
 | `syntax-colours.svg` | Proposed syntax colours with their worst-case contrast |
 | `icon-directions.svg` | Icon directions A, B and C at 1024, 128, 64, 32 and 16 px |
 
-Waiting for the owner's review: syntax colours, window chrome, the provisional M0 defaults
-(dark background `#111418`, +/− column in both views) and the icon direction.
-Until approved, the syntax colours live only in the generator.
+**Approved by the owner on 2026-12-17 05:23 UTC** ("通过，选 A，迁移做"): the mockups as shown,
+including the dark background `#111418`, the +/− column in both views, the Chinese trust-alert
+text and the syntax colours; icon direction A.
+
+The syntax colours now live in `SyntaxPalette` (`Packages/DiffUI/Sources/DiffUI/DiffPalette.swift`).
+`Tools/design/make-assets.py` exports both palettes as named colours (`Diff/…`, `Syntax/…`)
+and icon A (`Design/icon/AppIcon.svg`) to `App/Resources/Assets.xcassets`.

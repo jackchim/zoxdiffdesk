@@ -26,7 +26,7 @@ public struct ReviewKey: Hashable, Codable, Sendable {
 
 public enum ReviewStoreSchema {
     /// Number of registered migrations; bumped with every schema change.
-    public static let version = 1
+    public static let version = 2
 
     /// Initial migration, verbatim from design plan §5.5 (listing "初始迁移 v1").
     public static let v1 = """
@@ -66,9 +66,21 @@ public enum ReviewStoreSchema {
       created_at REAL NOT NULL, edited_at REAL);
     """
 
+    /// v2 (approved 2026-12-17, M1-27): the encoding a reviewer picked by hand for one file
+    /// (design plan §6.2). Keyed by path, so the choice holds for every commit of the file.
+    /// `encoding` is a `TextDecoding.choices` id such as "GB18030".
+    public static let v2 = """
+    CREATE TABLE file_encoding (
+      id INTEGER PRIMARY KEY,
+      repo_id INTEGER NOT NULL REFERENCES repository(id) ON DELETE CASCADE,
+      path TEXT NOT NULL, encoding TEXT NOT NULL,
+      updated_at REAL NOT NULL, UNIQUE (repo_id, path));
+    """
+
     public static var migrator: DatabaseMigrator {
         var m = DatabaseMigrator()
         m.registerMigration("v1") { db in try db.execute(sql: v1) }
+        m.registerMigration("v2") { db in try db.execute(sql: v2) }
         return m
     }
 }

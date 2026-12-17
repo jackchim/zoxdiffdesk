@@ -190,4 +190,29 @@ public actor ReviewStore {
             try db.execute(sql: "UPDATE thread SET resolved = ? WHERE id = ?", arguments: [resolved, thread])
         }
     }
+
+    // MARK: File encodings (M1-27, migration v2)
+
+    /// Records the encoding picked by hand for a file, or clears it with nil.
+    public func setEncoding(_ id: String?, repo: Int64, path: String) throws {
+        let t = now()
+        try db.write { db in
+            if let id {
+                try db.execute(sql: """
+                    INSERT INTO file_encoding (repo_id, path, encoding, updated_at) VALUES (?, ?, ?, ?)
+                    ON CONFLICT (repo_id, path) DO UPDATE SET encoding = excluded.encoding, updated_at = excluded.updated_at
+                    """, arguments: [repo, path, id, t.timeIntervalSince1970])
+            } else {
+                try db.execute(sql: "DELETE FROM file_encoding WHERE repo_id = ? AND path = ?", arguments: [repo, path])
+            }
+        }
+    }
+
+    /// Encodings picked by hand in a repository: path → `TextDecoding.choices` id.
+    public func encodings(repo: Int64) throws -> [String: String] {
+        try db.read { db in
+            let rows = try Row.fetchAll(db, sql: "SELECT path, encoding FROM file_encoding WHERE repo_id = ?", arguments: [repo])
+            return Dictionary(rows.map { ($0["path"] as String, $0["encoding"] as String) }, uniquingKeysWith: { a, _ in a })
+        }
+    }
 }

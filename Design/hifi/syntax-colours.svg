@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="418" viewBox="0 0 1440 418"><rect width="1440" height="418" fill="#FFFFFF"/>
-<text x="30.0" y="36.0" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, WenQuanYi Micro Hei, sans-serif" font-size="15" font-weight="600" fill="#1F2328" text-anchor="start" xml:space="preserve" >语法高亮配色（建议）与最差对比度：每种颜色在白底、增删行底与词级高亮底上都至少 4.5:1</text>
+<text x="30.0" y="36.0" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, WenQuanYi Micro Hei, sans-serif" font-size="15" font-weight="600" fill="#1F2328" text-anchor="start" xml:space="preserve" >语法高亮配色（12 月 17 日已批准）与最差对比度：每种颜色在白底、增删行底与词级高亮底上都至少 4.5:1</text>
 <rect x="30.0" y="54.0" width="670.0" height="346.0" rx="10" fill="rgb(255,255,255)" stroke="#D0D7DE" />
 <text x="50.0" y="80.0" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, WenQuanYi Micro Hei, monospace" font-size="13" font-weight="600" fill="#A40E26" text-anchor="start" xml:space="preserve" >keyword</text>
 <text x="170.0" y="80.0" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, WenQuanYi Micro Hei, monospace" font-size="12" font-weight="400" fill="rgb(101,109,118)" text-anchor="start" xml:space="preserve" >#A40E26</text>

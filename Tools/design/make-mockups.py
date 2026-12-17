@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Writes the M1-19 high-fidelity mockups and the M1-20 icon directions (Design/hifi/).
 
-Diff colours come from Packages/DiffUI/Sources/DiffUI/DiffPalette.swift, like the M0-08
-specimens. Syntax colours and window chrome are proposals for the M1-19 review and live in
-this file until approved; then they move into the palette and the asset catalog.
+Diff and syntax colours come from Packages/DiffUI/Sources/DiffUI/DiffPalette.swift, like the
+M0-08 specimens. The design was approved at the M1-19 review on 2026-12-17 (icon direction A).
 
     python3 Tools/design/make-mockups.py [out_dir]
 """
@@ -20,16 +19,17 @@ UI = "-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, WenQuanYi 
 MONO = "SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, WenQuanYi Micro Hei, monospace"
 ROW, CH, FS = 17, 7.22, 12
 
-# Proposed syntax colours (GitHub's light and dark code colours, adjusted where needed so
-# every token keeps 4.5:1 on every line background, including word highlights).
-SYNTAX = {
-    "light": {"keyword": 0xA40E26, "string": 0x0A3069, "comment": 0x4D555E, "number": 0x0550AE,
-              "constant": 0x0550AE, "type": 0x953800, "function": 0x6639BA, "property": 0x0550AE,
-              "tag": 0x116329, "attribute": 0x0550AE, "escape": 0x116329, "label": 0x953800},
-    "dark": {"keyword": 0xFF9492, "string": 0xA5D6FF, "comment": 0xB1BAC4, "number": 0x79C0FF,
-             "constant": 0x79C0FF, "type": 0xFFA657, "function": 0xD2A8FF, "property": 0x79C0FF,
-             "tag": 0x7EE787, "attribute": 0x79C0FF, "escape": 0x7EE787, "label": 0xFFA657},
-}
+# Syntax colours (approved at the M1-19 review), read from SyntaxPalette in DiffPalette.swift.
+def _syntax():
+    import re
+    src = open(os.path.join(ROOT, "Packages/DiffUI/Sources/DiffUI/DiffPalette.swift"), encoding="utf-8").read()
+    out = {}
+    for name in ("light", "dark"):
+        body = src[src.index(f"public static let {name} = SyntaxPalette("):]
+        body = body[:body.index("\n\n")]
+        out[name] = {k: int(v, 16) >> 8 for k, v in re.findall(r"(\w+): RGBA\(0x([0-9A-Fa-f]{8})\)", body)}
+    return out
+SYNTAX = _syntax()
 
 # Window chrome, modelled on macOS 15 (system colours, not part of the diff palette).
 CHROME = {
@@ -634,7 +634,7 @@ def syntax_sheet():
     rows = contrast_table()
     W, H = 1440, 80 + 26 * 13
     svg = SVG(W, H)
-    svg.text(30, 36, "语法高亮配色（建议）与最差对比度：每种颜色在白底、增删行底与词级高亮底上都至少 4.5:1", 15, "#1F2328", 600)
+    svg.text(30, 36, "语法高亮配色（12 月 17 日已批准）与最差对比度：每种颜色在白底、增删行底与词级高亮底上都至少 4.5:1", 15, "#1F2328", 600)
     for col, mode in enumerate(("light", "dark")):
         p = PALETTES[mode]
         x = 30 + col * 700
