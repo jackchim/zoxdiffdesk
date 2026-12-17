@@ -12,7 +12,8 @@ Four repositories, each the same on every run so timings can be compared night t
 
 The two made here come from a fixed seed through `git fast-import`, with fixed dates and
 authors, so their commit ids never change. A folder that already holds a finished repository
-(marked by .git/zdd-bench-ready) is kept, so CI can cache them.
+(marked by .git/zdd-bench-ready) is kept, so CI can cache them; a kept work tree gets its
+index refreshed, because a restored cache changes every file's time.
 """
 import argparse
 import os
@@ -128,6 +129,11 @@ def main():
             continue
         path = os.path.join(a.dir, name)
         if os.path.exists(os.path.join(path, ".git", READY)):
+            # A copy restored from the CI cache has new file times, so git would hash every
+            # file on each status check. Refresh the index once, as a user's own repository
+            # would already be, so the worktree number measures the status check itself.
+            if os.path.exists(os.path.join(path, ".git", "index")):
+                subprocess.run(["git", "update-index", "-q", "--refresh"], cwd=path, check=False)
             print(f"{name}: kept")
             continue
         if os.path.exists(path):

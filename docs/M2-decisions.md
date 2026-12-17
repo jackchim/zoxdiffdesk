@@ -50,6 +50,10 @@ decided how the benchmarks run until then, 2026-12-17.
   diffs with unified and split rows, and working-tree status on the monorepo. One warm-up,
   then 10 runs; median, p95 and CV; runs on a hot Mac dropped; a metric with CV above 5% is
   measured again and marked unstable if it still is (§8 "重复与统计").
+- **Cached repositories.** CI keeps the four repositories in its cache. A restored copy has
+  new file times, which made the 100,000-file status check rehash every file and time out, so
+  `Tools/bench-repos.py` refreshes the index of a kept work tree first. A user's repository
+  already has a current index, so this measures the status check as they see it.
 - **Gate** (`ci/bench-gate.py`): tonight's median over the median of the last 7 days. On
   GitHub's shared Macs it flags above 10% and fails only above 2x, the rule the owner approved
   for the other CI timing checks, because shared runners swing by 50%. The numbers are
