@@ -51,49 +51,62 @@ public struct CommitSearch: Sendable {
     public mutating func removeAll() { text.removeAll(); starts.removeAll() }
 
     /// Positions, in list order, of the commits that contain every word of the query.
+    ///
+    /// The first word is found by scanning the whole buffer once; every other word is only
+    /// looked for inside the commits that are still candidates, so each extra word costs less.
     public func matches(_ query: Query) -> [Int] {
         guard !query.isEmpty else { return Array(0..<count) }
-        var hits = [Bool](repeating: true, count: count)
-        for word in query.words {
-            let found = commits(containing: Array(word.utf8))
-            for i in hits.indices where hits[i] && !found[i] { hits[i] = false }
-        }
-        return hits.indices.filter { hits[$0] }
-    }
-
-    /// For each commit, whether its text contains `word`.
-    private func commits(containing word: [UInt8]) -> [Bool] {
-        var found = [Bool](repeating: false, count: count)
-        guard let first = word.first, !text.isEmpty else { return found }
-        text.withUnsafeBufferPointer { buffer in
-            word.withUnsafeBufferPointer { w in
-                guard let base = buffer.baseAddress, let wordBase = w.baseAddress else { return }
-                let end = buffer.count
-                var at = 0
-                while at + word.count <= end {
-                    guard let hit = memchr(base + at, Int32(first), end - at) else { return }
-                    let p = UnsafeRawPointer(hit).assumingMemoryBound(to: UInt8.self) - base
-                    if p + word.count > end { return }
-                    if memcmp(base + p, wordBase, word.count) == 0 {
-                        let commit = index(containing: p)
-                        found[commit] = true
-                        at = commit + 1 < starts.count ? starts[commit + 1] : end
-                    } else {
-                        at = p + 1
+        guard count > 0 else { return [] }
+        let words = query.words.map { Array($0.utf8) }
+        return text.withUnsafeBufferPointer { t -> [Int] in
+            starts.withUnsafeBufferPointer { s -> [Int] in
+                guard let base = t.baseAddress, let startBase = s.baseAddress else { return [] }
+                let total = t.count, n = s.count
+                var candidates = Self.commits(containing: words[0], base: base, total: total, starts: startBase, count: n)
+                for word in words.dropFirst() where !candidates.isEmpty {
+                    candidates = word.withUnsafeBufferPointer { w -> [Int] in
+                        guard let wordBase = w.baseAddress else { return candidates }
+                        return candidates.filter { c in
+                            let from = startBase[c], to = c + 1 < n ? startBase[c + 1] : total
+                            return Self.find(wordBase, w.count, in: base, from: from, to: to) != nil
+                        }
                     }
                 }
+                return candidates
             }
         }
-        return found
     }
 
-    /// The commit whose text holds byte `offset`.
-    private func index(containing offset: Int) -> Int {
-        var low = 0, high = starts.count - 1
-        while low < high {
-            let mid = (low + high + 1) / 2
-            if starts[mid] <= offset { low = mid } else { high = mid - 1 }
+    /// Every commit whose text contains `word`, in order, from one pass over the buffer.
+    private static func commits(containing word: [UInt8], base: UnsafePointer<UInt8>, total: Int,
+                                starts: UnsafePointer<Int>, count n: Int) -> [Int] {
+        word.withUnsafeBufferPointer { w -> [Int] in
+            guard let wordBase = w.baseAddress else { return [] }
+            var out: [Int] = []
+            var commit = 0, at = 0
+            while let p = find(wordBase, w.count, in: base, from: at, to: total) {
+                while commit + 1 < n && starts[commit + 1] <= p { commit += 1 }
+                out.append(commit)
+                guard commit + 1 < n else { break }
+                commit += 1
+                at = starts[commit]
+            }
+            return out
         }
-        return low
+    }
+
+    /// The offset of the first copy of `word` that lies entirely in `from..<to`, or nil.
+    private static func find(_ word: UnsafePointer<UInt8>, _ length: Int, in base: UnsafePointer<UInt8>,
+                             from: Int, to: Int) -> Int? {
+        guard length > 0 else { return nil }
+        let first = Int32(word[0])
+        var at = from
+        while at + length <= to {
+            guard let hit = memchr(base + at, first, to - at - length + 1) else { return nil }
+            let p = UnsafeRawPointer(hit).assumingMemoryBound(to: UInt8.self) - base
+            if length == 1 || memcmp(base + p + 1, word + 1, length - 1) == 0 { return p }
+            at = p + 1
+        }
+        return nil
     }
 }

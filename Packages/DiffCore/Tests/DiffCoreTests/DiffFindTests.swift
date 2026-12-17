@@ -8,7 +8,7 @@ struct DiffFindTests {
     diff --git a/a b/a
     --- a/a
     +++ b/a
-    @@ -1,3 +1,3 @@
+    @@ -1,2 +1,2 @@
      let Value = value + VALUE
     -old value
     +new Valve

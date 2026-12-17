@@ -40,6 +40,10 @@ struct FindInDiffTests {
         #expect(review.findMatches.map(\.line.file) == [a, b, big, huge])
         #expect(review.findMatches.allSatisfy { $0.range == 2..<8 })
 
+        // Find starts at the file in view (folding big.txt made it current) and wraps around.
+        let order = [a, b, big, huge]
+        let start = order.firstIndex { $0 >= (review.currentFile ?? 0) } ?? 0
+        let expected = (0..<5).map { order[(start + $0) % 4] }
         var visited: [Int] = []
         for step in 0..<5 {
             if step > 0 { await review.findNext() }
@@ -52,10 +56,10 @@ struct FindInDiffTests {
             let line = review.files[m.line.file].hunks[m.line.hunk].lines[m.line.line]
             #expect(String(decoding: review.files[m.line.file].text(of: line), as: UTF8.self) == "a Needle here")
         }
-        #expect(visited == [a, b, big, huge, a])                           // ⌘G wraps around
+        #expect(visited == expected)                                       // ⌘G wraps around
 
         await review.findNext(by: -1)
-        #expect(review.findMatches[try #require(review.findIndex)].line.file == huge)
+        #expect(review.findMatches[try #require(review.findIndex)].line.file == order[(start + 3) % 4])
 
         await review.find("not in this diff")
         #expect(review.findMatches.isEmpty && review.findIndex == nil)

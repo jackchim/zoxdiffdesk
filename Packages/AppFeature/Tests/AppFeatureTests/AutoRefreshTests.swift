@@ -97,10 +97,13 @@ struct AutoRefreshTests {
         let review = try await launch.select("Second")
         try await Task.sleep(for: .milliseconds(500))           // let the stream start
 
+        // The 500 ms run from when the commit exists; how long git itself takes is not the app's.
         let clock = ContinuousClock()
-        let start = clock.now
+        let before = clock.now
         try repo.write("a.txt", lines: 1...30)
         try repo.commit("From the terminal")
+        let start = clock.now
+        print("US-10: git took \(start - before) to make the commit")
         while launch.model.commits.first?.subject != "From the terminal", clock.now - start < .seconds(5) {
             try await Task.sleep(for: .milliseconds(10))
         }
