@@ -69,8 +69,10 @@ struct WorkingTreeTests {
         #expect(try DiffShapesTests.file(files, "empty.txt").hunks.isEmpty)
     }
 
-    /// The lines of a parsed new file, joined back into its bytes (or nothing for binary).
+    /// The lines of a parsed new file, joined back into its bytes; a binary file only needs to
+    /// be non-empty for its patch to have the "Binary files" line.
     static func contents(of f: FileDiff) -> [UInt8] {
+        if f.isBinary { return [0] }
         var out: [UInt8] = []
         for l in f.hunks.flatMap(\.lines) {
             out += f.text(of: l)
