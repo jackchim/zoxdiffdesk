@@ -157,3 +157,14 @@
 "Show only commits that change this file or folder" = "只显示改动了这个文件或文件夹的提交";
 "Search Older Commits" = "搜索更早的提交";
 "Search Commits" = "搜索提交";
+
+/* Find in diff (M2-13) */
+"Find in this diff" = "在这个 diff 中查找";
+"Previous Result" = "上一个结果";
+"Next Result" = "下一个结果";
+"No results" = "没有结果";
+"%ld of %ld" = "第 %ld 个，共 %ld 个";
+"Find in Diff…" = "在 diff 中查找…";
+"Find Next" = "查找下一个";
+"Find Previous" = "查找上一个";
+"Done" = "完成";

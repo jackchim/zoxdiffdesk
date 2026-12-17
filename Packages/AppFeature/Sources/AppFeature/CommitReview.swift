@@ -59,6 +59,15 @@ public final class CommitReview: DiffTableSource {
     /// Number of times the diff itself was asked of git (M1-14 acceptance: switching views
     /// does not call git again).
     public private(set) var diffCalls = 0
+    /// Find in diff (M2-13): whether the find bar is up, what it looks for and its hits.
+    public private(set) var findBarShown = false
+    /// Bumped each time ⌘F asks the find field for focus.
+    public private(set) var findFocusToken = 0
+    public private(set) var findQuery = ""
+    public private(set) var findMatches: [FindMatch] = []
+    /// The hit ⌘G last moved to.
+    public private(set) var findIndex: Int?
+    @ObservationIgnored private var foundByLine: [LineRef: [Range<Int>]] = [:]
 
     private let repo: OpenedRepository
     private let store: ReviewStore?
@@ -356,6 +365,10 @@ public final class CommitReview: DiffTableSource {
         var d = LineDecorations()
         if let s = syntax[ref.file] { d.syntax = HighlightedText.spans(for: line, old: s.old, new: s.new) }
         d.emphasis = emphasis[ref.file]?[ref.hunk]?[ref.line] ?? []
+        if let hits = foundByLine[ref] {
+            d.found = hits
+            if let i = findIndex, findMatches[i].line == ref { d.currentFound = findMatches[i].range }
+        }
         return d
     }
 
@@ -701,6 +714,85 @@ public final class CommitReview: DiffTableSource {
     }
 
     func draftLabel(_ d: Draft) -> String { anchorLabel(path: path(d.file), side: d.side, lines: d.lines) }
+
+    // MARK: Find in diff (M2-13, US-13)
+
+    /// ⌘F: shows the find bar and gives its field focus.
+    public func showFindBar() {
+        findBarShown = true
+        findFocusToken += 1
+    }
+
+    /// Esc in the find bar: hides it and clears the hits.
+    public func hideFindBar() {
+        findBarShown = false
+        clearFind()
+    }
+
+    /// Looks for `text` in every file of the diff, folded, viewed and held-back ones included,
+    /// and shows the first hit, unfolding its file.
+    public func find(_ text: String) async {
+        findQuery = text
+        guard !text.isEmpty else { clearFind(); return }
+        let snapshot = files
+        var queries: [Int: [UInt8]] = [:]
+        for i in snapshot.indices where !snapshot[i].isBinary {
+            let enc = encoding(file: i).encoding
+            if let data = text.data(using: enc) { queries[i] = Array(data) }
+        }
+        let matches = await Task.detached(priority: .userInitiated) {
+            var out: [FindMatch] = []
+            for (i, file) in snapshot.enumerated() {
+                guard let q = queries[i] else { continue }
+                // A held-back file is searched without being shown; showing a hit loads it the same way.
+                let parsed = file.deferred == nil ? file : ((try? file.loadingDeferredLines()) ?? file)
+                out += DiffFind.matches(in: parsed, index: i, query: q)
+            }
+            return out
+        }.value
+        guard findQuery == text, files.count == snapshot.count else { return }
+        let touched = Set(foundByLine.keys.map(\.file))
+        findMatches = matches
+        foundByLine = Dictionary(grouping: matches, by: \.line).mapValues { $0.map(\.range) }
+        let from = currentFile ?? 0
+        findIndex = matches.isEmpty ? nil : (matches.firstIndex { $0.line.file >= from } ?? 0)
+        for f in touched.union(matches.map(\.line.file)) { bumpDecorations(f) }
+        if let i = findIndex { await reveal(matches[i]) }
+    }
+
+    /// ⌘G and ⇧⌘G: the next or previous hit, wrapping around.
+    public func findNext(by delta: Int = 1) async {
+        guard !findMatches.isEmpty else { return }
+        let old = findIndex
+        let i = ((findIndex ?? -delta) + delta + findMatches.count) % findMatches.count
+        findIndex = i
+        if let old { bumpDecorations(findMatches[old].line.file) }
+        bumpDecorations(findMatches[i].line.file)
+        await reveal(findMatches[i])
+    }
+
+    private func clearFind() {
+        let touched = Set(foundByLine.keys.map(\.file))
+        findQuery = ""; findMatches = []; findIndex = nil; foundByLine = [:]
+        for f in touched { bumpDecorations(f) }
+    }
+
+    /// Unfolds or loads the hit's file if needed and scrolls to its line.
+    private func reveal(_ m: FindMatch) async {
+        let f = m.line.file
+        guard files.indices.contains(f) else { return }
+        if files[f].deferred != nil || isHeldBack(f) { await showLarge(f) }
+        if isViewed(f) { peeked.insert(f) } else { collapsed.remove(f) }
+        rebuild()
+        let row = rows.firstIndex { row in
+            switch row {
+            case .unified(let r): r == m.line
+            case .split(_, let left, let right): left == m.line || right == m.line
+            default: false
+            }
+        }
+        if let row { scroll(toRow: row); currentFile = f }
+    }
 
     // MARK: Decorations (M1-17: progressive, no flicker)
 

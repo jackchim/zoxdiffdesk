@@ -120,8 +120,13 @@ public struct LineDecorations: Hashable, Sendable {
     public var syntax: [HighlightSpan]
     /// Word-level emphasis (M1-08), same offset convention as `HighlightSpan.range`.
     public var emphasis: [Range<Int>]
-    public init(syntax: [HighlightSpan] = [], emphasis: [Range<Int>] = []) {
-        self.syntax = syntax; self.emphasis = emphasis
+    /// Hits of "find in diff" (M2-13), same offset convention; empty when nothing is searched.
+    public var found: [Range<Int>]
+    /// The hit that ⌘G last moved to, when it is on this line; also listed in `found`.
+    public var currentFound: Range<Int>?
+    public init(syntax: [HighlightSpan] = [], emphasis: [Range<Int>] = [], found: [Range<Int>] = [],
+                currentFound: Range<Int>? = nil) {
+        self.syntax = syntax; self.emphasis = emphasis; self.found = found; self.currentFound = currentFound
     }
     public static let none = LineDecorations()
 }

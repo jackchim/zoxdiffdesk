@@ -32,6 +32,10 @@ struct DetailView: View {
                                            description: Text(review.session == nil ? L("This commit changes no files.")
                                                                                    : L("This range changes no files.")))
                 } else {
+                    if review.findBarShown {
+                        FindBar(review: review)
+                        Divider()
+                    }
                     HSplitView {
                         if model.showFileTree {
                             FileTreeView(review: review)
@@ -247,5 +251,50 @@ struct FileTreeRow: View {
         case "M", "T": .orange
         default: .secondary
         }
+    }
+}
+
+/// The bar ⌘F opens above the diff (M2-13): the query, where the current hit is in the list,
+/// and buttons for ⌘G and ⇧⌘G. Esc closes it.
+struct FindBar: View {
+    let review: CommitReview
+    @State private var text = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            TextField(L("Find in this diff"), text: $text)
+                .textFieldStyle(.roundedBorder)
+                .focused($focused)
+                .frame(maxWidth: 320)
+                .onSubmit { Task { await review.findNext() } }
+            Text(summary).font(.callout).foregroundStyle(.secondary).monospacedDigit()
+            Button { Task { await review.findNext(by: -1) } } label: { Image(systemName: "chevron.up") }
+                .help(L("Previous Result"))
+                .disabled(review.findMatches.isEmpty)
+            Button { Task { await review.findNext() } } label: { Image(systemName: "chevron.down") }
+                .help(L("Next Result"))
+                .disabled(review.findMatches.isEmpty)
+            Spacer()
+            Button(L("Done")) { review.hideFindBar() }
+                .keyboardShortcut(.cancelAction)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .onAppear { text = review.findQuery; focused = true }
+        .onChange(of: review.findFocusToken) { _, _ in focused = true }
+        .task(id: text) {
+            // Waits for typing to pause before searching a large diff again.
+            try? await Task.sleep(for: .milliseconds(150))
+            guard !Task.isCancelled else { return }
+            await review.find(text)
+        }
+    }
+
+    private var summary: String {
+        guard !review.findQuery.isEmpty else { return "" }
+        guard let i = review.findIndex else { return L("No results") }
+        return L("%ld of %ld", i + 1, review.findMatches.count)
     }
 }

@@ -157,3 +157,14 @@
 "Show only commits that change this file or folder" = "Show only commits that change this file or folder";
 "Search Older Commits" = "Search Older Commits";
 "Search Commits" = "Search Commits";
+
+/* Find in diff (M2-13) */
+"Find in this diff" = "Find in this diff";
+"Previous Result" = "Previous Result";
+"Next Result" = "Next Result";
+"No results" = "No results";
+"%ld of %ld" = "%ld of %ld";
+"Find in Diff…" = "Find in Diff…";
+"Find Next" = "Find Next";
+"Find Previous" = "Find Previous";
+"Done" = "Done";

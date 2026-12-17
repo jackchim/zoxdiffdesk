@@ -71,7 +71,8 @@
 `DisplayRowBuilder` 负责生成；切换统一/并排视图只重建行数组，不重新调用 git。
 
 **高亮区间格式**：`LineDecorations` 每行两组区间，`syntax`（语法高亮，`HighlightSpan` = 区间 + `TokenKind`）和
-`emphasis`（行内增删强调）。区间是**相对该行文本的 UTF-8 字节偏移**。
+`emphasis`（行内增删强调）。区间是**相对该行文本的 UTF-8 字节偏移**。M2-13 按"只增可选字段"的规则加了 `found`（diff 内查找的命中）
+和 `currentFound`（⌘G 当前停在的命中），偏移规则相同，默认为空。
 
 ### 与规划 §5.2 的出入
 

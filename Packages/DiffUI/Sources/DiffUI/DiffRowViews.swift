@@ -108,6 +108,15 @@ final class LineRowView: NSView {
             for e in text.emphasis {
                 NSRect(x: x + e.lowerBound, y: 1, width: e.upperBound - e.lowerBound, height: rect.height - 2).fill()
             }
+            // Find hits (M2-13) in the system's find colours, the current one stronger.
+            NSColor.systemYellow.withAlphaComponent(0.35).setFill()
+            for e in text.found where e != text.currentFound {
+                NSRect(x: x + e.lowerBound, y: 1, width: e.upperBound - e.lowerBound, height: rect.height - 2).fill()
+            }
+            if let e = text.currentFound {
+                NSColor.findHighlightColor.setFill()
+                NSRect(x: x + e.lowerBound, y: 1, width: e.upperBound - e.lowerBound, height: rect.height - 2).fill()
+            }
             drawLine(text.line, x: x, ctx: ctx)
         }
         ctx.restoreGState()

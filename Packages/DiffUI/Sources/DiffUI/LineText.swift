@@ -7,6 +7,10 @@ struct RenderedText {
     var line: CTLine
     /// Word-level highlights as x ranges from the start of the text.
     var emphasis: [ClosedRange<CGFloat>]
+    /// Hits of "find in diff" as x ranges (M2-13).
+    var found: [ClosedRange<CGFloat>] = []
+    /// The hit ⌘G moved to, as an x range.
+    var currentFound: ClosedRange<CGFloat>?
     /// Typographic width of the text.
     var width: CGFloat
 }
@@ -113,15 +117,16 @@ enum LineText {
             }
         }
         let line = CTLineCreateWithAttributedString(text)
-        var emphasis: [ClosedRange<CGFloat>] = []
-        for e in decorations.emphasis {
-            guard let r = range(e) else { continue }
+        func span(_ e: Range<Int>) -> ClosedRange<CGFloat>? {
+            guard let r = range(e) else { return nil }
             let x0 = CTLineGetOffsetForStringIndex(line, r.location, nil)
             let x1 = CTLineGetOffsetForStringIndex(line, r.location + r.length, nil)
-            if x1 > x0 { emphasis.append(x0...x1) }
+            return x1 > x0 ? x0...x1 : nil
         }
         let width = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
-        return RenderedText(line: line, emphasis: emphasis, width: width)
+        return RenderedText(line: line, emphasis: decorations.emphasis.compactMap(span),
+                            found: decorations.found.compactMap(span), currentFound: decorations.currentFound.flatMap(span),
+                            width: width)
     }
 
     /// Lays out plain text in one colour.

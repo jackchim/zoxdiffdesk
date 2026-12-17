@@ -1,4 +1,4 @@
-import AppFeature
+@testable import AppFeature
 import Foundation
 import RepoWatch
 import Testing

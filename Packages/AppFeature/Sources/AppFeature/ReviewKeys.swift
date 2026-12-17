@@ -55,6 +55,17 @@ public struct AppCommands: Commands {
                 .keyboardShortcut("b", modifiers: [.command, .option])
             Divider()
         }
+        CommandGroup(after: .textEditing) {
+            Button(L("Find in Diff…")) { model.review?.showFindBar() }
+                .keyboardShortcut("f")
+                .disabled(model.review == nil)
+            Button(L("Find Next")) { if let r = model.review { Task { await r.findNext() } } }
+                .keyboardShortcut("g")
+                .disabled(model.review?.findMatches.isEmpty ?? true)
+            Button(L("Find Previous")) { if let r = model.review { Task { await r.findNext(by: -1) } } }
+                .keyboardShortcut("g", modifiers: [.command, .shift])
+                .disabled(model.review?.findMatches.isEmpty ?? true)
+        }
         CommandMenu(L("Go")) {
             Button(L("Choose Range…")) { NotificationCenter.default.post(name: .zddFocusRevision, object: nil) }
                 .keyboardShortcut("r", modifiers: [.command, .shift])
