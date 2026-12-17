@@ -35,7 +35,8 @@ struct FileTreeGitTests {
     static func gitView(_ b: CLIGitBackend, parent: ObjectID?, commit: ObjectID) async throws -> [String] {
         let patchArgs = CLIGitBackend.diffTreeArguments(from: parent, to: commit, options: DiffOptions())
         var nameArgs = patchArgs.filter { $0 != "-p" && $0 != "--raw" }
-        nameArgs.insert("--name-status", at: 1)
+        // Without -p, diff-tree no longer recurses into directories by itself.
+        nameArgs.insert(contentsOf: ["--name-status", "-r"], at: 1)
         let tokens = try await b.runner.run(nameArgs).split(separator: 0, omittingEmptySubsequences: false).map {
             String(decoding: $0, as: UTF8.self)
         }
@@ -49,7 +50,12 @@ struct FileTreeGitTests {
             let new = two ? tokens[i + 2] : old
             let stat = s < stats.count ? stats[s] : nil
             s += 1
-            let counts = stat.map { $0.isBinary ? "bin" : "+\($0.additions ?? 0) -\($0.deletions ?? 0)" } ?? "?"
+            // An exact rename of a binary file has no content in the patch: git's `- -` there
+            // means "unchanged", which the tree shows as +0 -0 (see DiffStat.mismatch).
+            let exact = two && tokens[i].dropFirst() == "100"
+            let counts = stat.map {
+                $0.isBinary ? (exact ? "+0 -0" : "bin") : "+\($0.additions ?? 0) -\($0.deletions ?? 0)"
+            } ?? "?"
             out.append("\(letter) \(two ? old + " -> " : "")\(new) \(counts)")
             i += two ? 3 : 2
         }

@@ -74,9 +74,13 @@ public struct DiffStat: Hashable, Sendable {
     }
 
     /// Describes the first difference between the parser's view and git's counts, or nil.
+    ///
+    /// An exact rename or copy of a binary file is the one known difference: git prints `- -`
+    /// for it, but the patch has no content and no "Binary files" line, so the parser counts
+    /// `+0 −0`. Both say nothing changed inside the file, so that pair counts as agreement.
     public static func mismatch(parsed: [DiffStat], git: [DiffStat]) -> String? {
         guard parsed.count == git.count else { return "file count \(parsed.count) vs git \(git.count)" }
-        for (p, g) in zip(parsed, git) where p != g {
+        for (p, g) in zip(parsed, git) where p != g && !exactBinaryRename(parsed: p, git: g) {
             func show(_ s: DiffStat) -> String {
                 let paths = s.oldPath == s.newPath ? "\(s.newPath)" : "\(s.oldPath) → \(s.newPath)"
                 return "\(paths) +\(s.additions.map(String.init) ?? "-") −\(s.deletions.map(String.init) ?? "-")"
@@ -84,6 +88,11 @@ public struct DiffStat: Hashable, Sendable {
             return "numstat: parsed \(show(p)), git \(show(g))"
         }
         return nil
+    }
+
+    private static func exactBinaryRename(parsed p: DiffStat, git g: DiffStat) -> Bool {
+        p.oldPath == g.oldPath && p.newPath == g.newPath && p.oldPath != p.newPath
+            && p.additions == 0 && p.deletions == 0 && g.isBinary
     }
 
     private struct Key: Hashable { let old: GitPath; let new: GitPath }

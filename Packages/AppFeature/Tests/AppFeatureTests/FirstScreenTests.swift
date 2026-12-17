@@ -87,17 +87,32 @@ struct FirstScreenTests {
                                         environment: ProcessInfo.processInfo.environment)
         #expect(r.status == 0, "\(String(decoding: r.stderr, as: UTF8.self))")
 
-        let launch = try Launch(env: try AppEnvironment())
+        // `git log --topo-order` must walk the whole history before it prints the first commit
+        // unless the repository has a commit-graph file (git gc writes one in most clones), so
+        // the first screen is measured both ways and git's own share is printed.
         let clock = ContinuousClock()
-        let start = clock.now
-        let review = try await launch.open(repo.url)
-        let table = try FirstScreenTests.render(review)
-        let elapsed = Self.ms(clock.now - start)
-        print("M1-12 first screen of a \(count)-commit repository: \(String(format: "%.0f", elapsed)) ms (budget 500 ms on the benchmark Mac)")
-        #expect(launch.model.commits.count == RepositoryModel.pageSize)
-        #expect(launch.model.commits.first?.subject == "Commit \(count)")
-        #expect(table.numberOfRows == review.rows.count)
-        #expect(elapsed < 3000)
+        var launch = try Launch(env: try AppEnvironment())
+        for graph in [false, true] {
+            if graph {
+                _ = try repo.run(["commit-graph", "write", "--reachable"])
+                launch = try Launch(env: try AppEnvironment())
+            }
+            let logStart = clock.now
+            _ = try repo.run(["log", "-z", "--format=%H", "--topo-order", "--max-count=\(RepositoryModel.pageSize)", "HEAD", "--"])
+            let gitMS = Self.ms(clock.now - logStart)
+
+            let start = clock.now
+            let review = try await launch.open(repo.url)
+            let table = try FirstScreenTests.render(review)
+            let elapsed = Self.ms(clock.now - start)
+            let label = graph ? "with commit-graph" : "without commit-graph"
+            print("M1-12 first screen of a \(count)-commit repository \(label): \(String(format: "%.0f", elapsed)) ms, "
+                  + "git log by itself \(String(format: "%.0f", gitMS)) ms (budget 500 ms on the benchmark Mac)")
+            #expect(launch.model.commits.count == RepositoryModel.pageSize)
+            #expect(launch.model.commits.first?.subject == "Commit \(count)")
+            #expect(table.numberOfRows == review.rows.count)
+            #expect(elapsed < 3000)
+        }
 
         await launch.model.loadMore()
         #expect(launch.model.commits.count == 2 * RepositoryModel.pageSize)
