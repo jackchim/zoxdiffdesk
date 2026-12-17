@@ -59,7 +59,9 @@ public enum GitError: Error, Equatable, Sendable, CustomStringConvertible {
         }
         if e.contains("not a git repository") { return .notARepository }
         if e.contains("index.lock") { return .indexLocked }
-        if e.contains("bad object") || e.contains("corrupt") || e.contains("loose object") && e.contains("is corrupt") {
+        // "error: inflate: data stream error" / "error: unable to unpack <oid> header" come before
+        // "fatal: unable to read <oid>" when a loose object is damaged.
+        if e.contains("bad object") || e.contains("corrupt") || e.contains("inflate:") || e.contains("unable to unpack") {
             return .corrupt(firstLine(e))
         }
         if e.contains("missing blob object") || e.contains("not a valid object name") || e.contains("Not a valid object name")

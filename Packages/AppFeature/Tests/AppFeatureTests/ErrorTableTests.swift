@@ -138,13 +138,16 @@ struct ErrorTableTests {
         let repo = try TestRepo()
         try repo.write("a.txt", "a\n"); try repo.commit("one")
         try repo.write("a.txt", "a2\n"); try repo.write("b.txt", "only in two\n"); try repo.commit("two")
-        let blob = try repo.output(["rev-parse", "HEAD:b.txt"]).trimmingCharacters(in: .whitespacesAndNewlines)
+        // Changed again, so git can't read the damaged version from the working tree instead.
+        try repo.write("b.txt", "three\n"); try repo.commit("three")
+        let blob = try repo.output(["rev-parse", "HEAD~1:b.txt"]).trimmingCharacters(in: .whitespacesAndNewlines)
         let file = repo.url.appendingPathComponent(".git/objects/\(blob.prefix(2))/\(blob.dropFirst(2))")
         try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path)
         try Data("this is not a zlib stream".utf8).write(to: file)
 
         let launch = try Launch(env: try AppEnvironment())
-        let two = try await launch.open(repo.url)
+        _ = try await launch.open(repo.url)
+        let two = try await launch.select("two")
         #expect(two.unreadableFiles.map(\.path) == ["b.txt"])
         #expect(two.unreadableFiles.first?.problem.code == "git.corrupt")
         #expect(two.diffFiles.compactMap { $0.raw?.newPath.description } == ["a.txt"])

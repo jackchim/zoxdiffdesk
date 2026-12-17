@@ -73,20 +73,22 @@ struct ErrorTableGitTests {
         let repo = try TestRepo()
         try repo.write("a.txt", "a\n"); try repo.commit("one")
         try repo.write("b.txt", "only in two\n"); try repo.commit("two")
-        let blob = try repo.output(["rev-parse", "HEAD:b.txt"]).trimmingCharacters(in: .whitespacesAndNewlines)
+        // Changed again, so git can't read the damaged version from the working tree instead.
+        try repo.write("b.txt", "three\n"); try repo.commit("three")
+        let blob = try repo.output(["rev-parse", "HEAD~1:b.txt"]).trimmingCharacters(in: .whitespacesAndNewlines)
         let file = repo.url.appendingPathComponent(".git/objects/\(blob.prefix(2))/\(blob.dropFirst(2))")
         try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path)
         try Data("this is not a zlib stream".utf8).write(to: file)
 
         let backend = CLIGitBackend(git: try await locateGit(), repo: repo.url)
-        let one = try oid(repo, "HEAD~1"), two = try oid(repo, "HEAD")
+        let one = try oid(repo, "HEAD~2"), two = try oid(repo, "HEAD~1")
         let ok = try await backend.collect(backend.diff(from: nil, to: one, options: DiffOptions()))
         #expect(ok.count == 1)
         do {
             _ = try await backend.collect(backend.diff(from: one, to: two, options: DiffOptions()))
             Issue.record("expected the damaged blob to fail")
         } catch let e as GitError {
-            #expect(e.isObjectLevel, "\(e)")
+            #expect(e.code == "git.corrupt", "\(e)")
         }
         #expect(try await backend.changedPaths(from: one, to: two).map(\.description) == ["b.txt"])
     }
@@ -107,9 +109,7 @@ struct ErrorTableGitTests {
         #expect(try await backend.collect(backend.worktreeDiff(staged: false, options: DiffOptions())).count == 1)
         #expect(FileManager.default.fileExists(atPath: lock.path))
         // A command that needs the lock is classified so staging can wait and retry.
-        let r = try await backend.runner.runStatus(["add", "a.txt"])
-        #expect(r.status != 0)
-        #expect(GitError.classify(status: r.status, stderr: r.stderr, arguments: []) == .indexLocked)
+        await #expect(throws: GitError.indexLocked) { _ = try await backend.runner.run(["add", "a.txt"]) }
         #expect(FileManager.default.fileExists(atPath: lock.path))
     }
 
@@ -119,7 +119,7 @@ struct ErrorTableGitTests {
             if calls.next() < 3 { throw GitError.indexLocked }
             return "staged"
         }
-        #expect(value == "staged" && calls.value == 3)
+        #expect(value == "staged" && calls.value == 4)   // three failures, then success
         let always = Counter()
         await #expect(throws: GitError.indexLocked) {
             _ = try await IndexLock.retrying(interval: .milliseconds(1)) { () async throws -> Int in
@@ -140,6 +140,7 @@ struct ErrorTableGitTests {
     @Test func lazyFetchMessagesMeanMissingObjects() {
         #expect(GitError.classify(status: 128, stderr: "error: lazy fetching disabled; some objects may not be available\nfatal: unable to read 1234", arguments: []).code == "git.missingObject")
         #expect(GitError.classify(status: 128, stderr: "fatal: could not fetch 1234 from promisor remote", arguments: []).code == "git.missingObject")
+        #expect(GitError.classify(status: 128, stderr: "error: inflate: data stream error (incorrect header check)\nerror: unable to unpack 22de header\nfatal: unable to read 22de", arguments: []).code == "git.corrupt")
         #expect(!GitError.notARepository.isObjectLevel)
     }
 }

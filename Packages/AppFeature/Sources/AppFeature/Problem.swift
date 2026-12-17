@@ -6,7 +6,7 @@ import ReviewStore
 /// A failure explained for the user (design plan §4.8, table "出错与降级处理"): what happened,
 /// what to do next, and git's own words under "Details". `code` is the stable error code that
 /// the log and the diagnostic report count.
-public struct Problem: Equatable, Sendable, Identifiable {
+public struct Problem: Hashable, Sendable, Identifiable {
     /// What the user can do about it; each becomes a button.
     public enum Action: Hashable, Sendable {
         /// Try the same thing again.
