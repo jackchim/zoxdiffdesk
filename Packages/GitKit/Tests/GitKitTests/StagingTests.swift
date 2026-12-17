@@ -258,7 +258,7 @@ struct StagingTests {
         let lock = repo.file(".git/index.lock")
 
         // Released while staging waits: the retry succeeds.
-        FileManager.default.createFile(atPath: lock.path, contents: Data())
+        #expect(FileManager.default.createFile(atPath: lock.path, contents: Data()))
         let release = Task {
             try await Task.sleep(for: .milliseconds(1500))
             try FileManager.default.removeItem(at: lock)
@@ -270,7 +270,7 @@ struct StagingTests {
         // Held throughout: three retries one second apart, then the error; the lock stays.
         try repo.write("a.txt", "3\n")
         let shown = try await Self.shown(b, staged: false, "a.txt")
-        FileManager.default.createFile(atPath: lock.path, contents: Data())
+        #expect(FileManager.default.createFile(atPath: lock.path, contents: Data()))
         let start = ContinuousClock.now
         await #expect(throws: GitError.indexLocked) { try await b.stage(shown, from: .unstaged) }
         #expect(ContinuousClock.now - start >= .seconds(3))
