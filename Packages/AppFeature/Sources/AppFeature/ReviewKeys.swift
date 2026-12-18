@@ -106,6 +106,11 @@ public struct AppCommands: Commands {
             Button(L("Export All Reviews…")) { RootActions.exportAll(model) }
                 .disabled(model.repository == nil)
             Button(L("Import Reviews…")) { RootActions.importPanel(model) }
+            Divider()
+            Button(L("Save Review to Git Notes…")) { RootActions.exportToNotes(model) }
+                .disabled(!model.canUseNotes)
+            Button(L("Import Review from Git Notes")) { RootActions.importFromNotes(model) }
+                .disabled(!model.canUseNotes)
         }
     }
 }

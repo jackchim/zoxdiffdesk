@@ -141,6 +141,7 @@
 "How to Install git" = "How to Install git";
 "If you use Homebrew, install or update its git:" = "If you use Homebrew, install or update its git:";
 "Import" = "Import";
+"Import Review from Git Notes" = "Import Review from Git Notes";
 "Import Reviews…" = "Import Reviews…";
 "Import finished" = "Import finished";
 "Imported %d reviews: %d comment threads with %d comments, and %d viewed files." = "Imported %d reviews: %d comment threads with %d comments, and %d viewed files.";
@@ -246,6 +247,7 @@
 "Review data deleted" = "Review data deleted";
 "Review data is kept in" = "Review data is kept in";
 "Review every change on a branch since it left another, like a pull request" = "Review every change on a branch since it left another, like a pull request";
+"Review saved to git notes" = "Review saved to git notes";
 "Review sessions need the review database." = "Review sessions need the review database.";
 "Review status (⌥A approve, ⌥R request changes)" = "Review status (⌥A approve, ⌥R request changes)";
 "Reviewing" = "Reviewing";
@@ -258,6 +260,9 @@
 "Safe mode runs none of them. Trusting runs only the clean/smudge filters; diff drivers, external diff, fsmonitor and hooks never run." = "Safe mode runs none of them. Trusting runs only the clean/smudge filters; diff drivers, external diff, fsmonitor and hooks never run.";
 "Safe mode: the repository's filters are not applied, so this may differ from git status." = "Safe mode: the repository's filters are not applied, so this may differ from git status.";
 "Save" = "Save";
+"Save Review to Git Notes…" = "Save Review to Git Notes…";
+"Save this review to git notes?" = "Save this review to git notes?";
+"Save to Notes" = "Save to Notes";
 "Search Commits" = "Search Commits";
 "Search Older Commits" = "Search Older Commits";
 "Search commit messages, authors and hashes (⌥⌘F)" = "Search commit messages, authors and hashes (⌥⌘F)";
@@ -302,6 +307,8 @@
 "The git that was found could not be started. Choose another one in Settings." = "The git that was found could not be started. Choose another one in Settings.";
 "The lines this comment was on changed; it is kept here." = "The lines this comment was on changed; it is kept here.";
 "The name of %@ isn't valid UTF-8, so it can't be passed to git safely. Use git in Terminal." = "The name of %@ isn't valid UTF-8, so it can't be passed to git safely. Use git in Terminal.";
+"The note on this commit holds no review of it." = "The note on this commit holds no review of it.";
+"The note on this commit is %@, more than the %@ ZoxDiffDesk reads." = "The note on this commit is %@, more than the %@ ZoxDiffDesk reads.";
 "The patch isn't UTF-8 text, so it can't go on the clipboard." = "The patch isn't UTF-8 text, so it can't go on the clipboard.";
 "The report has app, system and git versions, settings, logs and database row counts. It has no source code, commit messages or comments, and your home folder and email addresses are removed. Nothing is sent: you decide whether to send it." = "The report has app, system and git versions, settings, logs and database row counts. It has no source code, commit messages or comments, and your home folder and email addresses are removed. Nothing is sent: you decide whether to send it.";
 "The repository data is damaged" = "The repository data is damaged";
@@ -315,6 +322,7 @@
 "This build has no update check." = "This build has no update check.";
 "This comment has no finished suggestion block." = "This comment has no finished suggestion block.";
 "This commit changes no files." = "This commit changes no files.";
+"This commit has no review note." = "This commit has no review note.";
 "This export uses format %d, which this version of ZoxDiffDesk no longer reads." = "This export uses format %d, which this version of ZoxDiffDesk no longer reads.";
 "This export uses format %d; this version of ZoxDiffDesk reads up to format %d. Update the app to import it." = "This export uses format %d; this version of ZoxDiffDesk reads up to format %d. Update the app to import it.";
 "This file has a merge conflict" = "This file has a merge conflict";
@@ -361,6 +369,7 @@
 "Word wrap" = "Word wrap";
 "Working Tree" = "Working Tree";
 "Write" = "Write";
+"Wrote %d comment threads to refs/notes/zoxdiffdesk. Notes are shared only when you push that ref." = "Wrote %d comment threads to refs/notes/zoxdiffdesk. Notes are shared only when you push that ref.";
 "Xcode command line tools" = "Xcode command line tools";
 "You don't have permission to read %@." = "You don't have permission to read %@.";
 "ZoxDiffDesk is built with these open-source components. Thank you to their authors." = "ZoxDiffDesk is built with these open-source components. Thank you to their authors.";
@@ -368,6 +377,7 @@
 "ZoxDiffDesk needs git %@ or later; older versions print output it can't read reliably, so the repository was not opened." = "ZoxDiffDesk needs git %@ or later; older versions print output it can't read reliably, so the repository was not opened.";
 "ZoxDiffDesk quit unexpectedly last time" = "ZoxDiffDesk quit unexpectedly last time";
 "ZoxDiffDesk reads repositories with the git on your Mac. Install the Xcode command line tools or Homebrew's git, or choose a git in Settings." = "ZoxDiffDesk reads repositories with the git on your Mac. Install the Xcode command line tools or Homebrew's git, or choose a git in Settings.";
+"ZoxDiffDesk writes this commit's comments, status and viewed files to refs/notes/zoxdiffdesk in the repository, replacing a note already there. Nothing else in the repository changes, and nothing is pushed." = "ZoxDiffDesk writes this commit's comments, status and viewed files to refs/notes/zoxdiffdesk in the repository, replacing a note already there. Nothing else in the repository changes, and nothing is pushed.";
 "and %d more" = "and %d more";
 "bin" = "bin";
 "edited" = "edited";
@@ -375,6 +385,7 @@
 "git couldn't read an object. Run git fsck in Terminal to check the repository." = "git couldn't read an object. Run git fsck in Terminal to check the repository.";
 "git isn't installed" = "git isn't installed";
 "git isn't responding" = "git isn't responding";
+"git needs your name and email to write a note. Set them with git config user.name and git config user.email, then try again." = "git needs your name and email to write a note. Set them with git config user.name and git config user.email, then try again.";
 "git printed nothing for %d seconds and was stopped. Nothing else was affected." = "git printed nothing for %d seconds and was stopped. Nothing else was affected.";
 "git refuses to read %@ because another user owns it. You can trust it for this session only; nothing is written to your git configuration." = "git refuses to read %@ because another user owns it. You can trust it for this session only; nothing is written to your git configuration.";
 "git reported an error" = "git reported an error";

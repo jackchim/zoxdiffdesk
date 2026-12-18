@@ -123,7 +123,7 @@ struct CombinedDiffTests {
         index \(Self.a),\(Self.b)..\(Self.c)
         --- a/f
         +++ b/f
-        @@@ -65,6 -65,9 +63,6 @@@ line 6
+        @@@ -65,6 -65,9 +63,5 @@@ line 6
           line 64
         + line 67
           line 68

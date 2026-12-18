@@ -16,7 +16,8 @@ struct SuggestionReviewTests {
 
         await review.handle(.comment(file: 0, side: .new, lines: 10...11))
         let draft = try #require(review.drafts.keys.first)
-        #expect(review.canSuggest(try #require(review.drafts[draft])))
+        let first = try #require(review.drafts[draft])
+        #expect(review.canSuggest(first))
         review.drafts[draft]?.text = "Spell it out:"
         await review.insertSuggestion(draft)
         #expect(review.drafts[draft]?.text == "Spell it out:\n```suggestion\nten\nline 11\n```\n")
@@ -48,7 +49,8 @@ struct SuggestionReviewTests {
         let drafts = review.drafts
         let old = try #require(drafts.first { $0.value.side == .old }?.key)
         let new = try #require(drafts.first { $0.value.side == .new }?.key)
-        #expect(review.canSuggest(try #require(drafts[old])) == false)
+        let oldDraft = try #require(drafts[old])
+        #expect(review.canSuggest(oldDraft) == false)
         review.drafts[old]?.text = "```suggestion\nq\n```"
         review.drafts[new]?.text = "```suggestion\nz\n```"
         await review.submitDraft(old)
@@ -62,8 +64,9 @@ struct SuggestionReviewTests {
         }
         // A comment without a block has nothing to copy.
         let any = try #require(review.threads.first)
-        var plain = try #require(review.comments[try #require(any.id)]?.first)
+        let anyID = try #require(any.id)
+        var plain = try #require(review.comments[anyID]?.first)
         plain.bodyMd = "Looks fine"
-        #expect(await review.suggestionPatch(thread: try #require(any.id), comment: plain) == .failure(.noSuggestion))
+        #expect(await review.suggestionPatch(thread: anyID, comment: plain) == .failure(.noSuggestion))
     }
 }

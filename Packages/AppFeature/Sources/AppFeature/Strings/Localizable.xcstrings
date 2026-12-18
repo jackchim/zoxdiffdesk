@@ -2398,6 +2398,23 @@
         }
       }
     },
+    "Import Review from Git Notes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import Review from Git Notes"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从 Git Notes 导入评审"
+          }
+        }
+      }
+    },
     "Import Reviews…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4183,6 +4200,23 @@
         }
       }
     },
+    "Review saved to git notes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review saved to git notes"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "评审已保存到 git notes"
+          }
+        }
+      }
+    },
     "Review sessions need the review database." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4383,6 +4417,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "保存"
+          }
+        }
+      }
+    },
+    "Save Review to Git Notes…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save Review to Git Notes…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将评审保存到 Git Notes…"
+          }
+        }
+      }
+    },
+    "Save this review to git notes?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save this review to git notes?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将这次评审保存到 git notes？"
+          }
+        }
+      }
+    },
+    "Save to Notes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save to Notes"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存到注记"
           }
         }
       }
@@ -5135,6 +5220,40 @@
         }
       }
     },
+    "The note on this commit holds no review of it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The note on this commit holds no review of it."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个提交上的注记不包含对它的评审。"
+          }
+        }
+      }
+    },
+    "The note on this commit is %@, more than the %@ ZoxDiffDesk reads." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The note on this commit is %@, more than the %@ ZoxDiffDesk reads."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个提交上的注记大小为 %1$@，超过了 ZoxDiffDesk 读取的上限 %2$@。"
+          }
+        }
+      }
+    },
     "The patch isn't UTF-8 text, so it can't go on the clipboard." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5352,6 +5471,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此提交没有改动任何文件。"
+          }
+        }
+      }
+    },
+    "This commit has no review note." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This commit has no review note."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个提交没有评审注记。"
           }
         }
       }
@@ -6138,6 +6274,23 @@
         }
       }
     },
+    "Wrote %d comment threads to refs/notes/zoxdiffdesk. Notes are shared only when you push that ref." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wrote %d comment threads to refs/notes/zoxdiffdesk. Notes are shared only when you push that ref."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已将 %d 个评论线程写入 refs/notes/zoxdiffdesk。只有推送这个引用时，注记才会共享出去。"
+          }
+        }
+      }
+    },
     "Xcode command line tools" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6257,6 +6410,23 @@
         }
       }
     },
+    "ZoxDiffDesk writes this commit's comments, status and viewed files to refs/notes/zoxdiffdesk in the repository, replacing a note already there. Nothing else in the repository changes, and nothing is pushed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZoxDiffDesk writes this commit's comments, status and viewed files to refs/notes/zoxdiffdesk in the repository, replacing a note already there. Nothing else in the repository changes, and nothing is pushed."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZoxDiffDesk 会把这个提交的评论、状态和已查看文件写入仓库的 refs/notes/zoxdiffdesk，并替换已有的注记。仓库的其他内容不会改变，也不会推送任何内容。"
+          }
+        }
+      }
+    },
     "and %d more" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6372,6 +6542,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "git 没有响应"
+          }
+        }
+      }
+    },
+    "git needs your name and email to write a note. Set them with git config user.name and git config user.email, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "git needs your name and email to write a note. Set them with git config user.name and git config user.email, then try again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "git 需要你的姓名和邮箱才能写入注记。请用 git config user.name 和 git config user.email 设置后再试。"
           }
         }
       }

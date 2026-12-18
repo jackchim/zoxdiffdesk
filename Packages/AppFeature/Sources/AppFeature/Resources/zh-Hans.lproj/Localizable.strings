@@ -141,6 +141,7 @@
 "How to Install git" = "如何安装 git";
 "If you use Homebrew, install or update its git:" = "如果你用 Homebrew，可以安装或更新它的 git：";
 "Import" = "导入";
+"Import Review from Git Notes" = "从 Git Notes 导入评审";
 "Import Reviews…" = "导入审阅…";
 "Import finished" = "导入完成";
 "Imported %d reviews: %d comment threads with %d comments, and %d viewed files." = "导入了 %d 项审阅：%d 个评论线程，共 %d 条评论，以及 %d 个已看过的文件。";
@@ -246,6 +247,7 @@
 "Review data deleted" = "审阅数据已删除";
 "Review data is kept in" = "审阅数据保存在";
 "Review every change on a branch since it left another, like a pull request" = "像拉取请求一样，审阅一个分支从另一个分支分出后的全部改动";
+"Review saved to git notes" = "评审已保存到 git notes";
 "Review sessions need the review database." = "审阅会话需要审阅数据库。";
 "Review status (⌥A approve, ⌥R request changes)" = "审阅状态（⌥A 批准，⌥R 要求修改）";
 "Reviewing" = "审阅";
@@ -258,6 +260,9 @@
 "Safe mode runs none of them. Trusting runs only the clean/smudge filters; diff drivers, external diff, fsmonitor and hooks never run." = "安全模式一个都不运行。信任只运行 clean/smudge 过滤器；diff 驱动、外部 diff、fsmonitor 和钩子始终不运行。";
 "Safe mode: the repository's filters are not applied, so this may differ from git status." = "安全模式：工作区 diff 未应用仓库过滤器，可能与 git status 不同。";
 "Save" = "保存";
+"Save Review to Git Notes…" = "将评审保存到 Git Notes…";
+"Save this review to git notes?" = "将这次评审保存到 git notes？";
+"Save to Notes" = "保存到注记";
 "Search Commits" = "搜索提交";
 "Search Older Commits" = "搜索更早的提交";
 "Search commit messages, authors and hashes (⌥⌘F)" = "搜索提交信息、作者和哈希（⌥⌘F）";
@@ -302,6 +307,8 @@
 "The git that was found could not be started. Choose another one in Settings." = "找到的 git 无法启动。请在“设置”中选择另一个。";
 "The lines this comment was on changed; it is kept here." = "这条评论所在的行已经改变，评论保留在这里。";
 "The name of %@ isn't valid UTF-8, so it can't be passed to git safely. Use git in Terminal." = "%@ 的文件名不是有效的 UTF-8，无法安全地传给 git。请在终端里用 git。";
+"The note on this commit holds no review of it." = "这个提交上的注记不包含对它的评审。";
+"The note on this commit is %@, more than the %@ ZoxDiffDesk reads." = "这个提交上的注记大小为 %1$@，超过了 ZoxDiffDesk 读取的上限 %2$@。";
 "The patch isn't UTF-8 text, so it can't go on the clipboard." = "补丁不是 UTF-8 文本，无法放到剪贴板。";
 "The report has app, system and git versions, settings, logs and database row counts. It has no source code, commit messages or comments, and your home folder and email addresses are removed. Nothing is sent: you decide whether to send it." = "诊断包包含 App、系统和 git 的版本、设置、日志以及数据库各表的行数，不含源代码、提交信息和评论，用户主目录和邮箱地址已去除。App 不会发送任何内容，是否发送由你决定。";
 "The repository data is damaged" = "仓库数据已损坏";
@@ -315,6 +322,7 @@
 "This build has no update check." = "这个版本没有更新检查。";
 "This comment has no finished suggestion block." = "这条评论没有完整的建议块。";
 "This commit changes no files." = "此提交没有改动任何文件。";
+"This commit has no review note." = "这个提交没有评审注记。";
 "This export uses format %d, which this version of ZoxDiffDesk no longer reads." = "这个导出文件使用格式 %d，当前版本的 ZoxDiffDesk 已经不再读取。";
 "This export uses format %d; this version of ZoxDiffDesk reads up to format %d. Update the app to import it." = "这个导出文件使用格式 %1$d，当前版本的 ZoxDiffDesk 最多只能读取格式 %2$d。请更新应用后再导入。";
 "This file has a merge conflict" = "这个文件有合并冲突";
@@ -361,6 +369,7 @@
 "Word wrap" = "自动换行";
 "Working Tree" = "工作区";
 "Write" = "编辑";
+"Wrote %d comment threads to refs/notes/zoxdiffdesk. Notes are shared only when you push that ref." = "已将 %d 个评论线程写入 refs/notes/zoxdiffdesk。只有推送这个引用时，注记才会共享出去。";
 "Xcode command line tools" = "Xcode 命令行工具";
 "You don't have permission to read %@." = "你没有读取 %@ 的权限。";
 "ZoxDiffDesk is built with these open-source components. Thank you to their authors." = "ZoxDiffDesk 使用了以下开源组件，感谢它们的作者。";
@@ -368,6 +377,7 @@
 "ZoxDiffDesk needs git %@ or later; older versions print output it can't read reliably, so the repository was not opened." = "ZoxDiffDesk 需要 git %@ 或更新版本；旧版本的输出无法可靠解析，所以没有打开这个仓库。";
 "ZoxDiffDesk quit unexpectedly last time" = "ZoxDiffDesk 上次意外退出";
 "ZoxDiffDesk reads repositories with the git on your Mac. Install the Xcode command line tools or Homebrew's git, or choose a git in Settings." = "ZoxDiffDesk 使用你 Mac 上的 git 读取仓库。请安装 Xcode 命令行工具或 Homebrew 的 git，或在“设置”中选择一个 git。";
+"ZoxDiffDesk writes this commit's comments, status and viewed files to refs/notes/zoxdiffdesk in the repository, replacing a note already there. Nothing else in the repository changes, and nothing is pushed." = "ZoxDiffDesk 会把这个提交的评论、状态和已查看文件写入仓库的 refs/notes/zoxdiffdesk，并替换已有的注记。仓库的其他内容不会改变，也不会推送任何内容。";
 "and %d more" = "等另外 %d 个";
 "bin" = "二进制";
 "edited" = "已编辑";
@@ -375,6 +385,7 @@
 "git couldn't read an object. Run git fsck in Terminal to check the repository." = "git 无法读取一个对象。请在终端运行 git fsck 检查仓库。";
 "git isn't installed" = "没有安装 git";
 "git isn't responding" = "git 没有响应";
+"git needs your name and email to write a note. Set them with git config user.name and git config user.email, then try again." = "git 需要你的姓名和邮箱才能写入注记。请用 git config user.name 和 git config user.email 设置后再试。";
 "git printed nothing for %d seconds and was stopped. Nothing else was affected." = "git 已经 %d 秒没有输出，已被停止。其他内容未受影响。";
 "git refuses to read %@ because another user owns it. You can trust it for this session only; nothing is written to your git configuration." = "%@ 属于其他用户，git 拒绝读取。可以仅在本次会话中信任它，不会写入你的 git 配置。";
 "git reported an error" = "git 报告了错误";

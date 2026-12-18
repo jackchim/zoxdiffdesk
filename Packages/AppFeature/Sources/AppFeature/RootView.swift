@@ -320,6 +320,26 @@ public enum RootActions {
         }
     }
 
+    /// Writes the open commit's review to `git notes`, after saying what it writes (1.1-06).
+    public static func exportToNotes(_ model: RepositoryModel) {
+        let alert = NSAlert()
+        alert.messageText = L("Save this review to git notes?")
+        alert.informativeText = L("ZoxDiffDesk writes this commit's comments, status and viewed files to refs/notes/zoxdiffdesk in the repository, replacing a note already there. Nothing else in the repository changes, and nothing is pushed.")
+        alert.addButton(withTitle: L("Save to Notes"))
+        alert.addButton(withTitle: L("Cancel"))
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        Task {
+            do { try await model.exportToNotes() } catch { model.show(error: error) }
+        }
+    }
+
+    /// Adds the review in the open commit's note.
+    public static func importFromNotes(_ model: RepositoryModel) {
+        Task {
+            do { try await model.importFromNotes() } catch { model.show(error: error) }
+        }
+    }
+
     private static let markdownType = UTType(filenameExtension: "md") ?? .plainText
 
     private static func save(_ data: Data, name: String, type: UTType, model: RepositoryModel) {
