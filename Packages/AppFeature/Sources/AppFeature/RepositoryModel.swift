@@ -36,7 +36,7 @@ public final class RepositoryModel {
     public internal(set) var problem: Problem?
     /// What "Try Again" does for `problem`.
     /// Parsed diffs of commits seen recently, so going back to one does not ask git (M3-10).
-    @ObservationIgnored let diffCache = ParsedDiffCache()
+    let diffCache = ParsedDiffCache()
     @ObservationIgnored private var retryAction: (@MainActor () async -> Void)?
     /// The git setup guide is up (git missing or too old, §4.8).
     public var gitSetupShown = false

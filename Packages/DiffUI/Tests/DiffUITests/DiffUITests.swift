@@ -153,3 +153,40 @@ struct DiffUITests {
         }
     }
 }
+
+/// M3-06: what VoiceOver reads for diff rows (line number, change type, text, comments).
+@MainActor
+struct DiffAccessibilityTests {
+    static func line(_ kind: DiffLine.Kind, old: Int?, new: Int?) -> DiffLine {
+        DiffLine(kind: kind, oldNumber: old, newNumber: new, textRange: 0..<0)
+    }
+
+    @Test func unifiedRowsSayNumberKindAndText() {
+        #expect(DiffAccessibility.unified(Self.line(.addition, old: nil, new: 12), text: "let a = 1", comments: 0)
+                == "Line 12, added: let a = 1")
+        #expect(DiffAccessibility.unified(Self.line(.deletion, old: 11, new: nil), text: "let a = 0", comments: 2)
+                == "Line 11, deleted: let a = 0, 2 comments")
+        #expect(DiffAccessibility.unified(Self.line(.context, old: 9, new: 10), text: "   ", comments: 1)
+                == "Line 10, unchanged: blank line, 1 comment")
+    }
+
+    @Test func splitRowsReadBothHalvesAndContextOnce() {
+        let old = (Self.line(.deletion, old: 4, new: nil), "a")
+        let new = (Self.line(.addition, old: nil, new: 4), "b")
+        #expect(DiffAccessibility.split(old: old, new: new, comments: 0)
+                == "Old line 4, deleted: a; New line 4, added: b")
+        #expect(DiffAccessibility.split(old: nil, new: new, comments: 0) == "New line 4, added: b")
+        let ctx = (Self.line(.context, old: 7, new: 8), "same")
+        #expect(DiffAccessibility.split(old: ctx, new: ctx, comments: 0) == "Old line 7, unchanged: same")
+    }
+
+    @Test func longLinesAreCutAndHunksNamed() throws {
+        let long = String(repeating: "x", count: 1_000)
+        let label = DiffAccessibility.unified(Self.line(.addition, old: nil, new: 1), text: long, comments: 0)
+        #expect(label.count < 400 && label.hasSuffix("…"))
+        let patch = Array("diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -10,1 +12,1 @@ func load()\n-x\n+y\n".utf8)
+        let h = try #require(try DiffStreamParser.parse(patch).files.first?.hunks.first)
+        #expect(DiffAccessibility.hunk(h, section: " func load()") == "Changes at old line 10, new line 12: func load()")
+        #expect(DiffAccessibility.hunk(h, section: "") == "Changes at old line 10, new line 12")
+    }
+}

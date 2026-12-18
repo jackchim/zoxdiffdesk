@@ -107,6 +107,7 @@ struct SavedThreadView: View {
                     Button { review.toggleExpanded(id) } label: {
                         Image(systemName: open ? "chevron.down" : "chevron.right")
                     }
+                    .accessibilityLabel(open ? L("Hide resolved comments") : L("Show resolved comments"))
                     .buttonStyle(.plain)
                     Label(L("Resolved"), systemImage: "checkmark.circle.fill").foregroundStyle(.green).font(.caption)
                 }
@@ -154,6 +155,7 @@ struct CommentRow: View {
                         if let id = comment.id { Task { await review.delete(id) } }
                     }
                 } label: { Image(systemName: "ellipsis") }
+                .accessibilityLabel(L("Comment actions"))
                 .menuStyle(.borderlessButton)
                 .menuIndicator(.hidden)
                 .fixedSize()

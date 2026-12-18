@@ -33,3 +33,25 @@
 "Generated" = "生成文件";
 "Lock file or marked linguist-generated; folded by default" = "锁文件或标记为 linguist-generated 的文件，默认折叠";
 "… %d more characters" = "…（还有 %d 个字符）";
+
+/* M3-06 VoiceOver labels for diff rows */
+"added" = "新增";
+"deleted" = "删除";
+"unchanged" = "未改动";
+"blank line" = "空行";
+"Old line %d" = "旧第 %d 行";
+"New line %d" = "新第 %d 行";
+"Line %d" = "第 %d 行";
+"Line" = "行";
+"%@, %@: %@" = "%1$@，%2$@：%3$@";
+"Changes at old line %d, new line %d" = "改动位于旧第 %1$d 行、新第 %2$d 行";
+"1 comment" = "1 条评论";
+"%d comments" = "%d 条评论";
+"Comment on old line %d" = "评论旧第 %d 行";
+"Comment on new line %d" = "评论新第 %d 行";
+"Comment on this line" = "评论这一行";
+
+/* M3-06 accessibility labels */
+"renamed to" = "重命名为";
+"%d lines added" = "新增 %d 行";
+"%d lines deleted" = "删除 %d 行";

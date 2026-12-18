@@ -17,16 +17,19 @@ struct FileHeaderBar: View {
             }
             .buttonStyle(.borderless)
             .help(info.collapsed ? L("Expand file") : L("Collapse file"))
+            .accessibilityLabel(info.collapsed ? L("Expand file") : L("Collapse file"))
             if let s = info.status {
                 Text(String(s))
                     .font(.system(size: 11, weight: .semibold, design: .monospaced))
                     .foregroundStyle(statusColor(s))
                     .frame(width: 16)
                     .help(statusHelp(s))
+                    .accessibilityLabel(statusHelp(s))
             }
             if let old = info.oldPath {
                 Text(verbatim: old).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                 Image(systemName: "arrow.right").foregroundStyle(.secondary).font(.caption)
+                    .accessibilityLabel(L("renamed to"))
             }
             Text(verbatim: info.path).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
                 .textSelection(.enabled)
@@ -45,7 +48,9 @@ struct FileHeaderBar: View {
                 Text(L("Binary")).font(.caption).foregroundStyle(.secondary)
             } else {
                 Text(verbatim: "+\(info.additions)").foregroundStyle(Color(nsColor: .systemGreen)).monospacedDigit()
+                    .accessibilityLabel(L("%d lines added", info.additions))
                 Text(verbatim: "−\(info.deletions)").foregroundStyle(Color(nsColor: .systemRed)).monospacedDigit()
+                    .accessibilityLabel(L("%d lines deleted", info.deletions))
             }
             encodingMenu
             Toggle(L("Viewed"), isOn: Binding(get: { info.viewed }, set: { _ in perform(.toggleViewed(file: file)) }))
@@ -114,7 +119,7 @@ struct ExpanderBar: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: "ellipsis").foregroundStyle(.secondary)
+            Image(systemName: "ellipsis").foregroundStyle(.secondary).accessibilityHidden(true)
             Text(L("%d hidden lines", gap.count)).foregroundStyle(.secondary)
             if gap.count > ContextExpansion.step {
                 if gap.beforeHunk > 0 {

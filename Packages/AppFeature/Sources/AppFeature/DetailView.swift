@@ -260,7 +260,9 @@ struct FileTreeRow: View {
                     Text(node.name).lineLimit(1).truncationMode(.middle)
                         .fontWeight(review.currentFile == f ? .semibold : .regular)
                     Spacer(minLength: 4)
-                    if review.isViewed(f) { Image(systemName: "checkmark").foregroundStyle(.secondary).help(L("Viewed")) }
+                    if review.isViewed(f) {
+                        Image(systemName: "checkmark").foregroundStyle(.secondary).help(L("Viewed")).accessibilityLabel(L("Viewed"))
+                    }
                     if node.isBinary {
                         Text(L("bin")).foregroundStyle(.secondary)
                     } else {
@@ -298,7 +300,7 @@ struct FindBar: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
             TextField(L("Find in this diff"), text: $text)
                 .textFieldStyle(.roundedBorder)
                 .focused($focused)
@@ -309,9 +311,11 @@ struct FindBar: View {
                 .accessibilityIdentifier("findSummary")
             Button { Task { await review.findNext(by: -1) } } label: { Image(systemName: "chevron.up") }
                 .help(L("Previous Result"))
+                .accessibilityLabel(L("Previous Result"))
                 .disabled(review.findMatches.isEmpty)
             Button { Task { await review.findNext() } } label: { Image(systemName: "chevron.down") }
                 .help(L("Next Result"))
+                .accessibilityLabel(L("Next Result"))
                 .disabled(review.findMatches.isEmpty)
             Spacer()
             Button(L("Done")) { review.hideFindBar() }

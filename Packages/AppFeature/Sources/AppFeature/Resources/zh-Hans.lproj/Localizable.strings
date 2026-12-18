@@ -361,3 +361,9 @@
 "Not Now" = "以后再说";
 "Turn on crash reports to be offered a diagnostic report after a crash. The report stays on this Mac until you send it yourself; you can change this in Settings > Privacy." = "打开崩溃报告后，每次崩溃都会提议生成诊断包。诊断包留在这台 Mac 上，由你自己决定是否发送；可在“设置 > 隐私”中更改。";
 "A diagnostic report can help find the cause. It stays on this Mac until you send it yourself." = "诊断包有助于查明原因。它留在这台 Mac 上，由你自己决定是否发送。";
+
+/* M3-06 accessibility labels */
+"Remove path filter" = "移除路径筛选";
+"Hide resolved comments" = "收起已解决的评论";
+"Show resolved comments" = "展开已解决的评论";
+"Comment actions" = "评论操作";

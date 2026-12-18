@@ -62,8 +62,53 @@ final class LineRowView: NSView {
     var findOutline: NSColor = .systemOrange
     /// Called with (side, line, shift held) when the gutter is clicked.
     var onGutterClick: ((DiffSide, Int, Bool) -> Void)?
+    /// What VoiceOver reads for this row (M3-06).
+    var accessibilityText = ""
 
     override var isFlipped: Bool { true }
+
+    // MARK: Accessibility (M3-06)
+
+    override func isAccessibilityElement() -> Bool { true }
+    override func accessibilityRole() -> NSAccessibility.Role? { .staticText }
+    override func accessibilityLabel() -> String? { accessibilityText }
+    override func accessibilityValue() -> Any? { nil }
+
+    /// The sides of this row that can take a comment, as (side, line).
+    private var commentTargets: [(side: DiffSide, line: Int)] {
+        switch content {
+        case .unified(let c): return c.anchor.map { [$0] } ?? []
+        case .split(let l, let r): return [l?.anchor, r?.anchor].compactMap { $0 }
+        case .text: return []
+        }
+    }
+
+    /// "Comment on this line" for each side that can take a comment, so VoiceOver and Full
+    /// Keyboard Access users reach what a gutter click does.
+    override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
+        let targets = commentTargets
+        guard !targets.isEmpty else { return nil }
+        if targets.count == 1 {
+            return [NSAccessibilityCustomAction(name: L("Comment on this line"), target: self,
+                                                selector: #selector(commentOnFirstSide))]
+        }
+        return [
+            NSAccessibilityCustomAction(name: L("Comment on old line %d", targets[0].line), target: self,
+                                        selector: #selector(commentOnFirstSide)),
+            NSAccessibilityCustomAction(name: L("Comment on new line %d", targets[1].line), target: self,
+                                        selector: #selector(commentOnSecondSide)),
+        ]
+    }
+
+    @objc private func commentOnFirstSide() -> Bool { commentOn(0) }
+    @objc private func commentOnSecondSide() -> Bool { commentOn(1) }
+
+    private func commentOn(_ i: Int) -> Bool {
+        let targets = commentTargets
+        guard i < targets.count else { return false }
+        onGutterClick?(targets[i].side, targets[i].line, false)
+        return true
+    }
     override var isOpaque: Bool { true }
 
     override func draw(_ dirtyRect: NSRect) {

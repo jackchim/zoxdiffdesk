@@ -338,16 +338,36 @@ public struct DiffTableView: NSViewRepresentable {
                 v.content = .text(LineText.plain(text, font: geometry.font, color: p.hunkHeaderText.nsColor),
                                   fill: p.hunkHeaderBackground.over(p.background).nsColor,
                                   indent: 2 * geometry.numberWidth + geometry.signWidth)
+                v.accessibilityText = DiffAccessibility.hunk(hunk, section: section)
                 return v
             case .unified(let r):
                 let v = lineView(tableView)
                 v.content = .unified(cell(r, side: nil))
+                v.accessibilityText = DiffAccessibility.unified(line(r), text: plainText(r), comments: threadsBelow(row))
                 return v
             case .split(_, let left, let right):
                 let v = lineView(tableView)
                 v.content = .split(left.map { cell($0, side: .old) }, right.map { cell($0, side: .new) })
+                v.accessibilityText = DiffAccessibility.split(old: left.map { (line($0), plainText($0)) },
+                                                              new: right.map { (line($0), plainText($0)) },
+                                                              comments: threadsBelow(row))
                 return v
             }
+        }
+
+        private func line(_ r: LineRef) -> DiffLine { files[r.file].hunks[r.hunk].lines[r.line] }
+
+        /// The line's text as VoiceOver reads it, in the file's encoding.
+        private func plainText(_ r: LineRef) -> String {
+            let enc = source?.encoding(file: r.file) ?? DetectedEncoding(encoding: .utf8, source: .utf8)
+            return LineText.decode(files[r.file].text(of: line(r)), encoding: enc, tabWidth: metrics.tabWidth).string
+        }
+
+        /// Comment threads shown right under `row`, which belong to its line.
+        private func threadsBelow(_ row: Int) -> Int {
+            var n = 0, i = row + 1
+            while i < rows.count, case .thread = rows[i] { n += 1; i += 1 }
+            return n
         }
 
         private func lineView(_ table: NSTableView) -> LineRowView {

@@ -623,10 +623,11 @@ struct PathToken: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            Image(systemName: "folder").foregroundStyle(Color.accentColor)
+            Image(systemName: "folder").foregroundStyle(Color.accentColor).accessibilityHidden(true)
             Text(L("Path")).font(.caption)
             Text(verbatim: path).font(.caption.monospaced()).lineLimit(1).truncationMode(.middle)
             Button(action: remove) { Image(systemName: "xmark").font(.caption2.weight(.semibold)) }
+                .accessibilityLabel(L("Remove path filter"))
                 .buttonStyle(.plain)
                 .foregroundStyle(.secondary)
                 .help(L("Show commits that change any file"))
@@ -645,7 +646,7 @@ struct CommitSearchField: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
             TextField(L("Search commits, authors and hashes"), text: $model.searchText)
                 .textFieldStyle(.plain)
                 .focused($focused)
@@ -654,6 +655,7 @@ struct CommitSearchField: View {
                 Text(verbatim: "⌥⌘F").font(.caption).foregroundStyle(.tertiary)
             } else {
                 Button { model.searchText = "" } label: { Image(systemName: "xmark.circle.fill") }
+                    .accessibilityLabel(L("Clear the search"))
                     .buttonStyle(.plain)
                     .foregroundStyle(.secondary)
                     .help(L("Clear the search"))
@@ -724,7 +726,9 @@ struct CommitRow: View {
                 Text(commit.authorName).lineLimit(1)
                 Spacer(minLength: 4)
                 Text(commit.authorDate, style: .date)
-                if commit.isMerge { Image(systemName: "arrow.triangle.merge").help(L("Merge commit")) }
+                if commit.isMerge {
+                    Image(systemName: "arrow.triangle.merge").help(L("Merge commit")).accessibilityLabel(L("Merge commit"))
+                }
             }
             .font(.caption)
             .foregroundStyle(.secondary)

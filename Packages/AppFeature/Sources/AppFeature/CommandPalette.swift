@@ -150,7 +150,7 @@ struct CommandPaletteView: View {
         let results = CommandPalette.filter(CommandPalette.commands(model), query: query, model: model)
         VStack(spacing: 0) {
             HStack(spacing: 8) {
-                Image(systemName: "command").foregroundStyle(.secondary)
+                Image(systemName: "command").foregroundStyle(.secondary).accessibilityHidden(true)
                 TextField(L("Type a command, or : and a line number"), text: $query)
                     .textFieldStyle(.plain)
                     .font(.title3)
