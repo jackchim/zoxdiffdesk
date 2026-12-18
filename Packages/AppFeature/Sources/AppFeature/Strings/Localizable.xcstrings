@@ -52,6 +52,40 @@
         }
       }
     },
+    "%@ is already used by %@. Change that one first." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is already used by %@. Change that one first."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 已被“%2$@”占用。请先修改那一项。"
+          }
+        }
+      }
+    },
+    "%@ is now %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is now %@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%1$@”现在是 %2$@。"
+          }
+        }
+      }
+    },
     "%@ of %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -422,23 +456,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "批准"
-          }
-        }
-      }
-    },
-    "Approve (⌥A)" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Approve (⌥A)"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "批准（⌥A）"
           }
         }
       }
@@ -1034,6 +1051,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "清除搜索"
+          }
+        }
+      }
+    },
+    "Click a key, then press the new one: a letter, digit, Space or punctuation key, alone or with ⌥. Esc cancels." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Click a key, then press the new one: a letter, digit, Space or punctuation key, alone or with ⌥. Esc cancels."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点按一个按键，再按下新的键：字母、数字、空格或标点键，可单独使用或配合 ⌥。按 Esc 取消。"
           }
         }
       }
@@ -2007,23 +2041,6 @@
         }
       }
     },
-    "Fold File (Space)" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fold File (Space)"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "折叠文件（空格）"
-          }
-        }
-      }
-    },
     "Fold or Unfold File" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2517,6 +2534,23 @@
         }
       }
     },
+    "Keys" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keys"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按键"
+          }
+        }
+      }
+    },
     "Layout" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2823,23 +2857,6 @@
         }
       }
     },
-    "Next Commit (J)" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Next Commit (J)"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "下一个提交（J）"
-          }
-        }
-      }
-    },
     "Next File" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2857,23 +2874,6 @@
         }
       }
     },
-    "Next File (])" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Next File (])"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "下一个文件（]）"
-          }
-        }
-      }
-    },
     "Next Hunk" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2887,23 +2887,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "下一个 hunk"
-          }
-        }
-      }
-    },
-    "Next Hunk (N)" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Next Hunk (N)"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "下一个变更块（N）"
           }
         }
       }
@@ -3452,6 +3435,23 @@
         }
       }
     },
+    "Press a key…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Press a key…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请按一个键…"
+          }
+        }
+      }
+    },
     "Press ⌘/ at any time to see every shortcut." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3520,23 +3520,6 @@
         }
       }
     },
-    "Previous Commit (K)" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Previous Commit (K)"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "上一个提交（K）"
-          }
-        }
-      }
-    },
     "Previous File" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3554,23 +3537,6 @@
         }
       }
     },
-    "Previous File ([)" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Previous File ([)"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "上一个文件（[）"
-          }
-        }
-      }
-    },
     "Previous Hunk" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3584,23 +3550,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "上一个 hunk"
-          }
-        }
-      }
-    },
-    "Previous Hunk (P)" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Previous Hunk (P)"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "上一个变更块（P）"
           }
         }
       }
@@ -3928,19 +3877,19 @@
         }
       }
     },
-    "Request Changes (⌥R)" : {
+    "Reset" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Request Changes (⌥R)"
+            "value" : "Reset"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要求修改（⌥R）"
+            "value" : "复原"
           }
         }
       }
@@ -4037,6 +3986,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Restore Default"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "恢复默认"
+          }
+        }
+      }
+    },
+    "Restore Defaults" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restore Defaults"
           }
         },
         "zh-Hans" : {
@@ -4795,6 +4761,23 @@
         }
       }
     },
+    "Space" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Space"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "空格"
+          }
+        }
+      }
+    },
     "Split" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5029,6 +5012,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "把这个文件移出下一次提交"
+          }
+        }
+      }
+    },
+    "That key can't be used. Use a letter, digit, Space or punctuation key." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That key can't be used. Use a letter, digit, Space or punctuation key."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个键不能使用。请用字母、数字、空格或标点键。"
           }
         }
       }
@@ -5641,23 +5641,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "切换已查看"
-          }
-        }
-      }
-    },
-    "Toggle Viewed (V)" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Toggle Viewed (V)"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "切换已查看（V）"
           }
         }
       }
@@ -6627,6 +6610,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "↑ ↓ 选择 · ↩ 运行 · esc 关闭 · 输入 : 加行号跳转到行"
+          }
+        }
+      }
+    },
+    "⌘ and ⌃ belong to the menus. Use a key alone or with ⌥." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌘ and ⌃ belong to the menus. Use a key alone or with ⌥."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌘ 和 ⌃ 留给菜单使用。请单独按一个键，或配合 ⌥。"
           }
         }
       }

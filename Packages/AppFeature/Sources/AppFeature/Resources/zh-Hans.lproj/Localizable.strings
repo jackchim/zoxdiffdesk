@@ -3,6 +3,8 @@
 "%@ changed after it was shown. The list was read again; look at the file, then try again." = "%@ 在显示之后又改过了。列表已重新读取，请再看一遍这个文件后重试。";
 "%@ has new commits since you last opened this review. Files that changed are no longer marked viewed." = "上次打开这次审阅后，%@ 有了新提交。有变化的文件不再算作已看过。";
 "%@ has new commits." = "%@ 有新提交。";
+"%@ is already used by %@. Change that one first." = "%1$@ 已被“%2$@”占用。请先修改那一项。";
+"%@ is now %@." = "“%1$@”现在是 %2$@。";
 "%@ of %@" = "%2$@ 个中的 %1$@ 个";
 "%@ uses this repository's “%@” filter, which safe mode turns off, so it would be stored unfiltered. Trust the repository's filters to stage it, or use git in Terminal." = "%@ 使用此仓库的“%@”过滤器，安全模式下它被关闭，暂存会存入未经过滤的内容。请信任此仓库的过滤器后再暂存，或在终端里用 git。";
 "%@ was moved or deleted. Its reviews are kept; choose its new folder to open it again." = "%@ 已被移动或删除。它的审阅都还在；选择它的新位置即可重新打开。";
@@ -25,7 +27,6 @@
 "Appearance" = "外观";
 "Apple's developer tools include git. Run this in Terminal and follow the prompts; Software Update keeps it current." = "Apple 的开发者工具自带 git。在终端运行下面的命令并按提示操作；之后由“软件更新”保持最新。";
 "Approve" = "批准";
-"Approve (⌥A)" = "批准（⌥A）";
 "Approved" = "已批准";
 "Author name" = "作者名";
 "Backup restored" = "已从备份恢复";
@@ -61,6 +62,7 @@
 "Choose the repository's new folder" = "选择这个仓库的新位置";
 "Choose…" = "选择…";
 "Clear the search" = "清除搜索";
+"Click a key, then press the new one: a letter, digit, Space or punctuation key, alone or with ⌥. Esc cancels." = "点按一个按键，再按下新的键：字母、数字、空格或标点键，可单独使用或配合 ⌥。按 Esc 取消。";
 "Click a line number to comment on that line, then Shift-click another number to cover a range. Comments are kept on this Mac." = "点按行号即可评论这一行，再按住 Shift 点按另一个行号可覆盖一段范围。评论只保存在这台 Mac 上。";
 "Close the find bar" = "关闭查找栏";
 "Code review: %@" = "代码审阅：%@";
@@ -118,7 +120,6 @@
 "Finding" = "查找";
 "Finish the review" = "完成审阅";
 "First parent" = "第一个父提交";
-"Fold File (Space)" = "折叠文件（空格）";
 "Fold or Unfold File" = "折叠或展开文件";
 "Follows the system" = "跟随系统";
 "Font" = "字体";
@@ -148,6 +149,7 @@
 "Its git configuration asks to run these programs:" = "它的 git 配置要求运行这些程序：";
 "Its index is locked (index.lock). Wait for the other process to finish, then try again. ZoxDiffDesk never deletes the lock file." = "它的索引被锁住了（index.lock）。等另一个进程结束后再试一次。ZoxDiffDesk 不会删除锁文件。";
 "Keyboard Shortcuts" = "键盘快捷键";
+"Keys" = "按键";
 "Layout" = "布局";
 "Leave a comment (Markdown)" = "写评论（支持 Markdown）";
 "Leave comments" = "写评论";
@@ -166,11 +168,8 @@
 "New Range Review" = "新建范围审阅";
 "New Range Review…" = "新建范围审阅…";
 "Next Commit" = "下一个提交";
-"Next Commit (J)" = "下一个提交（J）";
 "Next File" = "下一个文件";
-"Next File (])" = "下一个文件（]）";
 "Next Hunk" = "下一个 hunk";
-"Next Hunk (N)" = "下一个变更块（N）";
 "Next Result" = "下一个结果";
 "No backups yet. One is made each day the app opens." = "还没有备份。App 每天打开时会备份一次。";
 "No changes" = "没有改动";
@@ -203,15 +202,13 @@
 "Pick a commit from the list." = "从列表中选择一个提交。";
 "Pick what to review" = "选择要审阅的内容";
 "Press V as you finish each file, then ⌥A to approve or ⌥R to request changes." = "每看完一个文件按 V，最后按 ⌥A 批准或按 ⌥R 要求修改。";
+"Press a key…" = "请按一个键…";
 "Press ⌘/ at any time to see every shortcut." = "随时按 ⌘/ 查看全部快捷键。";
 "Press ⌘O, or drop a folder from Finder onto the window. Recent repositories stay in the sidebar." = "按 ⌘O，或把文件夹从访达拖到窗口里。最近打开的仓库会留在侧边栏。";
 "Preview" = "预览";
 "Previous Commit" = "上一个提交";
-"Previous Commit (K)" = "上一个提交（K）";
 "Previous File" = "上一个文件";
-"Previous File ([)" = "上一个文件（[）";
 "Previous Hunk" = "上一个 hunk";
-"Previous Hunk (P)" = "上一个变更块（P）";
 "Previous Result" = "上一个结果";
 "Privacy" = "隐私";
 "Put this file, as shown, into the next commit" = "把这个文件按显示的内容放进下一次提交";
@@ -231,13 +228,14 @@
 "Reply…" = "回复…";
 "Repository and History" = "仓库与历史";
 "Request Changes" = "要求修改";
-"Request Changes (⌥R)" = "要求修改（⌥R）";
+"Reset" = "复原";
 "Resolve" = "标为已解决";
 "Resolve merge conflicts with your own tools; ZoxDiffDesk doesn't stage them." = "请用你自己的工具解决合并冲突；ZoxDiffDesk 不暂存冲突文件。";
 "Resolve the conflict in %@ with your own tools first. ZoxDiffDesk doesn't stage or unstage conflicts." = "请先用你自己的工具解决 %@ 的冲突。ZoxDiffDesk 不暂存也不取消暂存冲突文件。";
 "Resolved" = "已解决";
 "Restore" = "恢复";
 "Restore Default" = "恢复默认";
+"Restore Defaults" = "恢复默认";
 "Restore a Backup…" = "恢复备份…";
 "Restore from Backup" = "从备份恢复";
 "Restore this backup?" = "恢复这个备份？";
@@ -282,6 +280,7 @@
 "Single-letter keys work while the diff or the commit list has the focus, not while you type." = "单字母快捷键在焦点位于 diff 或提交列表时可用，输入文字时不会触发。";
 "Some objects aren't in this clone" = "部分对象不在这个克隆里";
 "Something went wrong" = "出了点问题";
+"Space" = "空格";
 "Split" = "并排";
 "Split View" = "并排视图";
 "Stage" = "暂存";
@@ -296,6 +295,7 @@
 "Tab width: %ld spaces" = "Tab 宽度：%ld 个空格";
 "Tags" = "标签";
 "Take this file out of the next commit" = "把这个文件移出下一次提交";
+"That key can't be used. Use a letter, digit, Space or punctuation key." = "这个键不能使用。请用字母、数字、空格或标点键。";
 "The commented lines have changed, so the suggestion no longer fits." = "被评论的行已经改变，这条建议不再适用。";
 "The current reviews are kept as a backup, so a restore can be undone." = "当前的审阅会保留为备份，所以恢复可以撤销。";
 "The disk is full. What you wrote stays here and is saved as soon as there is space again." = "磁盘已满。你写的内容会留在这里，有空间后会立即保存。";
@@ -332,7 +332,6 @@
 "This repository's clean/smudge filters run. Diff drivers and hooks never do." = "此仓库的 clean/smudge 过滤器会运行，diff 驱动和钩子始终不运行。";
 "This version shows them read-only so nothing is lost. Update ZoxDiffDesk to edit them." = "当前版本以只读方式显示，不会丢失任何内容。更新 ZoxDiffDesk 后即可编辑。";
 "Toggle Viewed" = "切换已查看";
-"Toggle Viewed (V)" = "切换已查看（V）";
 "Trust Filters" = "信任过滤器";
 "Trust for This Session" = "仅本次会话信任";
 "Try Again" = "重试";
@@ -390,3 +389,4 @@
 "“%@” is not a git repository." = "“%@”不是 git 仓库。";
 "…and %d more" = "…还有 %d 项";
 "↑ ↓ to choose · ↩ to run · esc to close · type : and a number to go to a line" = "↑ ↓ 选择 · ↩ 运行 · esc 关闭 · 输入 : 加行号跳转到行";
+"⌘ and ⌃ belong to the menus. Use a key alone or with ⌥." = "⌘ 和 ⌃ 留给菜单使用。请单独按一个键，或配合 ⌥。";

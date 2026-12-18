@@ -6,7 +6,7 @@ import SwiftUI
 
 // MARK: - Settings window (M2-16, design plan §7 "设置项")
 
-/// The app's Settings window (⌘,): General, Appearance, Git, Review, Privacy and Data.
+/// The app's Settings window (⌘,): General, Appearance, Git, Review, Keys, Privacy and Data.
 public struct SettingsView: View {
     @Bindable var model: RepositoryModel
 
@@ -23,6 +23,8 @@ public struct SettingsView: View {
                 .tabItem { Label(L("Git"), systemImage: "arrow.triangle.branch") }
             ReviewSettings(model: model)
                 .tabItem { Label(L("Review"), systemImage: "checkmark.bubble") }
+            KeySettings(model: model)
+                .tabItem { Label(L("Keys"), systemImage: "keyboard") }
             PrivacySettings()
                 .tabItem { Label(L("Privacy"), systemImage: "hand.raised") }
             DataSettings(model: model)
@@ -183,6 +185,97 @@ struct ReviewSettings: View {
         }
         .formStyle(.grouped)
         .sheet(isPresented: $editingTemplate) { TemplateEditor(model: model) }
+    }
+}
+
+/// The single-key review shortcuts (1.1-05, US-14): click a key, press the new one. A key that
+/// another command has is refused, with the reason shown below the list.
+struct KeySettings: View {
+    @Bindable var model: RepositoryModel
+    @State private var recording: ReviewCommand?
+    @State private var message: String?
+    @State private var monitor: Any?
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach(ReviewCommand.allCases, id: \.self) { c in
+                    LabeledContent(c.title) {
+                        HStack {
+                            Button(recording == c ? L("Press a key…") : (model.keyBindings.binding(c)?.display ?? "")) {
+                                start(c)
+                            }
+                            .frame(minWidth: 90)
+                            .accessibilityIdentifier("keyBinding-\(c.rawValue)")
+                            Button(L("Reset")) { reset(c) }
+                                .disabled(model.keyBindings.isDefault(c))
+                        }
+                    }
+                }
+            } footer: {
+                Text(message ?? L("Click a key, then press the new one: a letter, digit, Space or punctuation key, alone or with ⌥. Esc cancels."))
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("keyBindingMessage")
+            }
+            HStack {
+                Spacer()
+                Button(L("Restore Defaults")) {
+                    stop()
+                    model.resetAllKeyBindings()
+                    message = nil
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .onDisappear { stop() }
+    }
+
+    private func start(_ c: ReviewCommand) {
+        stop()
+        recording = c
+        message = nil
+        ReviewKeys.paused = true
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            MainActor.assumeIsolated { record(event) }
+            return nil
+        }
+    }
+
+    private func stop() {
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
+        recording = nil
+        ReviewKeys.paused = false
+    }
+
+    private func record(_ event: NSEvent) {
+        guard let c = recording else { return }
+        let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        if event.keyCode == 53 { stop(); return }                         // Esc
+        if mods.contains(.command) || mods.contains(.control) {
+            message = L("⌘ and ⌃ belong to the menus. Use a key alone or with ⌥.")
+            return
+        }
+        guard let chars = event.charactersIgnoringModifiers,
+              let b = KeyBinding(key: chars, option: mods.contains(.option)) else {
+            message = L("That key can't be used. Use a letter, digit, Space or punctuation key.")
+            return
+        }
+        if let other = model.setKeyBinding(b, for: c) {
+            message = L("%@ is already used by %@. Change that one first.", b.display, other.title)
+        } else {
+            message = L("%@ is now %@.", c.title, b.display)
+        }
+        stop()
+    }
+
+    private func reset(_ c: ReviewCommand) {
+        stop()
+        if let other = model.resetKeyBinding(c), let d = KeyBindings.defaults[c] {
+            message = L("%@ is already used by %@. Change that one first.", d.display, other.title)
+        } else {
+            message = nil
+        }
     }
 }
 

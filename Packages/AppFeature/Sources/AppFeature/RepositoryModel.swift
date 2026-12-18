@@ -172,6 +172,49 @@ public final class RepositoryModel {
     /// The file tree beside the diff (⌥⌘B), remembered across launches.
     public var showFileTree: Bool { didSet { defaults.set(showFileTree, forKey: PreferenceKey.showFileTree) } }
 
+    /// The single-key review shortcuts (1.1-05), saved whenever they change.
+    public private(set) var keyBindings: KeyBindings
+
+    /// Gives a command a new key. When another command has it, nothing changes and that
+    /// command comes back.
+    @discardableResult
+    public func setKeyBinding(_ b: KeyBinding, for command: ReviewCommand) -> ReviewCommand? {
+        let conflict = keyBindings.set(b, for: command)
+        keyBindings.save(defaults)
+        return conflict
+    }
+
+    /// Puts one command back on its default key; returns the command that has taken it, if any.
+    @discardableResult
+    public func resetKeyBinding(_ command: ReviewCommand) -> ReviewCommand? {
+        let conflict = keyBindings.reset(command)
+        keyBindings.save(defaults)
+        return conflict
+    }
+
+    /// Puts every command back on its default key.
+    public func resetAllKeyBindings() {
+        keyBindings.resetAll()
+        keyBindings.save(defaults)
+    }
+
+    /// Runs a review command, as its key, menu item or palette entry does.
+    public func run(_ command: ReviewCommand) {
+        let review = self.review
+        switch command {
+        case .nextCommit: moveSelection(by: 1)
+        case .previousCommit: moveSelection(by: -1)
+        case .nextFile: review?.moveFile(by: 1)
+        case .previousFile: review?.moveFile(by: -1)
+        case .nextHunk: review?.moveHunk(by: 1)
+        case .previousHunk: review?.moveHunk(by: -1)
+        case .toggleViewed: if let review { Task { await review.toggleViewedCurrent() } }
+        case .toggleFold: if let review { Task { await review.toggleCollapsedCurrent() } }
+        case .approve: if let review { Task { await review.setStatus(.approved) } }
+        case .requestChanges: if let review { Task { await review.setStatus(.changesRequested) } }
+        }
+    }
+
     private let opener: RepositoryOpening
     private(set) var store: ReviewStore?
     let paths: AppPaths?
@@ -195,6 +238,7 @@ public final class RepositoryModel {
         recents = paths.map { RecentRepositories.load(from: $0.recentRepositories) } ?? RecentRepositories()
         layout = defaults.string(forKey: PreferenceKey.layout) == "split" ? .split : .unified
         showFileTree = defaults.object(forKey: PreferenceKey.showFileTree) as? Bool ?? true
+        keyBindings = KeyBindings.load(defaults)
     }
 
     /// The model the app uses: review data and the recent list in Application Support.

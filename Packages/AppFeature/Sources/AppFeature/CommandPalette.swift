@@ -23,6 +23,10 @@ enum CommandPalette {
                  _ run: @escaping @MainActor () -> Void) -> PaletteCommand {
             PaletteCommand(id: id, title: title, shortcut: shortcut, enabled: enabled, run: run)
         }
+        // A review command shows its current key (1.1-05).
+        func bound(_ id: String, _ c: ReviewCommand, enabled: Bool) -> PaletteCommand {
+            cmd(id, c.title, model.keyBindings.binding(c)?.display ?? "", enabled: enabled) { model.run(c) }
+        }
         func async(_ body: @escaping @MainActor () async -> Void) -> @MainActor () -> Void { { Task { await body() } } }
         return [
             cmd("open", L("Open Repository…"), "⌘O") { RootActions.openPanel(model) },
@@ -41,16 +45,16 @@ enum CommandPalette {
             cmd("unified", L("Unified View"), "⌘1") { model.layout = .unified },
             cmd("split", L("Split View"), "⌘2") { model.layout = .split },
             cmd("tree", model.showFileTree ? L("Hide File Tree") : L("Show File Tree"), "⌥⌘B") { model.showFileTree.toggle() },
-            cmd("next-commit", L("Next Commit"), "J", enabled: open) { model.moveSelection(by: 1) },
-            cmd("previous-commit", L("Previous Commit"), "K", enabled: open) { model.moveSelection(by: -1) },
-            cmd("next-file", L("Next File"), "]", enabled: review != nil) { review?.moveFile(by: 1) },
-            cmd("previous-file", L("Previous File"), "[", enabled: review != nil) { review?.moveFile(by: -1) },
-            cmd("next-hunk", L("Next Hunk"), "N", enabled: review != nil) { review?.moveHunk(by: 1) },
-            cmd("previous-hunk", L("Previous Hunk"), "P", enabled: review != nil) { review?.moveHunk(by: -1) },
-            cmd("viewed", L("Toggle Viewed"), "V", enabled: review != nil, async { await review?.toggleViewedCurrent() }),
-            cmd("fold", L("Fold or Unfold File"), "Space", enabled: review != nil, async { await review?.toggleCollapsedCurrent() }),
-            cmd("approve", L("Approve"), "⌥A", enabled: review != nil, async { await review?.setStatus(.approved) }),
-            cmd("changes", L("Request Changes"), "⌥R", enabled: review != nil, async { await review?.setStatus(.changesRequested) }),
+            bound("next-commit", .nextCommit, enabled: open),
+            bound("previous-commit", .previousCommit, enabled: open),
+            bound("next-file", .nextFile, enabled: review != nil),
+            bound("previous-file", .previousFile, enabled: review != nil),
+            bound("next-hunk", .nextHunk, enabled: review != nil),
+            bound("previous-hunk", .previousHunk, enabled: review != nil),
+            bound("viewed", .toggleViewed, enabled: review != nil),
+            bound("fold", .toggleFold, enabled: review != nil),
+            bound("approve", .approve, enabled: review != nil),
+            bound("changes", .requestChanges, enabled: review != nil),
             cmd("export-md", L("Export as Markdown…"), "⇧⌘E", enabled: review != nil) { RootActions.export(model, .markdown) },
             cmd("export-json", L("Export as JSON…"), enabled: review != nil) { RootActions.export(model, .json) },
             cmd("export-all", L("Export All Reviews…"), enabled: open) { RootActions.exportAll(model) },

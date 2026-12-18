@@ -3,6 +3,8 @@
 "%@ changed after it was shown. The list was read again; look at the file, then try again." = "%@ changed after it was shown. The list was read again; look at the file, then try again.";
 "%@ has new commits since you last opened this review. Files that changed are no longer marked viewed." = "%@ has new commits since you last opened this review. Files that changed are no longer marked viewed.";
 "%@ has new commits." = "%@ has new commits.";
+"%@ is already used by %@. Change that one first." = "%@ is already used by %@. Change that one first.";
+"%@ is now %@." = "%@ is now %@.";
 "%@ of %@" = "%@ of %@";
 "%@ uses this repository's “%@” filter, which safe mode turns off, so it would be stored unfiltered. Trust the repository's filters to stage it, or use git in Terminal." = "%@ uses this repository's “%@” filter, which safe mode turns off, so it would be stored unfiltered. Trust the repository's filters to stage it, or use git in Terminal.";
 "%@ was moved or deleted. Its reviews are kept; choose its new folder to open it again." = "%@ was moved or deleted. Its reviews are kept; choose its new folder to open it again.";
@@ -25,7 +27,6 @@
 "Appearance" = "Appearance";
 "Apple's developer tools include git. Run this in Terminal and follow the prompts; Software Update keeps it current." = "Apple's developer tools include git. Run this in Terminal and follow the prompts; Software Update keeps it current.";
 "Approve" = "Approve";
-"Approve (⌥A)" = "Approve (⌥A)";
 "Approved" = "Approved";
 "Author name" = "Author name";
 "Backup restored" = "Backup restored";
@@ -61,6 +62,7 @@
 "Choose the repository's new folder" = "Choose the repository's new folder";
 "Choose…" = "Choose…";
 "Clear the search" = "Clear the search";
+"Click a key, then press the new one: a letter, digit, Space or punctuation key, alone or with ⌥. Esc cancels." = "Click a key, then press the new one: a letter, digit, Space or punctuation key, alone or with ⌥. Esc cancels.";
 "Click a line number to comment on that line, then Shift-click another number to cover a range. Comments are kept on this Mac." = "Click a line number to comment on that line, then Shift-click another number to cover a range. Comments are kept on this Mac.";
 "Close the find bar" = "Close the find bar";
 "Code review: %@" = "Code review: %@";
@@ -118,7 +120,6 @@
 "Finding" = "Finding";
 "Finish the review" = "Finish the review";
 "First parent" = "First parent";
-"Fold File (Space)" = "Fold File (Space)";
 "Fold or Unfold File" = "Fold or Unfold File";
 "Follows the system" = "Follows the system";
 "Font" = "Font";
@@ -148,6 +149,7 @@
 "Its git configuration asks to run these programs:" = "Its git configuration asks to run these programs:";
 "Its index is locked (index.lock). Wait for the other process to finish, then try again. ZoxDiffDesk never deletes the lock file." = "Its index is locked (index.lock). Wait for the other process to finish, then try again. ZoxDiffDesk never deletes the lock file.";
 "Keyboard Shortcuts" = "Keyboard Shortcuts";
+"Keys" = "Keys";
 "Layout" = "Layout";
 "Leave a comment (Markdown)" = "Leave a comment (Markdown)";
 "Leave comments" = "Leave comments";
@@ -166,11 +168,8 @@
 "New Range Review" = "New Range Review";
 "New Range Review…" = "New Range Review…";
 "Next Commit" = "Next Commit";
-"Next Commit (J)" = "Next Commit (J)";
 "Next File" = "Next File";
-"Next File (])" = "Next File (])";
 "Next Hunk" = "Next Hunk";
-"Next Hunk (N)" = "Next Hunk (N)";
 "Next Result" = "Next Result";
 "No backups yet. One is made each day the app opens." = "No backups yet. One is made each day the app opens.";
 "No changes" = "No changes";
@@ -203,15 +202,13 @@
 "Pick a commit from the list." = "Pick a commit from the list.";
 "Pick what to review" = "Pick what to review";
 "Press V as you finish each file, then ⌥A to approve or ⌥R to request changes." = "Press V as you finish each file, then ⌥A to approve or ⌥R to request changes.";
+"Press a key…" = "Press a key…";
 "Press ⌘/ at any time to see every shortcut." = "Press ⌘/ at any time to see every shortcut.";
 "Press ⌘O, or drop a folder from Finder onto the window. Recent repositories stay in the sidebar." = "Press ⌘O, or drop a folder from Finder onto the window. Recent repositories stay in the sidebar.";
 "Preview" = "Preview";
 "Previous Commit" = "Previous Commit";
-"Previous Commit (K)" = "Previous Commit (K)";
 "Previous File" = "Previous File";
-"Previous File ([)" = "Previous File ([)";
 "Previous Hunk" = "Previous Hunk";
-"Previous Hunk (P)" = "Previous Hunk (P)";
 "Previous Result" = "Previous Result";
 "Privacy" = "Privacy";
 "Put this file, as shown, into the next commit" = "Put this file, as shown, into the next commit";
@@ -231,13 +228,14 @@
 "Reply…" = "Reply…";
 "Repository and History" = "Repository and History";
 "Request Changes" = "Request Changes";
-"Request Changes (⌥R)" = "Request Changes (⌥R)";
+"Reset" = "Reset";
 "Resolve" = "Resolve";
 "Resolve merge conflicts with your own tools; ZoxDiffDesk doesn't stage them." = "Resolve merge conflicts with your own tools; ZoxDiffDesk doesn't stage them.";
 "Resolve the conflict in %@ with your own tools first. ZoxDiffDesk doesn't stage or unstage conflicts." = "Resolve the conflict in %@ with your own tools first. ZoxDiffDesk doesn't stage or unstage conflicts.";
 "Resolved" = "Resolved";
 "Restore" = "Restore";
 "Restore Default" = "Restore Default";
+"Restore Defaults" = "Restore Defaults";
 "Restore a Backup…" = "Restore a Backup…";
 "Restore from Backup" = "Restore from Backup";
 "Restore this backup?" = "Restore this backup?";
@@ -282,6 +280,7 @@
 "Single-letter keys work while the diff or the commit list has the focus, not while you type." = "Single-letter keys work while the diff or the commit list has the focus, not while you type.";
 "Some objects aren't in this clone" = "Some objects aren't in this clone";
 "Something went wrong" = "Something went wrong";
+"Space" = "Space";
 "Split" = "Split";
 "Split View" = "Split View";
 "Stage" = "Stage";
@@ -296,6 +295,7 @@
 "Tab width: %ld spaces" = "Tab width: %ld spaces";
 "Tags" = "Tags";
 "Take this file out of the next commit" = "Take this file out of the next commit";
+"That key can't be used. Use a letter, digit, Space or punctuation key." = "That key can't be used. Use a letter, digit, Space or punctuation key.";
 "The commented lines have changed, so the suggestion no longer fits." = "The commented lines have changed, so the suggestion no longer fits.";
 "The current reviews are kept as a backup, so a restore can be undone." = "The current reviews are kept as a backup, so a restore can be undone.";
 "The disk is full. What you wrote stays here and is saved as soon as there is space again." = "The disk is full. What you wrote stays here and is saved as soon as there is space again.";
@@ -332,7 +332,6 @@
 "This repository's clean/smudge filters run. Diff drivers and hooks never do." = "This repository's clean/smudge filters run. Diff drivers and hooks never do.";
 "This version shows them read-only so nothing is lost. Update ZoxDiffDesk to edit them." = "This version shows them read-only so nothing is lost. Update ZoxDiffDesk to edit them.";
 "Toggle Viewed" = "Toggle Viewed";
-"Toggle Viewed (V)" = "Toggle Viewed (V)";
 "Trust Filters" = "Trust Filters";
 "Trust for This Session" = "Trust for This Session";
 "Try Again" = "Try Again";
@@ -390,3 +389,4 @@
 "“%@” is not a git repository." = "“%@” is not a git repository.";
 "…and %d more" = "…and %d more";
 "↑ ↓ to choose · ↩ to run · esc to close · type : and a number to go to a line" = "↑ ↓ to choose · ↩ to run · esc to close · type : and a number to go to a line";
+"⌘ and ⌃ belong to the menus. Use a key alone or with ⌥." = "⌘ and ⌃ belong to the menus. Use a key alone or with ⌥.";

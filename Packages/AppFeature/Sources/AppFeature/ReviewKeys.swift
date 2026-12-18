@@ -3,37 +3,33 @@ import ReviewStore
 import SwiftUI
 
 /// Single-key shortcuts (design plan §7.8): J/K commits, N/P hunks, ]/[ files, V viewed,
-/// Space fold, ⌥A approve, ⌥R request changes. They never fire while text is being typed.
+/// Space fold, ⌥A approve, ⌥R request changes by default; each can be changed in Settings
+/// (1.1-05). They never fire while text is being typed.
 @MainActor
 enum ReviewKeys {
+    /// True while Settings waits for a new key; the shortcuts are off meanwhile.
+    static var paused = false
+
     /// Returns true when the key was used.
     static func handle(_ event: NSEvent, model: RepositoryModel) -> Bool {
+        if paused { return false }
         let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         if mods.contains(.command) || mods.contains(.control) { return false }
         if event.window?.firstResponder is NSText { return false }
         if event.window?.attachedSheet != nil || NSApp?.modalWindow != nil || model.paletteShown { return false }
-        guard let key = event.charactersIgnoringModifiers?.lowercased() else { return false }
-        let review = model.review
-        if mods.contains(.option) {
-            switch key {
-            case "a": if let r = review { Task { await r.setStatus(.approved) } }; return review != nil
-            case "r": if let r = review { Task { await r.setStatus(.changesRequested) } }; return review != nil
-            default: return false
-            }
-        }
-        if mods.contains(.shift) && key != "]" && key != "[" { return false }
-        switch key {
-        case "j": model.moveSelection(by: 1)
-        case "k": model.moveSelection(by: -1)
-        case "n": review?.moveHunk(by: 1)
-        case "p": review?.moveHunk(by: -1)
-        case "]": review?.moveFile(by: 1)
-        case "[": review?.moveFile(by: -1)
-        case "v": if let r = review { Task { await r.toggleViewedCurrent() } }
-        case " ": if let r = review { Task { await r.toggleCollapsedCurrent() } }
-        default: return false
-        }
+        guard let key = event.charactersIgnoringModifiers?.lowercased(),
+              let command = model.keyBindings.command(for: key, option: mods.contains(.option),
+                                                      shift: mods.contains(.shift)) else { return false }
+        // Moving between commits works without a review; everything else needs one open.
+        if model.review == nil, command != .nextCommit, command != .previousCommit { return false }
+        model.run(command)
         return true
+    }
+
+    /// A menu title with the command's current key, such as "Next Commit (J)".
+    static func title(_ command: ReviewCommand, _ model: RepositoryModel) -> String {
+        guard let b = model.keyBindings.binding(command) else { return command.title }
+        return "\(command.title) (\(b.display))"
     }
 }
 
@@ -89,19 +85,17 @@ public struct AppCommands: Commands {
                 .keyboardShortcut("r")
                 .disabled(model.repository == nil)
             Divider()
-            Button(L("Next Commit (J)")) { model.moveSelection(by: 1) }
-            Button(L("Previous Commit (K)")) { model.moveSelection(by: -1) }
-            Button(L("Next File (])")) { model.review?.moveFile(by: 1) }
-            Button(L("Previous File ([)")) { model.review?.moveFile(by: -1) }
-            Button(L("Next Hunk (N)")) { model.review?.moveHunk(by: 1) }
-            Button(L("Previous Hunk (P)")) { model.review?.moveHunk(by: -1) }
+            ForEach([ReviewCommand.nextCommit, .previousCommit, .nextFile, .previousFile, .nextHunk, .previousHunk],
+                    id: \.self) { c in
+                Button(ReviewKeys.title(c, model)) { model.run(c) }
+            }
         }
         CommandMenu(L("Review")) {
-            Button(L("Toggle Viewed (V)")) { if let r = model.review { Task { await r.toggleViewedCurrent() } } }
-            Button(L("Fold File (Space)")) { if let r = model.review { Task { await r.toggleCollapsedCurrent() } } }
+            Button(ReviewKeys.title(.toggleViewed, model)) { model.run(.toggleViewed) }
+            Button(ReviewKeys.title(.toggleFold, model)) { model.run(.toggleFold) }
             Divider()
-            Button(L("Approve (⌥A)")) { if let r = model.review { Task { await r.setStatus(.approved) } } }
-            Button(L("Request Changes (⌥R)")) { if let r = model.review { Task { await r.setStatus(.changesRequested) } } }
+            Button(ReviewKeys.title(.approve, model)) { model.run(.approve) }
+            Button(ReviewKeys.title(.requestChanges, model)) { model.run(.requestChanges) }
             Button(L("Mark Unreviewed")) { if let r = model.review { Task { await r.setStatus(.unreviewed) } } }
             Divider()
             Button(L("Export as Markdown…")) { RootActions.export(model, .markdown) }
