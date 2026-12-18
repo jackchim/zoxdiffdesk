@@ -122,12 +122,14 @@ struct ImageCompareReviewTests {
         try repo.write("b.txt", "two\n")
         try repo.commit("Two")
 
-        let review = try await Launch(env: try AppEnvironment()).open(repo.url)
+        let launch = try Launch(env: try AppEnvironment())
+        let review = try await launch.open(repo.url)
         func index(_ path: String) throws -> Int {
             try #require(review.files.firstIndex { $0.raw?.newPath.description == path || $0.raw?.oldPath.description == path })
         }
         let a = try index("a.png"), gone = try index("gone.gif"), new = try index("new.webp")
         let text = try index("notes.png"), plain = try index("b.txt")
+        #expect(launch.counter.count("blobSize") == 0)
         for f in [a, gone, new] {
             #expect(review.isImage(file: f) && review.header(file: f).isImage)
         }
@@ -136,6 +138,8 @@ struct ImageCompareReviewTests {
         }
 
         await review.handle(.compareImages(file: a))
+        // Both blobs' sizes are checked before they are read.
+        #expect(launch.counter.count("blobSize") == 2)
         let changed = try #require(review.imageComparison)
         #expect(changed.file == a && changed.path == "a.png")
         let before = try #require(changed.old.picture), after = try #require(changed.new.picture)

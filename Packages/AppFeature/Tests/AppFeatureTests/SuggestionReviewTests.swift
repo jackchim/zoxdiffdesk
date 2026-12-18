@@ -27,7 +27,8 @@ struct SuggestionReviewTests {
         let thread = try #require(review.threads.first?.id)
         let comment = try #require(review.comments[thread]?.first)
         let patch = try await review.suggestionPatch(thread: thread, comment: comment).get()
-        #expect(patch.contains("-ten\n+TEN\n line 11\n"))
+        // The commented lines are replaced as a block, the way GitHub applies a suggestion.
+        #expect(patch.contains("@@ -7,8 +7,8 @@\n line 7\n line 8\n line 9\n-ten\n-line 11\n+TEN\n+line 11\n line 12\n"))
 
         let file = repo.url.deletingLastPathComponent().appendingPathComponent("s.patch")
         try Data(patch.utf8).write(to: file)
@@ -41,7 +42,8 @@ struct SuggestionReviewTests {
         let repo = try TestRepo()
         try repo.write("a.txt", "x\ny\n"); try repo.commit("One")
         try repo.write("a.txt", "x\nz\n"); try repo.commit("Two")
-        let review = try await Launch(env: try AppEnvironment()).open(repo.url)
+        let launch = try Launch(env: try AppEnvironment())
+        let review = try await launch.open(repo.url)
 
         // A comment on the old side, and one whose suggestion is the line as it is.
         await review.handle(.comment(file: 0, side: .old, lines: 2...2))
