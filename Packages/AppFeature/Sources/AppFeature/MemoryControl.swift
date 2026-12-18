@@ -2,6 +2,7 @@ import DiffCore
 import DiffUI
 import Diagnostics
 import Foundation
+import GitKit
 import Highlight
 
 // MARK: - Memory control (M3-10, design plan §8 "内存控制")
