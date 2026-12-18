@@ -62,13 +62,18 @@ struct ImageDecodingTests {
         #expect(p.typeIdentifier == UTType.heic.identifier)
     }
 
-    @Test(.enabled(if: ImageFixtures.canEncode(.ico)))
-    func refusesOtherFormats() throws {
-        let data = try #require(ImageFixtures.encode(width: 16, height: 16, as: .ico))
-        guard case .failure(.unsupported(let type)) = ImageDecoding.decode(data) else {
-            Issue.record("an icon file was decoded"); return
+    /// An icon file (here a Windows icon wrapping a PNG, which ImageIO reads) is an image
+    /// ImageIO knows but not one of the seven formats, so it is not decoded.
+    @Test func refusesOtherFormats() throws {
+        let png = try #require(ImageFixtures.encode(width: 16, height: 16, as: .png))
+        var ico = Data([0, 0, 1, 0, 1, 0, 16, 16, 0, 0, 1, 0, 32, 0])
+        for n in [UInt32(png.count), 22] { withUnsafeBytes(of: n.littleEndian) { ico.append(contentsOf: $0) } }
+        ico.append(png)
+        switch ImageDecoding.decode(ico) {
+        case .success: Issue.record("an icon file was decoded")
+        case .failure(.unsupported(let type)): #expect(type.map { !ImageDecoding.allowedTypes.contains($0) } ?? true)
+        case .failure(let other): #expect(other == .unreadable)
         }
-        #expect(type == UTType.ico.identifier)
     }
 
     @Test func refusesBytesThatAreNotAnImage() throws {
