@@ -105,3 +105,50 @@ join the owner's real-Mac pass (M3-13).
   animation added later must check `accessibilityReduceMotion`.
 - **Tests.** `DiffAccessibilityTests` checks the labels; the UI test `testDiffRowsAreReadable`
   checks that a row's label reaches the accessibility tree of the running app.
+
+## M3-08 String Catalog for English and Chinese
+Decided by Claude, 2026-12-18. Acceptance (WBS): "无未翻译字符串".
+
+- **Catalog, not .strings.** The design plan (§2) puts all strings in a String Catalog. DiffUI
+  and AppFeature each now keep one `Resources/Localizable.xcstrings` with English and
+  Simplified Chinese, converted one to one from the two `.strings` tables, which are gone.
+  Keys stay the English text, so `L()` and every call site are unchanged. Entries are marked
+  `extractionState: manual` because `L()` is our own function and Xcode's extractor does not
+  see it; without the mark Xcode would flag every entry as stale.
+- **What "untranslated" means and how it is checked.** `ci/check-strings.sh` now reads the
+  catalogs and fails when a key used in code is missing or unused, when an English or Chinese
+  value is missing or not in the `translated` state, when a Chinese value has no Chinese
+  characters (an English string left behind) unless the key is a name kept as is (Git,
+  Homebrew, Base, Head), or when the Chinese format specifiers differ from the key's, which
+  would garble or crash `String(format:)`. Positional specifiers (`%1$d`) count as the same
+  argument.
+- **The build is checked too.** `StringCatalogTests` in DiffUI and AppFeature read the compiled
+  Chinese table out of each module bundle, so a catalog that SwiftPM or Xcode failed to
+  compile shows up as a failing test, not as an English app on a Chinese Mac.
+- **Wording.** While converting, the line labels added for VoiceOver in M3-06 were reworded
+  from "旧第 n 行" to "旧版第 n 行", which reads naturally.
+- **Plurals.** English has a few "%d files"-style strings that read "1 files". A catalog can
+  hold plural variants, but `L()` formats with `String(format:)`, and switching the affected
+  strings to plural variants is a separate change best checked on a real Mac. Left for
+  M3-13's localisation pass; Chinese needs no plural forms.
+- **System menus.** `CFBundleLocalizations` already lists en and zh-Hans, so macOS shows its
+  own menu items (Edit, Window, Quit) in Chinese on a Chinese Mac.
+
+## M3-17 user docs and in-app help
+Decided by Claude, 2026-12-18. Acceptance (WBS): "快捷键页与入门指南完成".
+
+- **In the app.** The Help menu now has Getting Started and Keyboard Shortcuts (⌘/, as design
+  plan §7 asks: "帮助 → 快捷键"), above Generate Diagnostic Report. Both open as sheets, so
+  single-letter review keys stay off while they are up. The empty window links to Getting
+  Started next to Open Repository. The system's default "ZoxDiffDesk Help" item is replaced,
+  because the app ships no Help Book and the item would only say help is unavailable.
+- **One list of shortcuts.** The shortcuts page is built from the command palette's list, so
+  titles and keys are the menus' own and translate with them. The few shortcuts that are not
+  palette commands (⇧⌘P, ⌘G, ⇧⌘G, Esc, ⌘/, ⌘,) are added by `ShortcutGuide`. `HelpTests`
+  fails if a palette shortcut or one of ReviewKeys' single keys is missing from the page.
+- **Outside the app.** `docs/user/` has the getting-started guide and the shortcut table in
+  English and Chinese, for the README, the release page and Beta testers. They say the same
+  as the in-app pages; the trust prompt and privacy notes there come from M1-25 and M3-12.
+- **Rejected.** An Apple Help Book: it needs its own bundle format, indexing and a signed
+  build to test, for two short pages. A web page: the app would have to open a link, and the
+  docs would drift from the build the user has.

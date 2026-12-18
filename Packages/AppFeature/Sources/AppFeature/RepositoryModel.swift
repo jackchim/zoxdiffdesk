@@ -91,6 +91,8 @@ public final class RepositoryModel {
 
     /// The diagnostic report on screen ("帮助 > 生成诊断包", M2-24).
     public var diagnosticReport: DiagnosticReportResult?
+    /// The help page on screen (M3-17): Help > Getting Started or Keyboard Shortcuts.
+    public var helpPage: HelpPage?
     /// Asked after a crash (M3-12); nil when nothing needs asking.
     public var crashPrompt: CrashPrompt?
 

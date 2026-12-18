@@ -65,6 +65,7 @@ public struct RootView: View {
             }
         }
         .sheet(item: $model.diagnosticReport) { DiagnosticReportSheet(report: $0) }
+        .sheet(item: $model.helpPage) { HelpSheet(page: $0, model: model) }
         .alert(model.noticeTitle ?? L("Import finished"), isPresented: noticeShown) {
             Button(L("OK")) { model.dismissNotice() }
         } message: {
@@ -532,6 +533,8 @@ struct CommitListView: View {
                     Text(L("Drop a folder here or press ⌘O"))
                 } actions: {
                     Button(L("Open Repository…")) { RootActions.openPanel(model) }
+                    Button(L("Getting Started")) { model.helpPage = .gettingStarted }
+                        .buttonStyle(.link)
                 }
             } else {
                 commitList

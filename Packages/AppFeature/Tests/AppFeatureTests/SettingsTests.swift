@@ -125,3 +125,12 @@ struct SettingsTests {
         #expect(AppSettings.exportTemplate(launch.env.defaults) == nil)
     }
 }
+
+/// M3-08: the String Catalog is compiled into the bundle with both languages.
+struct StringCatalogTests {
+    @Test func bothLanguagesAreBuilt() {
+        #expect(stringsBundle().localizations.contains("zh-Hans"))
+        #expect(localizedText("Cancel", in: "zh-Hans") == "取消")
+        #expect(localizedText("%d files", in: "zh-Hans").map { String(format: $0, 3) } == "3 个文件")
+    }
+}

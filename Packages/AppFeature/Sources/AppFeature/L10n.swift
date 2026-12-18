@@ -1,9 +1,19 @@
 import Foundation
 
-/// Text shown by AppFeature, from its own bundle (English and Simplified Chinese).
-/// `ci/check-strings.sh` checks that every key used here exists in both tables.
+/// Text shown by AppFeature, from the String Catalog in its own bundle (English and Simplified
+/// Chinese). `ci/check-strings.sh` checks that every key used here is translated.
 func L(_ key: String) -> String {
-    Bundle.module.localizedString(forKey: key, value: nil, table: nil)
+    stringsBundle().localizedString(forKey: key, value: nil, table: nil)
+}
+
+/// The bundle holding the compiled catalog; tests read its Chinese table directly (M3-08).
+func stringsBundle() -> Bundle { .module }
+
+/// The text for `key` in one localization, such as "zh-Hans", whatever the user's language.
+func localizedText(_ key: String, in localization: String) -> String? {
+    guard let path = stringsBundle().path(forResource: localization, ofType: "lproj"),
+          let bundle = Bundle(path: path) else { return nil }
+    return bundle.localizedString(forKey: key, value: nil, table: nil)
 }
 
 /// A localized format string filled with `args`.

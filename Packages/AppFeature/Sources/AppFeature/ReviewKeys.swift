@@ -72,7 +72,11 @@ public struct AppCommands: Commands {
                 .keyboardShortcut("g", modifiers: [.command, .shift])
                 .disabled(model.review?.findMatches.isEmpty ?? true)
         }
-        CommandGroup(after: .help) {
+        CommandGroup(replacing: .help) {
+            Button(L("Getting Started")) { model.helpPage = .gettingStarted }
+            Button(L("Keyboard Shortcuts")) { model.helpPage = .shortcuts }
+                .keyboardShortcut("/")
+            Divider()
             Button(L("Generate Diagnostic Report…")) { Task { await model.showDiagnosticReport() } }
         }
         CommandMenu(L("Go")) {

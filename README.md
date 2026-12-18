@@ -3,8 +3,9 @@
 A native macOS app for reviewing local git commits and working-tree changes with a
 GitHub-style diff view. Requires macOS 15 and git 2.30 or later.
 
-Status: milestone **M1** (MVP). The app layer and the user-story tests are done; the owner's
-one-week trial (M1-23) is next, see `docs/M1-trial.md`. M0 conclusions are in `docs/M0-gate.md`.
+Status: milestone **M3** (release preparation). M0–M2 are done; review decisions for each
+milestone are in `docs/M2-decisions.md` and `docs/M3-decisions.md`. To use the app, start
+with `docs/user/getting-started.md` (中文：`docs/user/getting-started.zh-Hans.md`).
 
 ## Layout
 | Path | What |

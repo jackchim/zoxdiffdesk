@@ -190,3 +190,12 @@ struct DiffAccessibilityTests {
         #expect(DiffAccessibility.hunk(h, section: "") == "Changes at old line 10, new line 12")
     }
 }
+
+/// M3-08: the String Catalog is compiled into the bundle with both languages.
+struct StringCatalogTests {
+    @Test func bothLanguagesAreBuilt() {
+        #expect(stringsBundle().localizations.contains("zh-Hans"))
+        #expect(localizedText("added", in: "zh-Hans") == "新增")
+        #expect(localizedText("Old line %d", in: "zh-Hans").map { String(format: $0, 7) } == "旧版第 7 行")
+    }
+}
