@@ -198,3 +198,22 @@ Decided by Claude, 2026-12-18. Acceptance (WBS): "设计验收清单全部通过
   building the app.
 - **Rejected.** Pixel-diffing the screenshots against the SVG mockups: the mockups are
   drawn, not rendered by AppKit, so every font and anti-aliasing difference would fail it.
+
+## M3-14 regression on macOS 15, 26 and the newest release
+Decided by Claude, 2026-12-18. Acceptance (WBS): "回归清单全部通过".
+
+- **What is done now.** The WBS puts M3-14 after the Beta fixes (M3-03, M3-04), which wait on
+  the Beta. The machinery does not: the `macOS regression` workflow runs the full test suite,
+  the app build and the UI tests on macOS 15 and macOS 26 with Xcode 16.4, and on macOS 26
+  with the newest Xcode as an early warning. The checklist is `docs/regression-checklist.md`.
+  The final pass is run again on the release candidate (M3-19).
+- **Newest release.** macOS 26 is the newest release as of December 2026, so "26" and "newest
+  release" are one runner today. The checklist says to add a leg when a newer macOS ships.
+- **Shipping toolchain stays 16.4.** Warnings are errors on the two 16.4 legs. On the newest
+  Xcode they are reported, not fatal: a new compiler's warnings are work for the next toolchain
+  move, not a reason to block today's build. A failing test is still a failure there.
+- **Rejected.** Running every push on all three legs inside `ci.yml`: it would triple the
+  macOS time of the main check. The regression workflow is separate, so a slow or queued
+  macOS 26 runner never holds up the main check.
+- **Still on a real Mac.** First launch through Gatekeeper, Liquid Glass on macOS 26 and the
+  upgrade path need the signed build and a person (R10–R12), with M3-15.

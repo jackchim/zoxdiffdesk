@@ -1,0 +1,70 @@
+name: macOS regression
+
+# M3-14: the whole test suite and the keyboard review flow on every macOS release we support,
+# with the toolchain we ship with, plus the newest Xcode as an early warning. The checklist in
+# docs/regression-checklist.md says what each leg covers and what is still checked by hand.
+on:
+  push:
+    branches: [main, "claude/**"]
+  workflow_dispatch:
+  schedule:
+    - cron: "53 12 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: regress-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  regress:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS 15 · Xcode 16.4 (shipping toolchain)
+            os: macos-15
+            xcode: "16.4"
+            werror: "1"
+          - name: macOS 26 · Xcode 16.4 (shipping toolchain)
+            os: macos-26
+            xcode: "16.4"
+            werror: "1"
+          - name: macOS 26 · newest Xcode (early warning)
+            os: macos-26
+            xcode: newest
+            werror: "0"
+    env:
+      ZDD_WERROR: ${{ matrix.werror }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: ci/select-xcode.sh "${{ matrix.xcode }}"
+      - run: sw_vers && swift --version && xcodebuild -version
+      - name: Build
+        run: swift build --build-tests
+      - name: Test
+        timeout-minutes: 20
+        env:
+          ZDD_TIMINGS: alone
+        run: ci/watchdog.sh 600 swift test --skip-build
+      - name: Locate failing suite
+        if: failure()
+        run: ci/test-by-suite.sh
+      - name: Build app (unsigned)
+        run: ci/build-app.sh
+      - name: Keyboard review flow and screenshots (XCUITest)
+        timeout-minutes: 30
+        run: ci/ui-test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: regress-${{ matrix.os }}-xcode-${{ matrix.xcode }}
+          path: |
+            build/screenshots/*.png
+            build/reports
+          if-no-files-found: ignore
