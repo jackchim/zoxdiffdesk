@@ -3,7 +3,7 @@
 
 Every third-party component that ends up in the app is either a SwiftPM package (from
 Package.resolved after `swift package resolve`) or a tree-sitter grammar vendored under
-Packages/Highlight/Grammars. This script:
+Packages/Highlight/Grammars (from npm, or PyPI for CMake). This script:
 
   - writes an SPDX 2.3 SBOM (JSON) listing each component with its version, source and licence;
   - checks that the in-app acknowledgements (AppFeature's Resources/Acknowledgements.json)
@@ -30,16 +30,34 @@ ACK = ROOT / "Packages/AppFeature/Sources/AppFeature/Resources/Acknowledgements.
 GRAMMARS = ROOT / "Packages/Highlight/Grammars"
 # Licences the project accepts for code shipped in the app (permissive, no copyleft).
 ACCEPTED = {"MIT", "BSD-2-Clause", "BSD-3-Clause", "Apache-2.0", "ISC", "Zlib"}
-# Grammar folder -> (component name, npm package); versions come from Grammars/README.md.
+# Grammar folder -> (component name, registry, package); versions come from Grammars/README.md.
 GRAMMAR_PACKAGES = {
-    "c": ("tree-sitter-c", "tree-sitter-c"),
-    "swift": ("tree-sitter-swift", "tree-sitter-swift"),
-    "python": ("tree-sitter-python", "tree-sitter-python"),
-    "javascript": ("tree-sitter-javascript", "tree-sitter-javascript"),
-    "typescript": ("tree-sitter-typescript", "tree-sitter-typescript"),
-    "json": ("tree-sitter-json", "tree-sitter-json"),
-    "markdown": ("tree-sitter-markdown", "@tree-sitter-grammars/tree-sitter-markdown"),
+    "c": ("tree-sitter-c", "npm", "tree-sitter-c"),
+    "swift": ("tree-sitter-swift", "npm", "tree-sitter-swift"),
+    "python": ("tree-sitter-python", "npm", "tree-sitter-python"),
+    "javascript": ("tree-sitter-javascript", "npm", "tree-sitter-javascript"),
+    "typescript": ("tree-sitter-typescript", "npm", "tree-sitter-typescript"),
+    "json": ("tree-sitter-json", "npm", "tree-sitter-json"),
+    "markdown": ("tree-sitter-markdown", "npm", "@tree-sitter-grammars/tree-sitter-markdown"),
+    # M3-09
+    "cpp": ("tree-sitter-cpp", "npm", "tree-sitter-cpp"),
+    "rust": ("tree-sitter-rust", "npm", "tree-sitter-rust"),
+    "go": ("tree-sitter-go", "npm", "tree-sitter-go"),
+    "java": ("tree-sitter-java", "npm", "tree-sitter-java"),
+    "kotlin": ("tree-sitter-kotlin", "npm", "tree-sitter-kotlin"),
+    "bash": ("tree-sitter-bash", "npm", "tree-sitter-bash"),
+    "yaml": ("tree-sitter-yaml", "npm", "@tree-sitter-grammars/tree-sitter-yaml"),
+    "toml": ("tree-sitter-toml", "npm", "@tree-sitter-grammars/tree-sitter-toml"),
+    "html": ("tree-sitter-html", "npm", "tree-sitter-html"),
+    "css": ("tree-sitter-css", "npm", "tree-sitter-css"),
+    "sql": ("tree-sitter-sql", "npm", "@derekstride/tree-sitter-sql"),
+    "verilog": ("tree-sitter-verilog", "npm", "tree-sitter-verilog"),
+    "make": ("tree-sitter-make", "npm", "tree-sitter-make"),
+    "cmake": ("tree-sitter-cmake", "pypi", "tree-sitter-cmake"),
+    "devicetree": ("tree-sitter-devicetree", "npm", "tree-sitter-devicetree"),
 }
+# Where each registry's package page is, and its purl type.
+REGISTRY_URL = {"npm": "https://www.npmjs.com/package/{}", "pypi": "https://pypi.org/project/{}/"}
 
 
 def identify(text):
@@ -92,22 +110,24 @@ def swiftpm_components(errors):
 
 def grammar_components(errors):
     readme = (GRAMMARS / "README.md").read_text()
-    versions = {pkg: ver for pkg, ver in re.findall(r"^\|[^|]+\|\s*(\S+)\s*\|\s*(\S+)\s*\|$", readme, re.M)}
+    rows = re.findall(r"^\|[^|]+\|\s*(\S+)\s*\|\s*(\S+)\s*\|\s*(\S+)\s*\|$", readme, re.M)
+    versions = {(registry.lower(), pkg): ver for registry, pkg, ver in rows}
     out = []
     folders = sorted(p for p in GRAMMARS.iterdir() if p.is_dir() and p.name != "include")
     for folder in folders:
         if folder.name not in GRAMMAR_PACKAGES:
             errors.append(f"grammar {folder.name}: not in GRAMMAR_PACKAGES in ci/sbom.py")
             continue
-        name, npm = GRAMMAR_PACKAGES[folder.name]
+        name, registry, package = GRAMMAR_PACKAGES[folder.name]
         lic = licence_file(folder)
         if lic is None:
             errors.append(f"grammar {folder.name}: no LICENSE")
             continue
-        if npm not in versions:
-            errors.append(f"grammar {folder.name}: {npm} has no version in Grammars/README.md")
-        out.append({"name": name, "version": versions.get(npm, ""), "url": f"https://www.npmjs.com/package/{npm}",
-                    "text": lic.read_text(errors="replace"), "kind": "npm", "npm": npm})
+        if (registry, package) not in versions:
+            errors.append(f"grammar {folder.name}: {registry} {package} has no version in Grammars/README.md")
+        out.append({"name": name, "version": versions.get((registry, package), ""),
+                    "url": REGISTRY_URL[registry].format(package),
+                    "text": lic.read_text(errors="replace"), "kind": registry, "package": package})
     return out
 
 
@@ -143,14 +163,14 @@ def spdx(components):
             "copyrightText": next((l.strip() for l in c["text"].splitlines() if "Copyright" in l), "NOASSERTION"),
             "checksums": [{"algorithm": "SHA256", "checksumValue": hashlib.sha256(c["text"].encode()).hexdigest()}],
             "comment": "SHA256 of the licence text" if c["kind"] == "swiftpm" else
-                       f"Vendored under Packages/Highlight/Grammars (npm {c['npm']}); SHA256 of the licence text",
+                       f"Vendored under Packages/Highlight/Grammars ({c['kind']} {c['package']}); SHA256 of the licence text",
         }
         if c["kind"] == "swiftpm":
             p["externalRefs"] = [{"referenceCategory": "PACKAGE-MANAGER", "referenceType": "purl",
                                   "referenceLocator": f"pkg:swift/{c['url'].removeprefix('https://')}@{c['version']}"}]
         else:
             p["externalRefs"] = [{"referenceCategory": "PACKAGE-MANAGER", "referenceType": "purl",
-                                  "referenceLocator": f"pkg:npm/{c['npm'].replace('@', '%40')}@{c['version']}"}]
+                                  "referenceLocator": f"pkg:{c['kind']}/{c['package'].replace('@', '%40')}@{c['version']}"}]
         packages.append(p)
         relationships.append({"spdxElementId": "SPDXRef-App", "relationshipType": "CONTAINS",
                               "relatedSpdxElement": ref})

@@ -46,10 +46,13 @@ var targets: [Target] = [
     // Local logs and the diagnostic report (M2-24); no dependencies, so every module can log.
     module("Diagnostics"),
     module("GitKit", deps: ["DiffCore", "Diagnostics"]),
-    // Bundled grammars for the six MVP languages (decision D4); see Grammars/README.md.
+    // Bundled grammars (decision D4, M1-07 and M3-09); see Grammars/README.md.
+    // yaml/src/schema.core.c is not compiled on its own: the YAML scanner includes it.
     .target(name: "TreeSitterGrammars", path: "Packages/Highlight/Grammars",
-            exclude: ["README.md", "c/LICENSE", "javascript/LICENSE", "json/LICENSE", "markdown/LICENSE",
-                      "python/LICENSE", "swift/LICENSE", "typescript/LICENSE"],
+            exclude: ["README.md", "yaml/src/schema.core.c"]
+                + ["bash", "c", "cmake", "cpp", "css", "devicetree", "go", "html", "java", "javascript", "json",
+                   "kotlin", "make", "markdown", "python", "rust", "sql", "swift", "toml", "typescript", "verilog",
+                   "yaml"].map { "\($0)/LICENSE" },
             publicHeadersPath: "include",
             cSettings: [.unsafeFlags(["-w"])]),
     .target(name: "Highlight", dependencies: ["DiffCore", treeSitter, treeSitterC, "TreeSitterGrammars"],

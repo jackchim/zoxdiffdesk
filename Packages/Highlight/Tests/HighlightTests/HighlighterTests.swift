@@ -19,7 +19,10 @@ struct HighlighterTests {
     @Test func everyBundledQueryCompiles() async throws {
         let counts = try await Highlighter().validateAll()
         #expect(Set(counts.keys) == ["c", "swift", "python", "javascript", "typescript", "tsx", "json",
-                                     "markdown", "markdown_inline"])
+                                     "markdown", "markdown_inline",
+                                     // M3-09
+                                     "cpp", "rust", "go", "java", "kotlin", "bash", "yaml", "toml", "html",
+                                     "css", "sql", "verilog", "make", "cmake", "devicetree"])
         #expect(counts.values.allSatisfy { $0 > 0 })
     }
 
@@ -92,8 +95,9 @@ struct HighlighterTests {
         #expect(Highlighter.grammar(forPath: "x.ts") == "typescript")
         #expect(Highlighter.grammar(forPath: "README.md") == "markdown")
         #expect(Highlighter.grammar(forPath: "x.h") == "c")
-        #expect(Highlighter.grammar(forPath: "x.cpp") == nil)
-        #expect(Highlighter.grammar(forPath: "x.rs") == nil)
+        #expect(Highlighter.grammar(forPath: "x.cpp") == "cpp")
+        #expect(Highlighter.grammar(forPath: "x.rs") == "rust")
+        #expect(Highlighter.grammar(forPath: "x.m") == nil)
     }
 
     @Test func cacheByBlob() async throws {

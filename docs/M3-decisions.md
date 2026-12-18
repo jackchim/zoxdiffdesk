@@ -166,8 +166,8 @@ Decided by Claude, 2026-12-18. Acceptance (WBS): "快捷键页与入门指南完
 Decided by Claude, 2026-12-18. Acceptance (WBS): "CI 产出 SBOM，致谢页列出全部依赖及许可证".
 
 - **What ships.** Three SwiftPM packages (GRDB.swift, MIT; SwiftTreeSitter, BSD-3-Clause;
-  tree-sitter, MIT) and seven tree-sitter grammars vendored in `Packages/Highlight/Grammars`
-  (all MIT). GRDB uses the SQLite that comes with macOS, so no SQLite code ships. The
+  tree-sitter, MIT) and the tree-sitter grammars vendored in `Packages/Highlight/Grammars`
+  (seven when this was decided, 22 after M3-09; all MIT). GRDB uses the SQLite that comes with macOS, so no SQLite code ships. The
   highlight queries come from the grammar packages and fall under their licences.
 - **SBOM.** `ci/sbom.py` writes an SPDX 2.3 JSON file from `Package.resolved` and the grammar
   table, with each component's exact version, source, purl and licence. The Linux CI job runs
@@ -257,3 +257,46 @@ Decided by Claude, 2026-12-18. Acceptance (WBS): "对比表按当月公开信息
   account-free use, and native keyboard-first speed.
 - **Where the material is.** The table, the copy draft and the sources are kept outside this
   public repository, for the owner's review of the copy (the second half of the acceptance).
+
+## M3-09 languages for 1.0
+Decided by Claude, 2026-12-18; adding the grammars approved by the owner the same day.
+Acceptance (WBS): "每种语言有高亮快照测试".
+
+- **What was added.** Fifteen grammars, so every language in the design plan's 1.0 list is
+  highlighted: C++, Rust, Go, Java, Kotlin, Shell (Bash), YAML, TOML, HTML, CSS, SQL,
+  Verilog/SystemVerilog, Makefile, CMake and Device Tree, beside C, Swift, Python,
+  JavaScript, TypeScript/TSX, JSON and Markdown. Objective-C (`.m`) stays plain text; `.mm`
+  goes to the C++ grammar.
+- **Licences.** Each package's licence file was read before it was vendored; all fifteen are
+  MIT, and `ci/sbom.py` checks them on every CI run. The acknowledgements page now lists 25
+  components. Versions are pinned in `Grammars/README.md`, which `ci/sbom.py` reads.
+- **Which package, where there was a choice.** Kotlin: `tree-sitter-kotlin` 0.3.8 (fwcd), the
+  long-standing grammar, rather than the
+  `@tree-sitter-grammars/tree-sitter-kotlin` rewrite, which ships no queries. SQL:
+  `@derekstride/tree-sitter-sql`, a general-purpose SQL grammar. Verilog: the tree-sitter
+  project's own `tree-sitter-verilog` 1.0.0, which also parses SystemVerilog. CMake is not on
+  npm, so it comes from the PyPI source distribution of the same grammar. Every grammar uses
+  ABI 14 or 15, which the bundled tree-sitter 0.25.10 runtime loads.
+- **Size.** The vendored sources grow from 51 MB to 210 MB of generated C; SQL and Verilog
+  are 47 MB and 46 MB. Compiled, the new grammars add roughly 45 MB to the app before
+  compression, mostly SQL (13 MB) and Verilog (18 MB) parse tables. That was accepted:
+  hardware and firmware repositories (persona P3) are the reason Verilog and Device Tree are
+  on the list, and the design plan sets no size budget. A grammar that grows past GitHub's
+  50 MB file warning will need splitting or trimming then.
+- **Queries.** ZoxDiffDesk lets the later pattern win when two capture the same node. Queries
+  already written that way were kept (Java, Bash, YAML, SQL, Makefile); the others were
+  reordered (Rust, Go, CSS, Device Tree) or fixed where upstream captured too much (TOML's
+  whole key-value pair). C++ is the C query followed by the C++ additions, as upstream
+  combines them. Kotlin, CMake and Verilog queries were written for ZoxDiffDesk: the Kotlin
+  package's query says it is based on nvim-treesitter's Apache-2.0 file and the CMake one is
+  in the same style, so both were rewritten to keep the shipped material MIT; the Verilog
+  package ships no query. Each file's header says where it came from and what changed.
+- **Snapshot tests.** `LanguageSnapshotTests` highlights a short file in each new language
+  and checks every span on every line; the expectations were produced by running the same
+  grammar and query in py-tree-sitter with the same precedence rule, then read through.
+  `pathsReachTheNewGrammars` checks the file names and extensions that pick each grammar
+  (for example `CMakeLists.txt`, `Cargo.lock`, `.zshrc`, `.dtsi`, `.overlay`, `.sv`).
+- **Not done.** Embedded languages (scripts inside HTML, code in Markdown fences, SQL in
+  strings) stay plain: the highlighter runs no injections apart from Markdown's inline
+  grammar. That can come after 1.0 without new dependencies.
+

@@ -267,6 +267,22 @@ struct Grammar: Sendable {
         Grammar(id: "json", language: { tree_sitter_json() }),
         Grammar(id: "markdown", language: { tree_sitter_markdown() }, inlineGrammar: "markdown_inline"),
         Grammar(id: "markdown_inline", language: { tree_sitter_markdown_inline() }),
+        // Added for 1.0 (M3-09).
+        Grammar(id: "cpp", language: { tree_sitter_cpp() }),
+        Grammar(id: "rust", language: { tree_sitter_rust() }),
+        Grammar(id: "go", language: { tree_sitter_go() }),
+        Grammar(id: "java", language: { tree_sitter_java() }),
+        Grammar(id: "kotlin", language: { tree_sitter_kotlin() }),
+        Grammar(id: "bash", language: { tree_sitter_bash() }),
+        Grammar(id: "yaml", language: { tree_sitter_yaml() }),
+        Grammar(id: "toml", language: { tree_sitter_toml() }),
+        Grammar(id: "html", language: { tree_sitter_html() }),
+        Grammar(id: "css", language: { tree_sitter_css() }),
+        Grammar(id: "sql", language: { tree_sitter_sql() }),
+        Grammar(id: "verilog", language: { tree_sitter_verilog() }),
+        Grammar(id: "make", language: { tree_sitter_make() }),
+        Grammar(id: "cmake", language: { tree_sitter_cmake() }),
+        Grammar(id: "devicetree", language: { tree_sitter_devicetree() }),
     ]
     static let byID: [String: Grammar] = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
 
