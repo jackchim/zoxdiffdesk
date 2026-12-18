@@ -1,6 +1,9 @@
 #!/bin/sh
 # M3-08: no untranslated strings. DiffUI and AppFeature keep their text in a String Catalog
-# (Resources/Localizable.xcstrings, English and Simplified Chinese). This check fails when:
+# (Strings/Localizable.xcstrings, English and Simplified Chinese), which is the file to edit.
+# `swift build` copies a catalog without compiling it, so the bundle ships tables generated
+# from it: Resources/<lang>.lproj/Localizable.strings. `ci/check-strings.sh --write` writes
+# them; this check fails when they differ from the catalog. It also fails when:
 #   - an L("…") key is missing from the catalog, or the catalog has a key nobody uses;
 #   - a key lacks an English or Chinese value, or its state is not "translated";
 #   - a Chinese value has no Chinese characters (an English string left in place), unless the
@@ -10,7 +13,7 @@
 # L() must take a literal so this check can see it.
 set -eu
 cd "$(dirname "$0")/.."
-python3 - <<'PY'
+python3 - "$@" <<'PY'
 import json, re, sys, pathlib
 
 # Words that are the same in Chinese: product names and git's own terms.
@@ -30,6 +33,20 @@ def specs(s):
         out[pos] = kind
     return [out[k] for k in sorted(out)]
 
+WRITE = "--write" in sys.argv[1:]
+
+def quote(v):
+    return '"' + v.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\t", "\\t") + '"'
+
+def table(strings, lang):
+    """The .strings table for one language, keys sorted, generated from the catalog."""
+    lines = ["/* Generated from Strings/Localizable.xcstrings by ci/check-strings.sh --write. Do not edit. */", ""]
+    for k in sorted(strings):
+        unit = strings[k].get("localizations", {}).get(lang, {}).get("stringUnit", {})
+        if unit.get("value"):
+            lines.append(f"{quote(k)} = {quote(unit['value'])};")
+    return "\n".join(lines) + "\n"
+
 bad = []
 for module in ("DiffUI", "AppFeature"):
     src = pathlib.Path(f"Packages/{module}/Sources/{module}")
@@ -45,9 +62,7 @@ for module in ("DiffUI", "AppFeature"):
                 bad.append(f"{f}: L() needs a string literal: L({rest[:30]}")
                 continue
             used.add(lit.group(1).encode().decode("unicode_escape").encode("latin-1").decode("utf-8"))
-    for old in (src / "Resources").glob("*.lproj"):
-        bad.append(f"{module}: {old} is left over; strings live in Localizable.xcstrings")
-    catalog = src / "Resources" / "Localizable.xcstrings"
+    catalog = src / "Strings" / "Localizable.xcstrings"
     if not catalog.exists():
         bad.append(f"{module}: no {catalog}")
         continue
@@ -55,6 +70,17 @@ for module in ("DiffUI", "AppFeature"):
     if doc.get("sourceLanguage") != "en":
         bad.append(f"{module}: the catalog's source language should be en")
     strings = doc.get("strings", {})
+    for lang in LANGS:
+        out = src / "Resources" / f"{lang}.lproj" / "Localizable.strings"
+        want = table(strings, lang)
+        if WRITE:
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(want)
+        elif not out.exists() or out.read_text() != want:
+            bad.append(f"{module}: {out} differs from the catalog; run ci/check-strings.sh --write")
+    for extra in (src / "Resources").glob("*.lproj"):
+        if extra.name[:-len(".lproj")] not in LANGS:
+            bad.append(f"{module}: {extra} is not a language the catalog has")
     for k in sorted(used - set(strings)):
         bad.append(f"{module}: missing \"{k}\"")
     for k in sorted(set(strings) - used):

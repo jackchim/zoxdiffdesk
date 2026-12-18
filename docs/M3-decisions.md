@@ -110,8 +110,8 @@ join the owner's real-Mac pass (M3-13).
 Decided by Claude, 2026-12-18. Acceptance (WBS): "无未翻译字符串".
 
 - **Catalog, not .strings.** The design plan (§2) puts all strings in a String Catalog. DiffUI
-  and AppFeature each now keep one `Resources/Localizable.xcstrings` with English and
-  Simplified Chinese, converted one to one from the two `.strings` tables, which are gone.
+  and AppFeature each now keep one `Strings/Localizable.xcstrings` with English and
+  Simplified Chinese, converted one to one from the old `.strings` tables.
   Keys stay the English text, so `L()` and every call site are unchanged. Entries are marked
   `extractionState: manual` because `L()` is our own function and Xcode's extractor does not
   see it; without the mark Xcode would flag every entry as stale.
@@ -122,6 +122,15 @@ Decided by Claude, 2026-12-18. Acceptance (WBS): "无未翻译字符串".
   Homebrew, Base, Head), or when the Chinese format specifiers differ from the key's, which
   would garble or crash `String(format:)`. Positional specifiers (`%1$d`) count as the same
   argument.
+- **What ships (revised after CI).** `swift build` copies a catalog into the bundle without
+  compiling it, so the first CI run found only English in the bundle. The catalog stays the
+  one file to edit, and is excluded from the SwiftPM target; `ci/check-strings.sh --write`
+  generates `Resources/en.lproj` and `Resources/zh-Hans.lproj/Localizable.strings` from it,
+  and the check fails when the committed tables differ from the catalog. SwiftPM and Xcode
+  build both handle plain `.strings`, so the command line and the app ship the same text.
+  Rejected: a build-tool plugin that compiles the catalog (`xcstringstool` exists only with
+  Xcode, so Linux builds would differ) and relying on Xcode's catalog support alone (tests run
+  under `swift test`).
 - **The build is checked too.** `StringCatalogTests` in DiffUI and AppFeature read the compiled
   Chinese table out of each module bundle, so a catalog that SwiftPM or Xcode failed to
   compile shows up as a failing test, not as an English app on a Chinese Mac.

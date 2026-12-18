@@ -16,10 +16,14 @@ final class ScreenshotUITests: XCTestCase {
 
         for theme in ["light", "dark"] {
             for layout in ["unified", "split"] {
+                // Review data of its own: the keyboard flow marks this commit's files viewed,
+                // and viewed files are collapsed, which would hide the diff.
+                let own = URL(fileURLWithPath: data).appendingPathComponent("screenshots-\(theme)-\(layout)")
+                try? FileManager.default.createDirectory(at: own, withIntermediateDirectories: true)
                 let app = XCUIApplication()
                 app.launchArguments = [
                     "-ZDDOpenRepository", fixture,
-                    "-ZDDDataDirectory", data,
+                    "-ZDDDataDirectory", own.path,
                     "-restoreLastSession", "NO",
                     "-AppleLanguages", "(en)",
                     "-AppleLocale", "en_US",

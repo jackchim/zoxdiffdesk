@@ -7,6 +7,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 work=$(mktemp -d "${RUNNER_TEMP:-/tmp}/zdd-ui.XXXXXX")
 mkdir -p "$work/data"
+# ScreenshotUITests keeps each theme and layout's review data apart (M3-07).
+for d in light-unified light-split dark-unified dark-split; do mkdir -p "$work/data/screenshots-$d"; done
 sh ci/ui-fixture.sh "$work/repo"
 command -v xcodegen >/dev/null || brew install xcodegen
 xcodegen generate --quiet

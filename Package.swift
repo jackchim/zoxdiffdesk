@@ -74,11 +74,13 @@ products += [
     .library(name: "AppFeature", targets: ["AppFeature"]),
 ]
 targets += [
-    // English and Simplified Chinese text lives in each module's Resources (ci/check-strings.sh).
+    // English and Simplified Chinese text is edited in each module's Strings/Localizable.xcstrings;
+    // the bundle ships the .lproj tables generated from it (ci/check-strings.sh --write), because
+    // `swift build` copies a catalog without compiling it.
     .target(name: "DiffUI", dependencies: ["DiffCore", "Highlight"],
-            path: "Packages/DiffUI/Sources/DiffUI", resources: [.process("Resources")], swiftSettings: strict),
+            path: "Packages/DiffUI/Sources/DiffUI", exclude: ["Strings"], resources: [.process("Resources")], swiftSettings: strict),
     .target(name: "AppFeature", dependencies: ["GitKit", "DiffCore", "Highlight", "ReviewStore", "RepoWatch", "DiffUI", "Diagnostics"],
-            path: "Packages/AppFeature/Sources/AppFeature", resources: [.process("Resources")], swiftSettings: strict),
+            path: "Packages/AppFeature/Sources/AppFeature", exclude: ["Strings"], resources: [.process("Resources")], swiftSettings: strict),
     tests("DiffUI", deps: ["DiffUI", "DiffCore"]),
     tests("AppFeature", deps: ["AppFeature", "DiffUI", "GitKit", "DiffCore", "ReviewStore", "RepoWatch", "Diagnostics", "TestSupport"]),
 ]
