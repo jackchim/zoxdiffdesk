@@ -7,8 +7,10 @@ import Testing
 import TestSupport
 
 /// M3-10: going back to a commit does not ask git again, and simulated memory pressure empties
-/// the caches without breaking the review on screen.
+/// the caches without breaking the review on screen. Serialized: a simulated purge empties every
+/// live diff cache, so it must not run while the other test counts what its cache holds.
 @MainActor
+@Suite(.serialized)
 struct MemoryPressureTests {
     static func threeCommits() throws -> TestRepo {
         let repo = try TestRepo()
