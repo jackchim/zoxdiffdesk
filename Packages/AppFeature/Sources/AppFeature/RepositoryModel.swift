@@ -35,6 +35,8 @@ public final class RepositoryModel {
     /// the alert only shows a message.
     public internal(set) var problem: Problem?
     /// What "Try Again" does for `problem`.
+    /// Parsed diffs of commits seen recently, so going back to one does not ask git (M3-10).
+    @ObservationIgnored let diffCache = ParsedDiffCache()
     @ObservationIgnored private var retryAction: (@MainActor () async -> Void)?
     /// The git setup guide is up (git missing or too old, §4.8).
     public var gitSetupShown = false
@@ -196,6 +198,8 @@ public final class RepositoryModel {
         let paths = AppPaths.standard
         try? FileManager.default.createDirectory(at: paths.directory, withIntermediateDirectories: true)
         configureLogging(paths: paths, defaults: .standard)
+        // M3-10: drop caches when the system is short of memory.
+        AppCaches.install()
         let (store, condition) = openStore(paths.reviewDatabase)
         // The day's backup (M2-25), in the background; reviews go on while it runs.
         AppSettings.migrate(.standard)
@@ -563,7 +567,7 @@ public final class RepositoryModel {
             review = nil; return
         }
         let r = CommitReview(commit: commit, repo: repo, store: store, repoID: repoID, layout: layout, author: author,
-                             settings: settings, statusChanged: { [weak self] oid, s in self?.statuses[oid] = s })
+                             settings: settings, diffCache: diffCache, statusChanged: { [weak self] oid, s in self?.statuses[oid] = s })
         r.isShallowBoundary = shallowBoundary.contains(commit.oid)
         review = r
         r.start()
@@ -656,7 +660,7 @@ public final class RepositoryModel {
             sessionHeadMoved = moved
             sessionHasNewCommits = false
             let r = CommitReview(session: record, head: headCommit, mergeBase: mergeBase, repo: repo, store: store,
-                                 repoID: repoID, layout: layout, author: author, settings: settings)
+                                 repoID: repoID, layout: layout, author: author, settings: settings, diffCache: diffCache)
             r.sessionStatusChanged = { [weak self] id, s in self?.sessionStatusDidChange(id, s) }
             review = r
             r.start()

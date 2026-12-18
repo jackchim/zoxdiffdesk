@@ -25,6 +25,12 @@ public struct HighlightedText: Hashable, Sendable {
 
     public var lineCount: Int { lines.count }
 
+    /// A rough count of the bytes this result keeps alive, for the highlight cache's budget.
+    public var estimatedBytes: Int {
+        lineStarts.count * MemoryLayout<Int>.stride
+            + lines.reduce(0) { $0 + MemoryLayout<[HighlightSpan]>.stride + $1.count * MemoryLayout<HighlightSpan>.stride }
+    }
+
     /// Spans for 1-based line `number`; empty when out of range.
     public func spans(line number: Int) -> [HighlightSpan] {
         number >= 1 && number <= lines.count ? lines[number - 1] : []
@@ -73,16 +79,26 @@ public actor Highlighter {
 
     private let parsers = ParserStore()
     private var queries: [String: CompiledQuery] = [:]
-    private var cache: [String: HighlightedText] = [:]
-    private var cacheOrder: [String] = []
-    private let cacheLimit: Int
+    private var cache: ByteBudgetCache<String, HighlightedText>
     public private(set) var cacheHits = 0
     /// Time spent in each phase of the last uncached call (for the benchmark).
     public private(set) var lastPhases = HighlightPhases()
 
-    public init(cacheLimit: Int = 256) {
-        self.cacheLimit = cacheLimit
+    /// The default byte budget for cached highlight results (M3-10).
+    public static let defaultByteLimit = 64 << 20
+
+    /// A highlighter that keeps at most `cacheLimit` results and `byteLimit` estimated bytes.
+    public init(cacheLimit: Int = 256, byteLimit: Int = Highlighter.defaultByteLimit) {
+        cache = ByteBudgetCache(limit: byteLimit, maxCount: cacheLimit)
     }
+
+    /// Drops every cached result, for memory pressure (design plan §8). Returns the estimated
+    /// bytes released. Parsers and compiled queries are kept: they are small and slow to build.
+    @discardableResult
+    public func purgeCache() -> Int { cache.removeAll() }
+
+    /// How many results are cached and their estimated bytes.
+    public var cacheUsage: (count: Int, bytes: Int) { (cache.count, cache.totalCost) }
 
     /// The grammar for a repository-relative path, or nil for plain text.
     public static func grammar(forPath path: String, registry: LanguageRegistry = .standard) -> String? {
@@ -94,10 +110,8 @@ public actor Highlighter {
     /// Highlights a whole file. Returns nil for files over `maxBytes`.
     public func highlight(_ bytes: [UInt8], grammar id: String, cacheKey: String? = nil) throws -> HighlightedText? {
         let key = cacheKey.map { "\(id):\($0)" }
-        if let key, let hit = cache[key] {
+        if let key, let hit = cache.value(for: key) {
             cacheHits += 1
-            cacheOrder.removeAll { $0 == key }
-            cacheOrder.append(key)
             return hit
         }
         guard bytes.count <= Self.maxBytes else { return nil }
@@ -155,11 +169,7 @@ public actor Highlighter {
     // MARK: - Internals
 
     private func store(_ key: String, _ value: HighlightedText) {
-        cache[key] = value
-        cacheOrder.append(key)
-        while cacheOrder.count > cacheLimit {
-            cache.removeValue(forKey: cacheOrder.removeFirst())
-        }
+        cache.insert(value, for: key, cost: value.estimatedBytes)
     }
 
     private func parser(for g: Grammar) throws -> OpaquePointer {

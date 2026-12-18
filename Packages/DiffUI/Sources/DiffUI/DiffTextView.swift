@@ -58,6 +58,9 @@ public struct DiffTableView: NSViewRepresentable {
         NSWorkspace.shared.notificationCenter.addObserver(
             c, selector: #selector(Coordinator.displayOptionsChanged(_:)),
             name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
+        // M3-10: memory pressure drops laid-out text; visible lines are laid out again as drawn.
+        NotificationCenter.default.addObserver(c, selector: #selector(Coordinator.purgeCaches(_:)),
+                                               name: DiffTableView.purgeCachesNotification, object: nil)
         table.onAppearanceChange = { [weak c] in c?.appearanceMayHaveChanged() }
         c.table = table
         c.scroll = scroll
@@ -78,6 +81,9 @@ public struct DiffTableView: NSViewRepresentable {
         NotificationCenter.default.removeObserver(coordinator)
         NSWorkspace.shared.notificationCenter.removeObserver(coordinator)
     }
+
+    /// Posted on the main thread when laid-out text should be dropped (memory pressure, M3-10).
+    public static let purgeCachesNotification = Notification.Name("zddPurgeDiffLayoutCaches")
 
     /// Keeps the table's state between SwiftUI updates.
     @MainActor
@@ -131,6 +137,21 @@ public struct DiffTableView: NSViewRepresentable {
         @objc func displayOptionsChanged(_ n: Notification) {
             appearanceMayHaveChanged()
         }
+
+        @objc func purgeCaches(_ n: Notification) {
+            purgeLayoutCaches()
+        }
+
+        /// Drops laid-out text, wrap measurements and thread heights (memory pressure, M3-10).
+        /// Row heights do not change: each is measured again the same way when next asked for.
+        func purgeLayoutCaches() {
+            cache.removeAll()
+            lineColumns.removeAll()
+            threadHeights.removeAll()
+        }
+
+        /// Laid-out lines held now, for tests.
+        var cachedLineCount: Int { cache.values.reduce(0) { $0 + $1.count } }
 
         func update(source: any DiffTableSource, version: Int, decorationsVersion: Int, metrics: DiffMetrics, force: Bool) {
             self.source = source

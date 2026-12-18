@@ -140,3 +140,31 @@ struct HighlighterTests {
         #expect(elapsed < .seconds(5))
     }
 }
+
+/// M3-10: the highlight cache has a byte budget and is dropped on memory pressure.
+struct HighlightCacheBudgetTests {
+    @Test func purgeEmptiesTheCacheAndHighlightingStillWorks() async throws {
+        let h = Highlighter()
+        let bytes = Array("let a = 1\nlet b = 2\n".utf8)
+        let first = try await h.highlight(bytes, grammar: "swift", cacheKey: "blob1")
+        let used = await h.cacheUsage
+        #expect(used.count == 1 && used.bytes > 0)
+        #expect(await h.purgeCache() == used.bytes)
+        #expect(await h.cacheUsage.count == 0)
+        let again = try await h.highlight(bytes, grammar: "swift", cacheKey: "blob1")
+        #expect(again == first)
+        #expect(await h.cacheHits == 0)              // read again, not from the cache
+    }
+
+    @Test func byteBudgetEvictsOldResults() async throws {
+        let bytes = Array((1...200).map { "let v\($0) = \($0)\n" }.joined().utf8)
+        let one = try #require(try await Highlighter().highlight(bytes, grammar: "swift"))
+        // Room for about one result: storing a second evicts the first.
+        let h = Highlighter(byteLimit: one.estimatedBytes + one.estimatedBytes / 2)
+        _ = try await h.highlight(bytes, grammar: "swift", cacheKey: "x")
+        _ = try await h.highlight(bytes, grammar: "swift", cacheKey: "y")
+        #expect(await h.cacheUsage.count == 1)
+        _ = try await h.highlight(bytes, grammar: "swift", cacheKey: "y")
+        #expect(await h.cacheHits == 1)
+    }
+}

@@ -98,6 +98,8 @@ public final class CommitReview: DiffTableSource {
     private let options: DiffOptions
     /// Moves the review status by itself as the state chart says (setting "自动状态").
     private let autoStatus: Bool
+    /// Parsed diffs of commits seen recently (M3-10); nil reads git every time.
+    private let diffCache: ParsedDiffCache?
     private let statusChanged: @MainActor (ObjectID, ReviewStatus) -> Void
     @ObservationIgnored private var collapsed: Set<Int> = []
     @ObservationIgnored private var peeked: Set<Int> = []
@@ -129,9 +131,10 @@ public final class CommitReview: DiffTableSource {
     nonisolated static let highlighter = Highlighter()
 
     init(commit: Commit, repo: OpenedRepository, store: ReviewStore?, repoID: Int64?, layout: DisplayRowBuilder.Layout,
-         author: String, settings: AppSettings = AppSettings(),
+         author: String, settings: AppSettings = AppSettings(), diffCache: ParsedDiffCache? = nil,
          statusChanged: @escaping @MainActor (ObjectID, ReviewStatus) -> Void) {
         self.commit = commit
+        self.diffCache = diffCache
         options = settings.diffOptions; autoStatus = settings.autoStatus
         parent = commit.parents.first
         session = nil
@@ -142,8 +145,10 @@ public final class CommitReview: DiffTableSource {
     /// A range session (M2-03): the diff from `mergeBase` to `head`, which is what
     /// `git diff base...head` shows.
     init(session: ReviewSessionRecord, head: Commit, mergeBase: ObjectID?, repo: OpenedRepository, store: ReviewStore?,
-         repoID: Int64?, layout: DisplayRowBuilder.Layout, author: String, settings: AppSettings = AppSettings()) {
+         repoID: Int64?, layout: DisplayRowBuilder.Layout, author: String, settings: AppSettings = AppSettings(),
+         diffCache: ParsedDiffCache? = nil) {
         commit = head
+        self.diffCache = diffCache
         options = settings.diffOptions; autoStatus = settings.autoStatus
         parent = mergeBase
         self.session = session
@@ -170,11 +175,19 @@ public final class CommitReview: DiffTableSource {
         loading = true
         do {
             var out: [FileDiff] = []
-            diffCalls += 1
+            // A commit's diff never changes: a commit seen recently comes from the cache (M3-10).
+            let cacheKey = ParsedDiffCache.Key(repository: repo.identity, path: repo.url.path, parent: parent,
+                                               commit: commit.oid, options: options)
             // Large files arrive with only their hunk headers; "load diff" parses them (§6.2).
             do {
-                for try await f in repo.backend.diff(from: parent, to: commit.oid, options: options) {
-                    out.append(f)
+                if let cached = diffCache?.files(for: cacheKey) {
+                    out = cached
+                } else {
+                    diffCalls += 1
+                    for try await f in repo.backend.diff(from: parent, to: commit.oid, options: options) {
+                        out.append(f)
+                    }
+                    diffCache?.store(out, for: cacheKey)
                 }
             } catch let e as GitError where e.isObjectLevel {
                 // A missing or damaged object: read the files one by one so only its file fails.
