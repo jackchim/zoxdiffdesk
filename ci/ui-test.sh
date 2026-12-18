@@ -44,13 +44,32 @@ if [ "$mode" = run ]; then
   mkdir -p "$products"
   tar -xzf "$pack" -C "$products"
   xctestrun=$(ls "$products"/Products/*.xctestrun | head -n 1)
-  xcodebuild test-without-building -xctestrun "$xctestrun" -destination 'platform=macOS' \
-    -resultBundlePath "$result" 2>&1 | grep -v '^\s*$' | tail -n 200
+  cmd=(xcodebuild test-without-building -xctestrun "$xctestrun" -destination 'platform=macOS'
+       -resultBundlePath "$result")
 else
-  xcodebuild -project ZoxDiffDesk.xcodeproj -scheme ZoxDiffDeskUITests -configuration Debug \
-    -destination 'platform=macOS' -derivedDataPath "$derived" \
-    -resultBundlePath "$result" "${signing[@]}" \
-    test 2>&1 | grep -v '^\s*$' | tail -n 200
+  cmd=(xcodebuild -project ZoxDiffDesk.xcodeproj -scheme ZoxDiffDeskUITests -configuration Debug
+       -destination 'platform=macOS' -derivedDataPath "$derived"
+       -resultBundlePath "$result" "${signing[@]}" test)
+fi
+# The whole log goes to a file; the job log shows its end, and on a failure every failing line
+# and the result bundle's summary, which a long element dump would otherwise push out of view.
+log="build/reports/ui-xcodebuild.log"
+status=0
+"${cmd[@]}" > "$log" 2>&1 || status=$?
+grep -v '^\s*$' "$log" | tail -n 60
+if [ "$status" -ne 0 ]; then
+  echo "::group::failing lines"
+  grep -nE 'error: -\[|: error: |Test Case .*(passed|failed)|should show|did not' "$log" | cut -c1-400 || true
+  echo "::endgroup::"
+  xcrun xcresulttool get test-results tests --path "$result" 2>/dev/null \
+    | python3 -c 'import json,sys
+def walk(n, path):
+    for c in n.get("children", []):
+        if c.get("nodeType") == "Failure Message":
+            print("FAIL", " > ".join(path), ":", c.get("name"))
+        walk(c, path + [c.get("name", "")])
+walk({"children": json.load(sys.stdin).get("testNodes", [])}, [])' || true
+  exit "$status"
 fi
 # M3-07: the screenshots, also from the result bundle in case the runner could not write them.
 xcrun xcresulttool export attachments --path "$result" --output-path build/screenshots >/dev/null 2>&1 || true
