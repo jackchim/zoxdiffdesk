@@ -19,6 +19,8 @@ public enum DiffAction: Hashable, Sendable {
     case setEncoding(file: Int, id: String?)
     /// Show an LFS pointer's or a gitlink's text lines instead of its summary (1.1-01, 1.1-02).
     case showPointerText(file: Int)
+    /// Open the before/after comparison of a changed image (1.1-07).
+    case compareImages(file: Int)
 }
 
 /// What a file header shows.
@@ -45,16 +47,18 @@ public struct FileHeaderInfo: Hashable, Sendable {
     public var encodingUnknown: Bool
     /// A lock file or a `linguist-generated` file, folded by default (M2-06).
     public var isGenerated: Bool
+    /// A changed image whose versions can be compared (1.1-07).
+    public var isImage: Bool
 
     public init(path: String, oldPath: String? = nil, status: Character? = nil, similarity: Int? = nil,
                 additions: Int = 0, deletions: Int = 0, isBinary: Bool = false, modeChange: String? = nil,
                 viewed: Bool = false, collapsed: Bool = false, encodingName: String = "UTF-8",
-                encodingChoice: String? = nil, encodingUnknown: Bool = false, isGenerated: Bool = false) {
+                encodingChoice: String? = nil, encodingUnknown: Bool = false, isGenerated: Bool = false, isImage: Bool = false) {
         self.path = path; self.oldPath = oldPath; self.status = status; self.similarity = similarity
         self.additions = additions; self.deletions = deletions; self.isBinary = isBinary
         self.modeChange = modeChange; self.viewed = viewed; self.collapsed = collapsed
         self.encodingName = encodingName; self.encodingChoice = encodingChoice; self.encodingUnknown = encodingUnknown
-        self.isGenerated = isGenerated
+        self.isGenerated = isGenerated; self.isImage = isImage
     }
 }
 

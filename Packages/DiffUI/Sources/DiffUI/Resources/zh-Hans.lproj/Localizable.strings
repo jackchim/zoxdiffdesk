@@ -19,6 +19,7 @@
 "Comment on new line %d" = "评论新版第 %d 行";
 "Comment on old line %d" = "评论旧版第 %d 行";
 "Comment on this line" = "评论这一行";
+"Compare Images" = "对比图片";
 "Copied" = "复制";
 "Copy Line" = "复制这一行";
 "Deleted" = "删除";
@@ -47,6 +48,7 @@
 "Show all" = "全部展开";
 "Show pointer" = "显示指针文本";
 "Show text" = "显示原文";
+"Show the old and new image side by side, overlaid or with a slider" = "以并排、叠加或滑块方式对比新旧图片";
 "Submodule" = "子模块";
 "Submodule added at %@" = "新增子模块，位于 %@";
 "Submodule at %@" = "子模块位于 %@";

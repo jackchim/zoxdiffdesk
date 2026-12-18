@@ -133,7 +133,7 @@ public final class CombinedReview: DiffTableSource {
         case .showLarge(let f):
             forceShow.insert(f)
             rebuild()
-        case .expand, .toggleViewed, .comment, .setEncoding, .showPointerText:
+        case .expand, .toggleViewed, .comment, .setEncoding, .showPointerText, .compareImages:
             break
         }
     }

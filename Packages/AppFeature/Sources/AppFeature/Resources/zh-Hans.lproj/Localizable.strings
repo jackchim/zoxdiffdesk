@@ -12,6 +12,7 @@
 "%d comments" = "%d 条评论";
 "%d files" = "%d 个文件";
 "%d staged · %d unstaged · %d untracked" = "已暂存 %d · 未暂存 %d · 未跟踪 %d";
+"%d × %d px" = "%d × %d 像素";
 "%d/%d viewed" = "已查看 %d/%d";
 "%ld of %ld" = "第 %ld 个，共 %ld 个";
 "%ld repositories, %ld comments" = "%ld 个仓库 · %ld 条评论";
@@ -20,6 +21,7 @@
 "A merge can be compared with its first parent, or with all parents at once to see how conflicts were resolved" = "合并提交可以只和第一个父提交比较，也可以同时和所有父提交比较，看清冲突是怎样解决的";
 "Acknowledgements" = "致谢";
 "Adds the selected lines as a suggestion block for you to edit" = "把选中的行作为建议块加入，供你修改";
+"After" = "改动后";
 "All Statuses" = "全部状态";
 "All parents" = "所有父提交";
 "All review data was deleted." = "所有审阅数据已删除。";
@@ -31,6 +33,7 @@
 "Author name" = "作者名";
 "Backup restored" = "已从备份恢复";
 "Base" = "Base";
+"Before" = "改动前";
 "Before an upgrade, %@" = "升级前备份，%@";
 "Branch, tag or range (main..feature)" = "分支、标签或范围（main..feature）";
 "Branches" = "分支";
@@ -90,6 +93,7 @@
 "Diagnostic Report" = "诊断包";
 "Diff algorithm" = "差异算法";
 "Diff font size: %ld pt" = "差异字号：%ld pt";
+"Divider position" = "分隔线位置";
 "Document" = "文件开头";
 "Done" = "完成";
 "Drop a folder here or press ⌘O" = "把文件夹拖到这里，或按 ⌘O";
@@ -168,6 +172,7 @@
 "Moving Around" = "移动";
 "New Range Review" = "新建范围审阅";
 "New Range Review…" = "新建范围审阅…";
+"New image opacity" = "新图不透明度";
 "Next Commit" = "下一个提交";
 "Next File" = "下一个文件";
 "Next Hunk" = "下一个 hunk";
@@ -176,6 +181,7 @@
 "No changes" = "没有改动";
 "No commit selected" = "未选择提交";
 "No commits" = "没有提交";
+"No file" = "无此文件";
 "No file selected" = "未选择文件";
 "No repository" = "没有打开仓库";
 "No results" = "没有结果";
@@ -183,11 +189,18 @@
 "Not Now" = "以后再说";
 "Not a git repository" = "不是 git 仓库";
 "Not found at %@" = "在 %@ 找不到";
+"Not shown: %d × %d px is over the limit of %d megapixels." = "未显示：%d × %d 像素超过 %d 百万像素的上限。";
+"Not shown: the file is %@, over the %@ limit." = "未显示：文件大小 %@，超过 %@ 的上限。";
+"Not shown: the image could not be read." = "未显示：无法读取这张图片。";
+"Not shown: this is not a PNG, JPEG, GIF, HEIC, WebP, TIFF or BMP image." = "未显示：这不是 PNG、JPEG、GIF、HEIC、WebP、TIFF 或 BMP 图片。";
+"Not shown: this version is not in the repository." = "未显示：仓库中没有这个版本。";
 "Nothing beyond the parents" = "没有超出父提交的改动";
 "Nothing to preview" = "没有可预览的内容";
 "Nothing was changed" = "没有做任何改动";
 "OK" = "好";
 "Offer a diagnostic report after a crash" = "崩溃后提议生成诊断包";
+"Old and new image overlaid" = "新旧图片叠加";
+"Old and new image split by a slider" = "新旧图片以滑块分隔";
 "Only hunks that differ from every parent are shown. Each line has one mark per parent: + the line is not in that parent, − the merge dropped a line that parent had. Comments and viewed marks belong to the first-parent diff." = "这里只显示与每个父提交都不同的片段。每行对每个父提交各有一个标记：+ 表示该父提交没有这一行，− 表示合并去掉了该父提交有的一行。评论和已查看标记属于与第一个父提交的差异。";
 "Open" = "打开";
 "Open Privacy Settings" = "打开隐私设置";
@@ -198,6 +211,7 @@
 "Open a repository to start reviewing." = "打开一个仓库开始审阅。";
 "Open in Safe Mode" = "以安全模式打开";
 "Outdated" = "已过时";
+"Overlay" = "叠加";
 "Patch copied. In Terminal: pbpaste | git apply" = "补丁已复制。在终端中运行：pbpaste | git apply";
 "Path" = "路径";
 "Pick a commit from the list." = "从列表中选择一个提交。";
@@ -271,6 +285,7 @@
 "Settings…" = "设置…";
 "Shallow clone: its parents aren't here, so it is shown as a root commit" = "浅克隆：它的父提交不在本地，所以按根提交显示";
 "Share it" = "分享审阅";
+"Show" = "显示方式";
 "Show File Tree" = "显示文件树";
 "Show New Commits" = "显示新提交";
 "Show commits that change any file" = "显示改动任何文件的提交";
@@ -282,7 +297,9 @@
 "Show whitespace changes" = "显示空白差异";
 "Showing only commits that change %@" = "只显示改动了 %@ 的提交";
 "Shows the changes on the head branch since it left the base, as a pull request would." = "像拉取请求那样，显示 head 分支从 base 分出后的改动。";
+"Side by Side" = "并排";
 "Single-letter keys work while the diff or the commit list has the focus, not while you type." = "单字母快捷键在焦点位于 diff 或提交列表时可用，输入文字时不会触发。";
+"Slider" = "滑块";
 "Some objects aren't in this clone" = "部分对象不在这个克隆里";
 "Something went wrong" = "出了点问题";
 "Space" = "空格";
@@ -381,6 +398,7 @@
 "and %d more" = "等另外 %d 个";
 "bin" = "二进制";
 "edited" = "已编辑";
+"first of %d frames" = "共 %d 帧，显示第 1 帧";
 "git %@ is too old" = "git %@ 版本太旧";
 "git couldn't read an object. Run git fsck in Terminal to check the repository." = "git 无法读取一个对象。请在终端运行 git fsck 检查仓库。";
 "git isn't installed" = "没有安装 git";

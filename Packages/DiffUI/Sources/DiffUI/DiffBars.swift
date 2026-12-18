@@ -44,6 +44,12 @@ struct FileHeaderBar: View {
                     .help(L("Lock file or marked linguist-generated; folded by default"))
             }
             Spacer(minLength: 8)
+            if info.isImage {
+                Button(L("Compare Images")) { perform(.compareImages(file: file)) }
+                    .controlSize(.small)
+                    .help(L("Show the old and new image side by side, overlaid or with a slider"))
+                    .accessibilityIdentifier("compareImages")
+            }
             if info.isBinary {
                 Text(L("Binary")).font(.caption).foregroundStyle(.secondary)
             } else {

@@ -71,6 +71,9 @@ struct DetailView: View {
                                       scrollRequest: review.scrollRequest, metrics: metrics)
                             .frame(minWidth: 400)
                     }
+                    .sheet(item: Binding(get: { review.imageComparison }, set: { review.imageComparison = $0 })) { c in
+                        ImageCompareView(comparison: c) { review.imageComparison = nil }
+                    }
                 }
             }
         } else {

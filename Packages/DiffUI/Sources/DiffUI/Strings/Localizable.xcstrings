@@ -324,6 +324,23 @@
         }
       }
     },
+    "Compare Images" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compare Images"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对比图片"
+          }
+        }
+      }
+    },
     "Copied" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -796,6 +813,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "显示原文"
+          }
+        }
+      }
+    },
+    "Show the old and new image side by side, overlaid or with a slider" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show the old and new image side by side, overlaid or with a slider"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以并排、叠加或滑块方式对比新旧图片"
           }
         }
       }

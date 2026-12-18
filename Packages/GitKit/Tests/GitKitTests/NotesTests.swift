@@ -38,11 +38,13 @@ struct NotesTests {
     }
 
     @Test func largeNotesAreNotRead() async throws {
-        let (_, b, commit) = try await setUp()
+        let (repo, b, commit) = try await setUp()
         try await b.setNote(ref: CLIGitBackend.notesRef, on: commit, data: Data(repeating: 0x61, count: 2000))
         await #expect(throws: NotesError.tooLarge(bytes: 2000, limit: 1000)) {
             try await b.note(ref: CLIGitBackend.notesRef, on: commit, limit: 1000)
         }
+        // The repository is deleted when `repo` goes away, so keep it until here.
+        withExtendedLifetime(repo) {}
     }
 
     @Test func missingIdentityIsReported() async throws {
@@ -56,7 +58,8 @@ struct NotesTests {
     }
 
     @Test func refsAreChecked() async throws {
-        let (_, b, commit) = try await setUp()
+        let (repo, b, commit) = try await setUp()
+        defer { withExtendedLifetime(repo) {} }
         for bad in ["--ref", "refs/heads/main", "refs/notes/", "refs/notes//x", "refs/notes/a b", "refs/notes/*"] {
             await #expect(throws: GitError.self, "\(bad)") { try await b.note(ref: bad, on: commit, limit: 10) }
         }

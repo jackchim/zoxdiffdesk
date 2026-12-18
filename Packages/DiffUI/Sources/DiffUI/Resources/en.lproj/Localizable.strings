@@ -19,6 +19,7 @@
 "Comment on new line %d" = "Comment on new line %d";
 "Comment on old line %d" = "Comment on old line %d";
 "Comment on this line" = "Comment on this line";
+"Compare Images" = "Compare Images";
 "Copied" = "Copied";
 "Copy Line" = "Copy Line";
 "Deleted" = "Deleted";
@@ -47,6 +48,7 @@
 "Show all" = "Show all";
 "Show pointer" = "Show pointer";
 "Show text" = "Show text";
+"Show the old and new image side by side, overlaid or with a slider" = "Show the old and new image side by side, overlaid or with a slider";
 "Submodule" = "Submodule";
 "Submodule added at %@" = "Submodule added at %@";
 "Submodule at %@" = "Submodule at %@";

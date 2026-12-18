@@ -334,7 +334,7 @@ public final class WorkingTreeReview: DiffTableSource {
         case .showPointerText(let f):
             pointerText.insert(f)
             rebuild()
-        case .toggleViewed, .comment:
+        case .toggleViewed, .comment, .compareImages:
             break
         }
     }

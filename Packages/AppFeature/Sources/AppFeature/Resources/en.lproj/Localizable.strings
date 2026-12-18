@@ -12,6 +12,7 @@
 "%d comments" = "%d comments";
 "%d files" = "%d files";
 "%d staged · %d unstaged · %d untracked" = "%d staged · %d unstaged · %d untracked";
+"%d × %d px" = "%d × %d px";
 "%d/%d viewed" = "%d/%d viewed";
 "%ld of %ld" = "%ld of %ld";
 "%ld repositories, %ld comments" = "%ld repositories, %ld comments";
@@ -20,6 +21,7 @@
 "A merge can be compared with its first parent, or with all parents at once to see how conflicts were resolved" = "A merge can be compared with its first parent, or with all parents at once to see how conflicts were resolved";
 "Acknowledgements" = "Acknowledgements";
 "Adds the selected lines as a suggestion block for you to edit" = "Adds the selected lines as a suggestion block for you to edit";
+"After" = "After";
 "All Statuses" = "All Statuses";
 "All parents" = "All parents";
 "All review data was deleted." = "All review data was deleted.";
@@ -31,6 +33,7 @@
 "Author name" = "Author name";
 "Backup restored" = "Backup restored";
 "Base" = "Base";
+"Before" = "Before";
 "Before an upgrade, %@" = "Before an upgrade, %@";
 "Branch, tag or range (main..feature)" = "Branch, tag or range (main..feature)";
 "Branches" = "Branches";
@@ -90,6 +93,7 @@
 "Diagnostic Report" = "Diagnostic Report";
 "Diff algorithm" = "Diff algorithm";
 "Diff font size: %ld pt" = "Diff font size: %ld pt";
+"Divider position" = "Divider position";
 "Document" = "Document";
 "Done" = "Done";
 "Drop a folder here or press ⌘O" = "Drop a folder here or press ⌘O";
@@ -168,6 +172,7 @@
 "Moving Around" = "Moving Around";
 "New Range Review" = "New Range Review";
 "New Range Review…" = "New Range Review…";
+"New image opacity" = "New image opacity";
 "Next Commit" = "Next Commit";
 "Next File" = "Next File";
 "Next Hunk" = "Next Hunk";
@@ -176,6 +181,7 @@
 "No changes" = "No changes";
 "No commit selected" = "No commit selected";
 "No commits" = "No commits";
+"No file" = "No file";
 "No file selected" = "No file selected";
 "No repository" = "No repository";
 "No results" = "No results";
@@ -183,11 +189,18 @@
 "Not Now" = "Not Now";
 "Not a git repository" = "Not a git repository";
 "Not found at %@" = "Not found at %@";
+"Not shown: %d × %d px is over the limit of %d megapixels." = "Not shown: %d × %d px is over the limit of %d megapixels.";
+"Not shown: the file is %@, over the %@ limit." = "Not shown: the file is %@, over the %@ limit.";
+"Not shown: the image could not be read." = "Not shown: the image could not be read.";
+"Not shown: this is not a PNG, JPEG, GIF, HEIC, WebP, TIFF or BMP image." = "Not shown: this is not a PNG, JPEG, GIF, HEIC, WebP, TIFF or BMP image.";
+"Not shown: this version is not in the repository." = "Not shown: this version is not in the repository.";
 "Nothing beyond the parents" = "Nothing beyond the parents";
 "Nothing to preview" = "Nothing to preview";
 "Nothing was changed" = "Nothing was changed";
 "OK" = "OK";
 "Offer a diagnostic report after a crash" = "Offer a diagnostic report after a crash";
+"Old and new image overlaid" = "Old and new image overlaid";
+"Old and new image split by a slider" = "Old and new image split by a slider";
 "Only hunks that differ from every parent are shown. Each line has one mark per parent: + the line is not in that parent, − the merge dropped a line that parent had. Comments and viewed marks belong to the first-parent diff." = "Only hunks that differ from every parent are shown. Each line has one mark per parent: + the line is not in that parent, − the merge dropped a line that parent had. Comments and viewed marks belong to the first-parent diff.";
 "Open" = "Open";
 "Open Privacy Settings" = "Open Privacy Settings";
@@ -198,6 +211,7 @@
 "Open a repository to start reviewing." = "Open a repository to start reviewing.";
 "Open in Safe Mode" = "Open in Safe Mode";
 "Outdated" = "Outdated";
+"Overlay" = "Overlay";
 "Patch copied. In Terminal: pbpaste | git apply" = "Patch copied. In Terminal: pbpaste | git apply";
 "Path" = "Path";
 "Pick a commit from the list." = "Pick a commit from the list.";
@@ -271,6 +285,7 @@
 "Settings…" = "Settings…";
 "Shallow clone: its parents aren't here, so it is shown as a root commit" = "Shallow clone: its parents aren't here, so it is shown as a root commit";
 "Share it" = "Share it";
+"Show" = "Show";
 "Show File Tree" = "Show File Tree";
 "Show New Commits" = "Show New Commits";
 "Show commits that change any file" = "Show commits that change any file";
@@ -282,7 +297,9 @@
 "Show whitespace changes" = "Show whitespace changes";
 "Showing only commits that change %@" = "Showing only commits that change %@";
 "Shows the changes on the head branch since it left the base, as a pull request would." = "Shows the changes on the head branch since it left the base, as a pull request would.";
+"Side by Side" = "Side by Side";
 "Single-letter keys work while the diff or the commit list has the focus, not while you type." = "Single-letter keys work while the diff or the commit list has the focus, not while you type.";
+"Slider" = "Slider";
 "Some objects aren't in this clone" = "Some objects aren't in this clone";
 "Something went wrong" = "Something went wrong";
 "Space" = "Space";
@@ -381,6 +398,7 @@
 "and %d more" = "and %d more";
 "bin" = "bin";
 "edited" = "edited";
+"first of %d frames" = "first of %d frames";
 "git %@ is too old" = "git %@ is too old";
 "git couldn't read an object. Run git fsck in Terminal to check the repository." = "git couldn't read an object. Run git fsck in Terminal to check the repository.";
 "git isn't installed" = "git isn't installed";

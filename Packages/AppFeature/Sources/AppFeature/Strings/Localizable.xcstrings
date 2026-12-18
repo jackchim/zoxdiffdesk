@@ -205,6 +205,23 @@
         }
       }
     },
+    "%d × %d px" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d × %d px"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d × %d 像素"
+          }
+        }
+      }
+    },
     "%d/%d viewed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -337,6 +354,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "把选中的行作为建议块加入，供你修改"
+          }
+        }
+      }
+    },
+    "After" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改动后"
           }
         }
       }
@@ -524,6 +558,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Base"
+          }
+        }
+      }
+    },
+    "Before" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Before"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改动前"
           }
         }
       }
@@ -1527,6 +1578,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "差异字号：%ld pt"
+          }
+        }
+      }
+    },
+    "Divider position" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Divider position"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分隔线位置"
           }
         }
       }
@@ -2857,6 +2925,23 @@
         }
       }
     },
+    "New image opacity" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New image opacity"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新图不透明度"
+          }
+        }
+      }
+    },
     "Next Commit" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2993,6 +3078,23 @@
         }
       }
     },
+    "No file" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No file"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无此文件"
+          }
+        }
+      }
+    },
     "No file selected" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3112,6 +3214,91 @@
         }
       }
     },
+    "Not shown: %d × %d px is over the limit of %d megapixels." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not shown: %d × %d px is over the limit of %d megapixels."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未显示：%d × %d 像素超过 %d 百万像素的上限。"
+          }
+        }
+      }
+    },
+    "Not shown: the file is %@, over the %@ limit." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not shown: the file is %@, over the %@ limit."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未显示：文件大小 %@，超过 %@ 的上限。"
+          }
+        }
+      }
+    },
+    "Not shown: the image could not be read." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not shown: the image could not be read."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未显示：无法读取这张图片。"
+          }
+        }
+      }
+    },
+    "Not shown: this is not a PNG, JPEG, GIF, HEIC, WebP, TIFF or BMP image." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not shown: this is not a PNG, JPEG, GIF, HEIC, WebP, TIFF or BMP image."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未显示：这不是 PNG、JPEG、GIF、HEIC、WebP、TIFF 或 BMP 图片。"
+          }
+        }
+      }
+    },
+    "Not shown: this version is not in the repository." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not shown: this version is not in the repository."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未显示：仓库中没有这个版本。"
+          }
+        }
+      }
+    },
     "Nothing beyond the parents" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3193,6 +3380,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "崩溃后提议生成诊断包"
+          }
+        }
+      }
+    },
+    "Old and new image overlaid" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Old and new image overlaid"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新旧图片叠加"
+          }
+        }
+      }
+    },
+    "Old and new image split by a slider" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Old and new image split by a slider"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新旧图片以滑块分隔"
           }
         }
       }
@@ -3363,6 +3584,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已过时"
+          }
+        }
+      }
+    },
+    "Overlay" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overlay"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "叠加"
           }
         }
       }
@@ -4608,6 +4846,23 @@
         }
       }
     },
+    "Show" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示方式"
+          }
+        }
+      }
+    },
     "Show File Tree" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4795,6 +5050,23 @@
         }
       }
     },
+    "Side by Side" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Side by Side"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "并排"
+          }
+        }
+      }
+    },
     "Single-letter keys work while the diff or the commit list has the focus, not while you type." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4808,6 +5080,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "单字母快捷键在焦点位于 diff 或提交列表时可用，输入文字时不会触发。"
+          }
+        }
+      }
+    },
+    "Slider" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slider"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "滑块"
           }
         }
       }
@@ -6474,6 +6763,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已编辑"
+          }
+        }
+      }
+    },
+    "first of %d frames" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "first of %d frames"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共 %d 帧，显示第 1 帧"
           }
         }
       }

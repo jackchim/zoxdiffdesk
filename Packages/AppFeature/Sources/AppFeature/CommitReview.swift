@@ -67,6 +67,8 @@ public final class CommitReview: DiffTableSource {
             c.start()
         }
     }
+    /// The image comparison sheet's contents (1.1-07), or nil when it is closed.
+    public var imageComparison: ImageComparison?
     /// A single merge commit (not a range) whose combined diff can be read.
     public var canShowCombined: Bool {
         session == nil && CombinedReview.isAvailable(for: commit, backend: repo.backend)
@@ -511,7 +513,8 @@ public final class CommitReview: DiffTableSource {
                               modeChange: mode, viewed: isViewed(file),
                               collapsed: collapsed.contains(file) || (isViewed(file) && !peeked.contains(file)),
                               encodingName: name, encodingChoice: encodingChoices[path(file)],
-                              encodingUnknown: enc.isUnknown, isGenerated: generated.contains(file))
+                              encodingUnknown: enc.isUnknown, isGenerated: generated.contains(file),
+                              isImage: isImage(file: file))
     }
 
     public func threadView(_ id: ThreadID) -> AnyView {
@@ -542,6 +545,7 @@ public final class CommitReview: DiffTableSource {
         case .comment(let f, let side, let lines): startDraft(file: f, side: side, lines: lines)
         case .setEncoding(let f, let id): await setEncoding(id, file: f)
         case .showPointerText(let f): pointerText.insert(f); rebuild()
+        case .compareImages(let f): await compareImages(file: f)
         }
     }
 
