@@ -226,3 +226,17 @@ Decided by Claude, 2026-12-18. Acceptance (WBS): "回归清单全部通过".
   macOS 26 runner never holds up the main check.
 - **Still on a real Mac.** First launch through Gatekeeper, Liquid Glass on macOS 26 and the
   upgrade path need the signed build and a person (R10–R12), with M3-15.
+
+## M3-21 competitor recheck and positioning copy
+Decided by Claude, 2026-12-18. Acceptance (WBS): "对比表按当月公开信息复核，定位文案评审通过".
+
+- **Recheck.** The comparison table in design plan §1.2 was checked against each product's own
+  pages in December 2026. Most rows still hold; Fork added AI code review, GitLens 19.6 added
+  review sessions with viewed marks and comments on unpushed commits, and a group of small
+  open-source local review tools appeared. None combines per-commit review status, export and
+  re-anchored comments in an offline native Mac app.
+- **Positioning.** Per the plan's fallback, the scope stays as it is and the copy stops saying
+  that no other tool records reviews; it leads with the full local review record, offline and
+  account-free use, and native keyboard-first speed.
+- **Where the material is.** The table, the copy draft and the sources are kept outside this
+  public repository, for the owner's review of the copy (the second half of the acceptance).
