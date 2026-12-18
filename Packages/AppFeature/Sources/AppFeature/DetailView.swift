@@ -323,8 +323,9 @@ struct FindBar: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
-        .onAppear { text = review.findQuery; focused = true }
-        .onChange(of: review.findFocusToken) { _, _ in focused = true }
+        .onAppear { text = review.findQuery }
+        .focusOnAppear($focused)
+        .onChange(of: review.findFocusToken) { _, _ in moveKeyboard(to: $focused) }
         .task(id: text) {
             // Waits for typing to pause before searching a large diff again.
             try? await Task.sleep(for: .milliseconds(150))

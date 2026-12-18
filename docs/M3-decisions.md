@@ -227,6 +227,12 @@ Decided by Claude, 2026-12-18. Acceptance (WBS): "回归清单全部通过".
 - **Timing tests run alone.** The first run also measured 245 ms for the 100 000-commit filter
   (fails past 200 ms) on macOS 26 while other suites ran beside it; like the other timing
   tests, it now runs in a step of its own in both workflows. Its threshold is unchanged.
+- **First finding on macOS 26.** The command palette opened but its field did not get the
+  keyboard (both the 16.4 build and the newest Xcode's build; macOS 15 was fine): macOS 26
+  drops a SwiftUI focus request made while the AppKit diff table is first responder. Fixed in
+  one place, `focusOnAppear` / `moveKeyboard(to:)`, which asks the AppKit view to give up the
+  keyboard first and repeats the request briefly; the palette, the find bar, commit search and
+  the range field use it. The keyboard UI test is the check.
 - **Shipping toolchain stays 16.4.** Warnings are errors on the 16.4 leg. On the newest
   Xcode they are reported, not fatal: a new compiler's warnings are work for the next toolchain
   move, not a reason to block today's build. A failing test is still a failure there.

@@ -189,7 +189,7 @@ struct CommandPaletteView: View {
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color(nsColor: .separatorColor)))
         .shadow(color: .black.opacity(0.25), radius: 18, y: 8)
-        .onAppear { focused = true }
+        .focusOnAppear($focused)
         .onChange(of: query) { _, _ in selected = 0 }
         .onExitCommand { close() }
     }

@@ -545,7 +545,7 @@ struct CommitListView: View {
         }
         .onChange(of: model.revision) { _, r in revisionText = r == "HEAD" ? "" : r }
         .onChange(of: model.pathFilter) { _, p in pathText = p }
-        .onReceive(NotificationCenter.default.publisher(for: .zddFocusRevision)) { _ in revisionFocused = true }
+        .onReceive(NotificationCenter.default.publisher(for: .zddFocusRevision)) { _ in moveKeyboard(to: $revisionFocused) }
     }
 }
 
@@ -672,7 +672,7 @@ struct CommitSearchField: View {
             .strokeBorder(focused ? Color.accentColor.opacity(0.6) : Color(nsColor: .separatorColor), lineWidth: focused ? 2 : 1))
         .disabled(model.repository == nil)
         .help(L("Search commit messages, authors and hashes (⌥⌘F)"))
-        .onReceive(NotificationCenter.default.publisher(for: .zddFocusSearch)) { _ in focused = true }
+        .onReceive(NotificationCenter.default.publisher(for: .zddFocusSearch)) { _ in moveKeyboard(to: $focused) }
     }
 }
 
