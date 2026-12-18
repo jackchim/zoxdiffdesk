@@ -1,4 +1,5 @@
 import Foundation
+import AppKit
 import Testing
 import DiffCore
 @testable import DiffUI
@@ -7,11 +8,52 @@ struct DiffUITests {
     @Test func rowsFlattenFilesHunksAndLines() throws {
         let patch = Array("diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -1,2 +1,2 @@\n x\n-y\n+z\n@@ -9 +9 @@\n-p\n+q\ndiff --git a/bin b/bin\nBinary files a/bin and b/bin differ\n".utf8)
         let files = try DiffStreamParser.parse(patch).files
-        let rows = DiffRowBuilder().rows(for: files)
-        #expect(rows.count == 1 + 1 + 3 + 1 + 2 + 1 + 1)
+        let rows = DisplayRowBuilder().rows(for: files)
+        // file, hunk, 3 lines, expander (lines 3-8), hunk, 2 lines; binary: header + placeholder
+        #expect(rows.count == 1 + 1 + 3 + 1 + 1 + 2 + 1 + 1)
         #expect(rows.first == .fileHeader(file: 0))
-        #expect(rows.last == .note(file: 1))
-        #expect(DiffRowBuilder().rows(for: files, collapsed: [0]).count == 3)
+        #expect(rows.last == .placeholder(file: 1, reason: .binary))
+        #expect(DisplayRowBuilder(collapsed: [0]).rows(for: files).count == 4)
+    }
+
+    /// M2-23 row "超大文件或超长行": a line over 1,000 characters is drawn cut short, with the
+    /// rest counted, and gets no word highlighting.
+    @Test func longLinesAreCutShort() {
+        let long = String(repeating: "ab", count: 2_500)
+        let (shown, hidden) = LineText.truncated(long)
+        #expect(shown.unicodeScalars.count == LineText.maxDisplayedCharacters && hidden == 4_000)
+        #expect(LineText.truncated("short").hidden == 0)
+        let rendered = LineText.render(ArraySlice(Array(long.utf8)), encoding: DetectedEncoding(encoding: .utf8, source: .utf8),
+                                       decorations: LineDecorations(), font: .monospacedSystemFont(ofSize: 12, weight: .regular),
+                                       color: .textColor, syntax: nil, tabWidth: 4)
+        let plain = LineText.plain(shown, font: .monospacedSystemFont(ofSize: 12, weight: .regular), color: .textColor)
+        #expect(rendered.width > plain.width && rendered.width < plain.width * 1.2)
+        let other = String(repeating: "ab", count: 2_499) + "zz"
+        #expect(WordDiff.compare(Array(long.utf8), Array(other.utf8)) == .none)
+    }
+
+    /// Word wrap: wide characters take two cells, a line breaks before the cell that would not
+    /// fit, and row heights come from the same counts as the drawn lines.
+    @Test func wordWrapBreaks() {
+        #expect(LineColumns("abc") == .narrow(3))
+        #expect(LineColumns("abc").lineCount(columns: 2) == 2)
+        #expect(LineColumns("").lineCount(columns: 10) == 1)
+        #expect(LineColumns("中文ab") == .mixed([2, 2, 1, 1]))
+        #expect(LineColumns.breaks([2, 2, 1, 1], columns: 3) == [0..<1, 1..<3, 3..<4])
+        #expect(LineColumns.breaks([2], columns: 1) == [0..<1])          // too wide still gets a line
+        let font = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
+        let enc = DetectedEncoding(encoding: .utf8, source: .utf8)
+        let text = String(repeating: "a", count: 25)
+        let bytes = ArraySlice(Array(text.utf8))
+        let wrapped = LineText.render(bytes, encoding: enc, decorations: LineDecorations(), font: font,
+                                      color: .textColor, syntax: nil, tabWidth: 4, wrapColumns: 10)
+        #expect(wrapped.segments.count == LineText.columns(bytes, encoding: enc, tabWidth: 4).lineCount(columns: 10))
+        #expect(wrapped.segments.count == 3)
+        #expect(wrapped.segments.first?.start == 0)
+        #expect(zip(wrapped.segments, wrapped.segments.dropFirst()).allSatisfy { $0.end == $1.start })
+        let fits = LineText.render(bytes, encoding: enc, decorations: LineDecorations(), font: font,
+                                   color: .textColor, syntax: nil, tabWidth: 4, wrapColumns: 40)
+        #expect(fits.segments.isEmpty)
     }
 
     @Test func paletteHex() {
@@ -26,6 +68,47 @@ struct DiffUITests {
         }
     }
 
+    /// M2-18: the "Increase contrast" palettes keep text at 7:1 on every line background, word
+    /// highlights included, line numbers at 7:1 on every gutter, and syntax colours at 7:1 on
+    /// line backgrounds and 5:1 on word highlights (design plan §7 asks for at least 4.5:1).
+    @Test func highContrastPalettes() {
+        for kind in [PaletteAppearance.lightHighContrast, .darkHighContrast] {
+            let p = DiffPalette.palette(kind)
+            let lines = [p.background, p.additionBackground, p.deletionBackground, p.hunkHeaderBackground]
+                .map { $0.over(p.background) }
+            let words = [p.additionWord, p.deletionWord].map { $0.over(p.background) }
+            let gutters = [p.gutterBackground, p.additionGutter, p.deletionGutter, p.fileHeaderBackground]
+                .map { $0.over(p.background) }
+            for bg in lines + words { #expect(contrast(p.text, bg) >= 7, "\(kind) text on \(bg.hex)") }
+            for bg in gutters { #expect(contrast(p.secondaryText, bg) >= 7, "\(kind) line numbers on \(bg.hex)") }
+            #expect(contrast(p.hunkHeaderText, p.hunkHeaderBackground.over(p.background)) >= 7)
+            #expect(contrast(p.separator.over(p.background), p.background) >= 3, "\(kind) separator")
+            let syntax = SyntaxPalette.palette(kind)
+            for token in TokenKind.allCases {
+                guard let c = syntax.color(for: token) else { continue }
+                #expect(c.alpha == 1)
+                for bg in lines { #expect(contrast(c, bg) >= 7, "\(kind) \(token) on \(bg.hex)") }
+                for bg in words { #expect(contrast(c, bg) >= 5, "\(kind) \(token) on \(bg.hex)") }
+            }
+        }
+    }
+
+    @Test func paletteAppearanceFollowsTheSystem() {
+        #expect(PaletteAppearance(name: .aqua) == .light)
+        #expect(PaletteAppearance(name: .darkAqua) == .dark)
+        #expect(PaletteAppearance(name: .accessibilityHighContrastAqua) == .lightHighContrast)
+        #expect(PaletteAppearance(name: .accessibilityHighContrastDarkAqua) == .darkHighContrast)
+        #expect(PaletteAppearance(name: .aqua, increaseContrast: true) == .lightHighContrast)
+        #expect(PaletteAppearance(name: .darkAqua, increaseContrast: true) == .darkHighContrast)
+        #expect(PaletteAppearance(name: nil) == .light)
+        if let dark = NSAppearance(named: .darkAqua) {
+            #expect(PaletteAppearance(dark) == .dark)
+            #expect(DiffPalette.palette(for: dark).background.hex == "#111418")
+            #expect(SyntaxPalette.palette(for: dark, increaseContrast: true).keyword.hex == "#FFB1AF")
+        }
+        #expect(PaletteAppearance.allCases.filter(\.isDark) == [.dark, .darkHighContrast])
+    }
+
     func contrast(_ a: RGBA, _ b: RGBA) -> Double {
         func lum(_ c: RGBA) -> Double {
             func ch(_ v: Double) -> Double { v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
@@ -33,5 +116,40 @@ struct DiffUITests {
         }
         let (x, y) = (lum(a), lum(b))
         return (max(x, y) + 0.05) / (min(x, y) + 0.05)
+    }
+
+    /// M2-17: code text and every syntax colour keep 4.5:1 on both find highlights, which are
+    /// drawn over the plain background.
+    @Test func findHighlightsKeepContrast() {
+        for a in PaletteAppearance.allCases {
+            let p = DiffPalette.palette(a), s = SyntaxPalette.palette(a), f = FindPalette.palette(a)
+            let colours = [p.text] + TokenKind.allCases.compactMap { s.color(for: $0) }
+            for fill in [f.match, f.current] {
+                let bg = fill.over(p.background)
+                for c in colours { #expect(contrast(c, bg) >= 4.5, "\(a) \(c.hex) on \(bg.hex)") }
+            }
+            #expect(f.outline.alpha == 1)
+        }
+    }
+
+    @Test func diffFontFamily() {
+        var m = DiffMetrics()
+        #expect(m.font.fontName == NSFont.monospacedSystemFont(ofSize: 12, weight: .regular).fontName)
+        m.fontFamily = "Menlo"
+        #expect(m.font.familyName == "Menlo")
+        m.fontFamily = "No Such Font Family"
+        #expect(m.font.fontName == NSFont.monospacedSystemFont(ofSize: 12, weight: .regular).fontName)
+    }
+
+    @Test func syntaxPalette() {
+        #expect(SyntaxPalette.light.color(for: .keyword)?.hex == "#A40E26")
+        #expect(SyntaxPalette.dark.color(for: .string)?.hex == "#A5D6FF")
+        #expect(SyntaxPalette.light.color(for: .plain) == nil)
+        #expect(SyntaxPalette.dark.color(for: .punctuation) == nil)
+        // Every coloured token has an opaque colour in both appearances.
+        for token in TokenKind.allCases {
+            if let c = SyntaxPalette.light.color(for: token) { #expect(c.alpha == 1) }
+            #expect((SyntaxPalette.light.color(for: token) == nil) == (SyntaxPalette.dark.color(for: token) == nil))
+        }
     }
 }

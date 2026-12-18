@@ -1,3 +1,4 @@
+import Diagnostics
 import Foundation
 
 /// Runs git with a hardened, fixed set of options (design plan §9.2 and appendix A.3).
@@ -8,7 +9,7 @@ import Foundation
 ///   lazy fetches and pagers.
 /// - stdout is streamed in chunks; stderr is drained continuously so a chatty git can never
 ///   block on a full pipe; the stream ends only after both "process exited" and "stdout closed".
-/// - Cancelling the consumer terminates the child process.
+/// - Cancelling the consumer, or an idle timeout, terminates git's whole process group.
 public struct ProcessRunner: Sendable {
     public let git: URL
     public let repo: URL
@@ -57,54 +58,52 @@ public struct ProcessRunner: Sendable {
     }
 
     /// Starts git. The returned handle exposes the stdout stream, the pid and stdin.
+    ///
+    /// git runs with `-C <repo>` in its own process group (see `SpawnedChild`).
     public func start(_ args: [String], input: Input = .none) -> GitProcess {
         _ = Self.sigpipeIgnored
         let (stream, continuation) = AsyncThrowingStream<Data, any Error>.makeStream(bufferingPolicy: .unbounded)
-        let p = Process()
-        p.executableURL = git
-        p.currentDirectoryURL = repo
-        let fullArgs = arguments(args)
-        p.arguments = fullArgs
-        p.environment = Self.sanitizedEnvironment()
-        let out = Pipe(), err = Pipe()
-        p.standardOutput = out
-        p.standardError = err
-        var inPipe: Pipe?
-        switch input {
-        case .none: p.standardInput = FileHandle.nullDevice
-        case .data, .pipe: let ip = Pipe(); p.standardInput = ip; inPipe = ip
-        }
-
         let state = RunState(continuation, arguments: args)
-        let handle = GitProcess(process: p, stdin: inPipe?.fileHandleForWriting, stdout: stream, state: state)
-
-        out.fileHandleForReading.readabilityHandler = { h in
-            let chunk = h.availableData
-            if chunk.isEmpty { h.readabilityHandler = nil; state.stdoutClosed() }
-            else { state.touch(); continuation.yield(chunk) }
-        }
-        // Drain stderr continuously: reading it only after exit can deadlock a git that fills the pipe.
-        err.fileHandleForReading.readabilityHandler = { h in
-            let chunk = h.availableData
-            if chunk.isEmpty { h.readabilityHandler = nil } else { state.appendStderr(chunk) }
-        }
-        p.terminationHandler = { proc in state.exited(proc.terminationStatus) }
-        continuation.onTermination = { @Sendable _ in handle.terminate() }
-
+        let fullArgs = ["-C", repo.path] + arguments(args)
+        let stdinMode: SpawnedChild.StdinMode
+        if case .none = input { stdinMode = .devNull } else { stdinMode = .pipe }
+        let child: SpawnedChild
         do {
-            try p.run()
+            child = try SpawnedChild.spawn(git.path, arguments: fullArgs, environment: Self.sanitizedEnvironment(),
+                                           stdin: stdinMode)
         } catch {
-            out.fileHandleForReading.readabilityHandler = nil
-            err.fileHandleForReading.readabilityHandler = nil
-            continuation.finish(throwing: GitError.launchFailed("\(git.path): \(error)"))
-            return handle
+            continuation.finish(throwing: GitError.launchFailed("\(git.path): \(error.localizedDescription)"))
+            return GitProcess(pid: 0, stdin: nil, stdout: stream, state: state)
         }
-        handle.didLaunch()
-        if case .data(let d) = input, let w = inPipe?.fileHandleForWriting {
-            DispatchQueue.global().async {
+        let stdinHandle = child.stdin.map { FileHandle(fileDescriptor: $0, closeOnDealloc: true) }
+        let handle = GitProcess(pid: child.pid, stdin: stdinHandle, stdout: stream, state: state)
+
+        SpawnedChild.drain(child.stdout, name: "git-stdout-\(child.pid)",
+                           onChunk: { state.touch(); continuation.yield($0) },
+                           onEOF: { state.stdoutClosed() })
+        // Drain stderr continuously: reading it only after exit can deadlock a git that fills the pipe.
+        SpawnedChild.drain(child.stderr, name: "git-stderr-\(child.pid)",
+                           onChunk: { state.appendStderr($0) }, onEOF: { state.stderrClosed() })
+        let pid = child.pid
+        let waiter = Thread {
+            let status = SpawnedChild.wait(pid)
+            handle.didExit()
+            state.exited(status)
+        }
+        waiter.name = "git-wait-\(pid)"
+        waiter.stackSize = 128 * 1024
+        waiter.start()
+
+        // Only a consumer that stops early kills git.
+        continuation.onTermination = { @Sendable reason in
+            if case .cancelled = reason { handle.terminate() }
+        }
+        if case .data(let d) = input, let w = stdinHandle {
+            let writer = Thread {
                 try? w.write(contentsOf: d)
                 try? w.close()
             }
+            writer.start()
         }
         if let t = idleTimeout, case .none = input { handle.startWatchdog(t) }
         return handle
@@ -138,27 +137,36 @@ public struct ProcessRunner: Sendable {
 
 /// A running git process.
 public final class GitProcess: @unchecked Sendable {
-    private let process: Process
     private let stdinHandle: FileHandle?
     public let stdout: AsyncThrowingStream<Data, any Error>
     let state: RunState
     private let lock = NSLock()
-    private var launched = false
+    /// Process id (also the process group id), or 0 if git could not be launched.
+    public let pid: Int32
+    private var exited = false
 
-    init(process: Process, stdin: FileHandle?, stdout: AsyncThrowingStream<Data, any Error>, state: RunState) {
-        self.process = process; self.stdinHandle = stdin; self.stdout = stdout; self.state = state
+    init(pid: Int32, stdin: FileHandle?, stdout: AsyncThrowingStream<Data, any Error>, state: RunState) {
+        self.pid = pid; self.stdinHandle = stdin; self.stdout = stdout; self.state = state
     }
 
-    func didLaunch() { lock.withLock { launched = true } }
+    func didExit() { lock.withLock { exited = true } }
 
-    /// Process id, or 0 if git could not be launched.
-    public var pid: Int32 { lock.withLock { launched ? process.processIdentifier : 0 } }
-    public var isRunning: Bool { lock.withLock { launched && process.isRunning } }
+    /// True from launch until git has exited and been reaped.
+    public var isRunning: Bool { lock.withLock { pid > 0 && !exited } }
 
-    /// Sends SIGTERM if the process is still running.
+    /// Sends SIGTERM to git's whole process group, then SIGKILL if it is still alive two
+    /// seconds later. Safe to call from any thread, any number of times.
     public func terminate() {
+        guard send(SIGTERM) else { return }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 2) { [self] in _ = send(SIGKILL) }
+    }
+
+    private func send(_ sig: Int32) -> Bool {
         lock.withLock {
-            if launched && process.isRunning { process.terminate() }
+            guard pid > 0 && !exited else { return false }
+            _ = kill(-pid, sig)   // the group: git plus helpers it started (alias shells, ...)
+            _ = kill(pid, sig)
+            return true
         }
     }
 
@@ -190,9 +198,11 @@ final class RunState: @unchecked Sendable {
     private let lock = NSLock()
     private let continuation: AsyncThrowingStream<Data, any Error>.Continuation
     private let arguments: [String]
+    private let started = DispatchTime.now()
     private var stderr = Data()
     private var status: Int32?
     private var closed = false
+    private var stderrDone = false
     private var finished = false
     private var timedOut: Int?
     private var lastActivity = DispatchTime.now()
@@ -204,8 +214,11 @@ final class RunState: @unchecked Sendable {
     func appendStderr(_ d: Data) { lock.withLock { stderr.append(d); lastActivity = .now() } }
     func touch() { lock.withLock { lastActivity = .now() } }
     func stdoutClosed() { lock.withLock { closed = true; finishIfDone() } }
+    /// The error is classified from stderr, so wait for its last bytes too.
+    func stderrClosed() { lock.withLock { stderrDone = true; finishIfDone() } }
     func exited(_ s: Int32) { lock.withLock { status = s; finishIfDone() } }
-    func markTimedOut(_ s: Int) { lock.withLock { timedOut = s } }
+    /// A timeout finishes the stream at once; the process group is being killed meanwhile.
+    func markTimedOut(_ s: Int) { lock.withLock { timedOut = s; finishIfDone() } }
 
     var isFinished: Bool { lock.withLock { finished } }
     var stderrText: String { lock.withLock { String(decoding: stderr, as: UTF8.self) } }
@@ -214,16 +227,38 @@ final class RunState: @unchecked Sendable {
     }
 
     private func finishIfDone() {   // caller holds the lock
-        // After a timeout kill, a grandchild may still hold stdout open; exiting is enough then.
-        guard !finished, let s = status, closed || timedOut != nil else { return }
-        finished = true
+        guard !finished else { return }
         if let t = timedOut {
-            continuation.finish(throwing: GitError.timedOut(seconds: t))
-        } else if s == 0 {
+            finished = true
+            let e = GitError.timedOut(seconds: t)
+            log(e)
+            continuation.finish(throwing: e)
+            return
+        }
+        guard let s = status, closed, stderrDone else { return }
+        finished = true
+        if s == 0 {
+            log(nil)
             continuation.finish()
         } else {
             let msg = String(decoding: stderr, as: UTF8.self)
-            continuation.finish(throwing: GitError.classify(status: s, stderr: msg, arguments: arguments))
+            let e = GitError.classify(status: s, stderr: msg, arguments: arguments)
+            log(e, status: s)
+            continuation.finish(throwing: e)
         }
+    }
+
+    /// §10b category `git`: the subcommand, time, exit status and error code; never paths,
+    /// other arguments or output.
+    private func log(_ error: GitError?, status: Int32 = 0) {
+        let ms = Double(DispatchTime.now().uptimeNanoseconds - started.uptimeNanoseconds) / 1e6
+        let text = "\(Self.subcommand(arguments)) \(String(format: "%.1f", ms)) ms exit=\(status)"
+        if let error { AppLog.error(.git, code: error.code, text) } else { AppLog.info(.git, text) }
+    }
+
+    /// The first argument that names a git subcommand, or "?".
+    static func subcommand(_ args: [String]) -> String {
+        let allowed = Set("abcdefghijklmnopqrstuvwxyz-")
+        return args.first { a in !a.isEmpty && !a.hasPrefix("-") && a.allSatisfy(allowed.contains) && !a.contains("=") } ?? "?"
     }
 }

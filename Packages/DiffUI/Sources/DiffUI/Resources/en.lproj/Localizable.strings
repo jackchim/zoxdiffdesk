@@ -1,0 +1,35 @@
+/* DiffUI strings. Keys are the English text; ci/check-strings.sh keeps both tables complete. */
+
+"%@ (unknown encoding)" = "%@ (unknown encoding)";
+"%d hidden lines" = "%d hidden lines";
+"%d%% similar" = "%d%% similar";
+"Add Comment" = "Add Comment";
+"Added" = "Added";
+"Automatic" = "Automatic";
+"Binary" = "Binary";
+"Binary file not shown" = "Binary file not shown";
+"Collapse file" = "Collapse file";
+"Collapsed" = "Collapsed";
+"Copied" = "Copied";
+"Copy Line" = "Copy Line";
+"Deleted" = "Deleted";
+"Expand" = "Expand";
+"Expand file" = "Expand file";
+"Large diff (%d lines) not shown" = "Large diff (%d lines) not shown";
+"Load diff" = "Load diff";
+"Mark as viewed (V)" = "Mark as viewed (V)";
+"Modified" = "Modified";
+"No content changes" = "No content changes";
+"Renamed" = "Renamed";
+"Show" = "Show";
+"Show 20 above" = "Show 20 above";
+"Show 20 below" = "Show 20 below";
+"Show all" = "Show all";
+"Text encoding for this file" = "Text encoding for this file";
+"Toggle Viewed" = "Toggle Viewed";
+"Type changed" = "Type changed";
+"Viewed" = "Viewed";
+"Viewed, collapsed" = "Viewed, collapsed";
+"Generated" = "Generated";
+"Lock file or marked linguist-generated; folded by default" = "Lock file or marked linguist-generated; folded by default";
+"… %d more characters" = "… %d more characters";

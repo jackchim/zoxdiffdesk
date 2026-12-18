@@ -11,14 +11,14 @@ final class AutoscrollDriver: NSObject {
     let table: NSTableView
     let step: CGFloat
     let deadline: CFTimeInterval
-    let onFinish: (FrameStats) -> Void
+    let onFinish: @MainActor (FrameStats) -> Void
     var link: CADisplayLink?
     private var last: CFTimeInterval = 0
     private var stats = FrameStats(targetFPS: 60)
     private var y: CGFloat = 0
 
     init(scroll: NSScrollView, table: NSTableView, rowHeight: CGFloat, speed: CGFloat, seconds: Double,
-         onFinish: @escaping (FrameStats) -> Void) {
+         onFinish: @escaping @MainActor (FrameStats) -> Void) {
         self.scroll = scroll; self.table = table
         step = speed * rowHeight
         deadline = CACurrentMediaTime() + seconds

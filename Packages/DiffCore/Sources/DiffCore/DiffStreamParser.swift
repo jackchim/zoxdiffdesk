@@ -39,7 +39,17 @@ public struct DiffStreamParser: Sendable {
 
     private var output: [FileDiff] = []
 
-    public init() {}
+    /// Past this limit the current file keeps only its hunk headers and storage (§6.2).
+    private let deferLimit: LargeFileLimit?
+    /// Counts for the current file, kept so a deferred file still knows its size.
+    private var additions = 0, deletions = 0, lineCount = 0
+
+    /// - Parameter limit: when set, a file whose changed lines or patch bytes pass the limit
+    ///   is returned with `deferred` set and no lines; `FileDiff.loadingDeferredLines()` parses
+    ///   them later. Hunk counts are still checked, so a truncated patch is still an error.
+    public init(deferringBodiesOver limit: LargeFileLimit? = nil) {
+        deferLimit = limit
+    }
 
     /// Feed the next chunk; returns files whose blocks are complete.
     public mutating func feed(_ chunk: some Sequence<UInt8>) throws -> [FileDiff] {
@@ -52,7 +62,7 @@ public struct DiffStreamParser: Sendable {
     /// Signal end of input; returns the remaining files.
     public mutating func finish() throws -> [FileDiff] {
         try drain(final: true)
-        if let c = current { try close(c) ; current = nil }
+        try closeCurrent()
         for i in unmatched where !typeChangeHalfSeen.contains(i) {
             output.append(FileDiff(raw: rawEntries[i]))
         }
@@ -107,18 +117,19 @@ public struct DiffStreamParser: Sendable {
             pendingMeta = try Self.parseMeta(tok)
             rawExpect = .path1
         case .path1:
-            pendingPath1 = GitPath(bytes: Array(tok))
-            if pendingMeta!.status.hasTwoPaths { rawExpect = .path2 } else { commitRaw(new: pendingPath1!) }
+            let path = GitPath(bytes: Array(tok))
+            pendingPath1 = path
+            if pendingMeta?.status.hasTwoPaths == true { rawExpect = .path2 } else { commitRaw(old: path, new: path) }
         case .path2:
-            commitRaw(new: GitPath(bytes: Array(tok)))
+            commitRaw(old: pendingPath1 ?? GitPath(bytes: []), new: GitPath(bytes: Array(tok)))
         }
     }
 
-    private mutating func commitRaw(new: GitPath) {
-        let m = pendingMeta!
+    private mutating func commitRaw(old: GitPath, new: GitPath) {
+        guard let m = pendingMeta else { return }
         rawEntries.append(RawEntry(oldMode: m.oldMode, newMode: m.newMode, oldOID: m.oldOID, newOID: m.newOID,
                                    status: m.status, scoreDigits: m.score,
-                                   oldPath: pendingPath1!, newPath: new))
+                                   oldPath: old, newPath: new))
         unmatched.append(rawEntries.count - 1)
         pendingMeta = nil; pendingPath1 = nil; rawExpect = .meta
     }
@@ -126,7 +137,11 @@ public struct DiffStreamParser: Sendable {
     static func parseMeta(_ tok: ArraySlice<UInt8>) throws -> (String, String, String, String, FileStatus, String) {
         let s = String(decoding: tok, as: UTF8.self)
         let f = s.split(separator: " ", omittingEmptySubsequences: false)
-        guard f.count == 5, f[0].hasPrefix(":"), let letter = f[4].utf8.first else {
+        // git writes the record in ASCII: modes, object names, an upper-case status letter and
+        // a decimal score. Anything else would not survive re-serialisation (found by M2-20).
+        guard tok.allSatisfy({ $0 >= 0x20 && $0 < 0x7F }), f.count == 5, f[0].hasPrefix(":"),
+              let letter = f[4].utf8.first, (UInt8(ascii: "A")...UInt8(ascii: "Z")).contains(letter),
+              f[4].utf8.dropFirst().allSatisfy({ (UInt8(ascii: "0")...UInt8(ascii: "9")).contains($0) }) else {
             throw DiffParseError.badRawRecord(s)
         }
         let digits = String(f[4].dropFirst())
@@ -149,8 +164,16 @@ public struct DiffStreamParser: Sendable {
     // MARK: - Patch text
 
     private mutating func patchLine(_ line: ArraySlice<UInt8>) throws {
+        // A conflicted path has a raw record but no patch block: `diff-index` and `diff-files -0`
+        // print "* Unmerged path <path>" in its place (M2-05). The raw record becomes a file of
+        // its own, like any raw record without a block.
+        if line.starts(with: Self.unmergedPath), !isInHunk {
+            try closeCurrent()
+            return
+        }
         if case .header = state, line.starts(with: Self.diffGit) {
-            if let c = current { try close(c) }
+            try closeCurrent()
+            additions = 0; deletions = 0; lineCount = 0
             var f = FileDiff(raw: nil)
             let r = Self.append(line, to: &f)
             f.gitHeaderRange = r
@@ -205,20 +228,45 @@ public struct DiffStreamParser: Sendable {
         return start..<(start + line.count)
     }
 
+    private var isInHunk: Bool {
+        if case .hunk = state { return true }
+        return false
+    }
+
     private mutating func addLine(_ kind: DiffLine.Kind, old: Int?, new: Int?, _ range: Range<Int>) {
-        let i = current!.hunks.count - 1
-        current!.hunks[i].lines.append(DiffLine(kind: kind, oldNumber: old, newNumber: new, textRange: range))
+        switch kind {
+        case .addition: additions += 1
+        case .deletion: deletions += 1
+        case .context: break
+        }
+        lineCount += 1
+        guard current?.deferred == nil, let i = current?.hunks.indices.last else { return }
+        current?.hunks[i].lines.append(DiffLine(kind: kind, oldNumber: old, newNumber: new, textRange: range))
+        if let limit = deferLimit, let bytes = current?.storage.count,
+           limit.isExceeded(changedLines: additions + deletions, patchBytes: bytes) {
+            // Drop the lines parsed so far; only the counts are kept from here on.
+            current?.deferred = DeferredBody(additions: 0, deletions: 0, lineCount: 0)
+            for h in 0...i { current?.hunks[h].lines = [] }
+        }
     }
 
     private mutating func markNoNewline() {
-        guard let hi = current?.hunks.indices.last, let li = current?.hunks[hi].lines.indices.last else { return }
-        current!.hunks[hi].lines[li].noNewlineAtEnd = true
+        guard current?.deferred == nil,
+              let hi = current?.hunks.indices.last, let li = current?.hunks[hi].lines.indices.last else { return }
+        current?.hunks[hi].lines[li].noNewlineAtEnd = true
     }
 
-    private mutating func close(_ f: FileDiff) throws {
+    /// Emits the current file. It is taken out of `current` first, so filling in its counts
+    /// does not copy a large storage buffer.
+    private mutating func closeCurrent() throws {
+        guard var f = current else { return }
+        current = nil
         if case .hunk = state {
             state = .header
             throw DiffParseError.truncatedHunk(file: f.gitHeaderRange.map { String(decoding: f.storage[$0], as: UTF8.self) } ?? "?")
+        }
+        if f.deferred != nil {
+            f.deferred = DeferredBody(additions: additions, deletions: deletions, lineCount: lineCount)
         }
         output.append(f)
     }
@@ -257,10 +305,14 @@ public struct DiffStreamParser: Sendable {
         func expect(_ s: String) throws {
             for b in s.utf8 { guard i < line.endIndex, line[i] == b else { throw fail() }; i += 1 }
         }
+        // git keeps line numbers in an `int`; anything larger is not git's output (and would
+        // overflow the arithmetic on line numbers further on).
         func number() throws -> Int {
             var n = 0, digits = 0
             while i < line.endIndex, line[i] >= 0x30, line[i] <= 0x39 {
-                n = n * 10 + Int(line[i] - 0x30); i += 1; digits += 1
+                let d = Int(line[i] - 0x30)
+                guard n <= (Int(Int32.max) - d) / 10 else { throw fail() }
+                n = n * 10 + d; i += 1; digits += 1
             }
             guard digits > 0 else { throw fail() }
             return n
@@ -281,6 +333,7 @@ public struct DiffStreamParser: Sendable {
     static let diffGit = Array("diff --git ".utf8)
     static let hunkMark = Array("@@ ".utf8)
     static let binaryFiles = Array("Binary files ".utf8)
+    static let unmergedPath = Array("* Unmerged path ".utf8)
 }
 
 /// git's C-style path quoting (quote.c, `quote_c_style`) with `core.quotePath=false`.

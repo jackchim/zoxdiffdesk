@@ -11,3 +11,9 @@ struct LanguageRegistryTests {
         #expect(r.language(forPath: "README") == nil)
     }
 }
+
+struct TreeSitterRuntimeTests {
+    @Test func runtimeLinks() {
+        #expect(TreeSitterRuntime.parsesWithoutGrammar("let x = 1"))
+    }
+}

@@ -1,6 +1,6 @@
 # M0-07 — Can a sandboxed ZoxDiffDesk run git?
 
-Status: **written conclusion for the M0-09 review; recommends confirming D6**.
+Status: **written conclusion for the M0-09 review; recommends confirming D6**. Findings below are from CI, not expectations.
 Evidence: `ci/sandbox-experiment.sh` (macOS CI job "Sandbox experiment", report in the
 `macos-reports` artifact as `sandbox-probe.md`).
 
@@ -27,21 +27,28 @@ git inside the inherited sandbox can read a repository outside the container, an
 points. What it cannot show: security-scoped bookmarks from a real open panel (needs a user),
 App Store review outcomes.
 
-## Findings
-Filled in from the CI report once the probe has run (see the gate summary). Expected
-results, and why they matter, are below; the gate summary marks any that differ.
+## Findings (macOS 15.8.3 arm64 CI runner, run of 2026-12-17)
 
-| Check | Unsandboxed | Sandboxed (expected) | Consequence |
+The sandboxed probe ran from an ad-hoc signed app bundle with `app-sandbox` and
+`files.user-selected.read-only`; the unsandboxed probe is the same binary without entitlements.
+Raw output: `sandbox-probe.md` in the `macos-reports` artifact and the job log.
+
+| Check | Unsandboxed | Sandboxed (observed) | Consequence |
 | --- | --- | --- | --- |
-| Launch `/usr/bin/git` | works | shim runs `xcrun`, which reads developer-dir state outside the container | may fail or prompt; cannot be relied on |
-| Launch Homebrew git | works | exec allowed, child inherits the sandbox | runs, but with the restrictions below |
-| Read a repo outside the container | works | denied without a user-selected bookmark | every repo needs an open-panel grant, re-granted via bookmarks |
-| Read `~/.gitconfig` | works | `HOME` is the container; real `~/.gitconfig` unreadable | diffs differ from the terminal (renames, algorithm, attributes) |
-| Alternates / worktrees outside the folder | works | denied unless separately granted | some repos fail to open |
+| `HOME` | `/Users/runner` | `~/Library/Containers/dev.zoxdiffdesk.sandboxprobe/Data` | git would read the container's empty config, not the user's `~/.gitconfig` |
+| Read a repo outside the container | ok | **denied** | every repository needs an open-panel grant kept as a security-scoped bookmark |
+| `/usr/bin/git` (Apple Git 2.39.5) | all commands ok | **every command fails**: `xcrun: error: cannot be used within an App Sandbox.` | the system git cannot be used at all |
+| Homebrew `/opt/homebrew/bin/git` (2.56.1) | all commands ok | **not visible**: launch fails with "file doesn't exist" | user-installed git cannot be used without further exceptions |
+| `git config --global --list` | shows the user's settings | not reachable (no git runs) | — |
+
+Not tested in CI: a real open-panel grant, and a git binary bundled inside the app. A bundled git
+would still inherit the sandbox, read the container's `HOME`, and need grants for every repository
+plus its alternates and worktrees, so diffs could differ from the user's terminal.
 
 ## Conclusion
-Running the git CLI inside the App Sandbox is not viable for 1.0: even when the binary
-launches, git inherits the sandbox, loses the user's global configuration and cannot follow a
+Running the git CLI inside the App Sandbox is not viable for 1.0: the system git refuses to
+run (`xcrun` is blocked in the sandbox), Homebrew's git is not visible, and the repository itself
+is unreadable without a grant. Even a bundled git would inherit the sandbox, loses the user's global configuration and cannot follow a
 repository's links outside the granted folder, so results would silently differ from the
 terminal, which defeats D2 (behaviour identical to the user's git).
 

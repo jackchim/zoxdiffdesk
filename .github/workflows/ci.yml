@@ -5,6 +5,8 @@ on:
     branches: [main, "claude/**"]
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: "17 10 * * *"
 
 permissions:
   contents: read
@@ -21,18 +23,37 @@ jobs:
       - uses: actions/checkout@v4
       - run: ci/check-golden.sh
       - run: ci/check-design.sh
+      - run: ci/check-strings.sh
+
+  fuzz:
+    name: Linux · fuzz DiffCore
+    runs-on: ubuntu-24.04
+    container: swift:6.1-noble
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      # M2-20: two minutes on every push; 30 minutes nightly, or with [fuzz30] in the commit message.
+      - name: Fuzz the diff parser
+        run: ci/fuzz.sh ${{ (github.event_name == 'schedule' || contains(github.event.head_commit.message, '[fuzz30]')) && 1800 || 120 }}
 
   linux:
     name: Linux · swift test + zdd-bench
     runs-on: ubuntu-24.04
     container: swift:6.1-noble
+    timeout-minutes: 30
     steps:
-      - run: apt-get update -q && apt-get install -yq git python3
+      - run: apt-get update -q && apt-get install -yq git python3 libsqlite3-dev
       - uses: actions/checkout@v4
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - run: swift --version && git --version
       - name: Build and test
-        run: swift test --parallel
+        run: swift build --build-tests && swift test --skip-build
+      - name: Resolved dependency versions
+        if: always()
+        run: cat Package.resolved || true
+      - name: Locate failing suite
+        if: failure()
+        run: ci/test-by-suite.sh
       - name: zdd-bench compare (M0-04, last 2000 commits)
         run: ci/bench-compare.sh
       - uses: actions/upload-artifact@v4
@@ -45,14 +66,34 @@ jobs:
   macos:
     name: macOS · swift test + app build
     runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      ZDD_WERROR: "1"
     steps:
       - uses: actions/checkout@v4
       - run: sudo xcode-select -s /Applications/Xcode_16.4.app || true
       - run: swift --version && git --version && xcodebuild -version
       - name: Build (warnings are errors)
-        run: swift build --build-tests -Xswiftc -warnings-as-errors
+        run: swift build --build-tests
       - name: Test
-        run: swift test --skip-build --parallel
+        timeout-minutes: 15
+        env:
+          ZDD_TIMINGS: alone
+        run: ci/watchdog.sh 480 swift test --skip-build
+      - name: First-screen timings, run alone (M1-11, M1-12)
+        timeout-minutes: 10
+        run: swift test --skip-build --filter FirstScreenTests
+      - name: 50 MB commit, run alone (M2-06)
+        timeout-minutes: 10
+        run: swift test --skip-build --filter LargeFileTests
+      - name: Commit from the terminal listed, run alone (US-10, M2-09)
+        timeout-minutes: 10
+        run: swift test --skip-build --filter testACommitInTheTerminalIsListedQuickly
+      - name: Locate failing suite
+        if: failure()
+        run: ci/test-by-suite.sh
+      - name: Release micro-benchmarks (M1-05, M1-07, M1-08)
+        run: swift build -c release --product zdd-bench && "$(swift build -c release --show-bin-path)/zdd-bench" micro
       - name: Build app (unsigned)
         run: ci/build-app.sh
       - name: Build and test prototypes (M0-05/06)

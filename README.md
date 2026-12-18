@@ -3,8 +3,8 @@
 A native macOS app for reviewing local git commits and working-tree changes with a
 GitHub-style diff view. Requires macOS 15 and git 2.30 or later.
 
-Status: milestone **M0** (technical foundations). See `docs/M0-gate.md` for what M0 built
-and the decisions awaiting confirmation.
+Status: milestone **M1** (MVP). The app layer and the user-story tests are done; the owner's
+one-week trial (M1-23) is next, see `docs/M1-trial.md`. M0 conclusions are in `docs/M0-gate.md`.
 
 ## Layout
 | Path | What |

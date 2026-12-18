@@ -1,7 +1,7 @@
 /// Maps file paths to the grammar that should highlight them.
 ///
-/// M0 only decides *which* language a file is; tokenising arrives in M1 once the
-/// SwiftTreeSitter dependency (decision D4) is approved at the M0-09 gate.
+/// Decides *which* language a file is; `Highlighter.grammar(forPath:)` picks the bundled
+/// grammar from it.
 public struct Language: Hashable, Sendable {
     /// Stable identifier, e.g. `"swift"`.
     public let id: String

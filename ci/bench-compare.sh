@@ -13,3 +13,4 @@ if [ ! -d "$dest/.git" ]; then
 fi
 swift build -c release --product zdd-bench
 "$(swift build -c release --show-bin-path)/zdd-bench" compare --repo "$dest" --count "$count" --report build/bench-report.md
+"$(swift build -c release --show-bin-path)/zdd-bench" micro

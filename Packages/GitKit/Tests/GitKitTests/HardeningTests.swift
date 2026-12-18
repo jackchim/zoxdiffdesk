@@ -62,6 +62,11 @@ final class EvilRepo: @unchecked Sendable {
 
     /// Runs every backend method; errors are fine, side effects are not.
     func exerciseEverything(_ b: CLIGitBackend) async {
+        await Self.exercise(b, parent: parent, commit: commit, missingBlob: missingBlob)
+    }
+
+    /// Calls every `GitBackend` method on a repository (also used for the M1-26 fixture).
+    static func exercise(_ b: CLIGitBackend, parent: ObjectID, commit: ObjectID, missingBlob: ObjectID) async {
         _ = try? await b.repositoryInfo()
         _ = try? await b.resolve("HEAD")
         _ = try? await b.log(["HEAD"], paths: [], skip: 0, limit: 10)
@@ -78,14 +83,22 @@ final class EvilRepo: @unchecked Sendable {
     }
 }
 
-@Suite(.serialized)
+@Suite(.serialized, .timeLimit(.minutes(3)))
 struct HardeningTests {
     @Test func fixtureIsArmed() throws {
-        // Control: a plain porcelain `git diff` runs the external diff driver, proving the
+        // Control: a plain porcelain `git diff` runs the repository's diff driver (the
+        // attribute's `diff.evil.command` takes precedence over `diff.external`), proving the
         // fixture would catch a regression.
+        // Retried, keeping stderr for the message: on Linux, exec of a freshly written script
+        // used to fail with "Text file busy" (see TestRepo.script).
         let evil = try EvilRepo()
-        _ = try? TestRepo.exec(evil.repo.git, ["diff", "HEAD~1", "HEAD"], cwd: evil.repo.url)
-        #expect(evil.repo.sentinels.contains("external-diff"), "sentinels: \(evil.repo.sentinels)")
+        var stderr = ""
+        for _ in 0..<3 where !evil.repo.sentinels.contains("diff-command") {
+            if let r = try? TestRepo.exec(evil.repo.git, ["diff", "HEAD~1", "HEAD"], cwd: evil.repo.url) {
+                stderr += "[status \(r.0)] " + String(decoding: r.2, as: UTF8.self)
+            }
+        }
+        #expect(evil.repo.sentinels.contains("diff-command"), "sentinels: \(evil.repo.sentinels) stderr: \(stderr)")
     }
 
     @Test func trustInspectionListsRepositoryCommands() async throws {

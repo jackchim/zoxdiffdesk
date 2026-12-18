@@ -3,11 +3,17 @@ import Foundation
 /// `GitBackend` on top of the git command line (decision D2). Uses plumbing commands only.
 public struct CLIGitBackend: GitBackend {
     public let runner: ProcessRunner
+    /// When set, `blob(_:)` goes through long-lived `cat-file --batch` processes (M1-06).
+    public let blobPool: CatFilePool?
 
-    public init(runner: ProcessRunner) { self.runner = runner }
+    public init(runner: ProcessRunner, blobPool: CatFilePool? = nil) {
+        self.runner = runner
+        self.blobPool = blobPool
+    }
 
-    public init(git: GitExecutable, repo: URL, configOverrides: [String] = []) {
-        self.runner = ProcessRunner(git: git.url, repo: repo, configOverrides: configOverrides)
+    public init(git: GitExecutable, repo: URL, configOverrides: [String] = [], blobPoolSize: Int = 0) {
+        let runner = ProcessRunner(git: git.url, repo: repo, configOverrides: configOverrides)
+        self.init(runner: runner, blobPool: blobPoolSize > 0 ? CatFilePool(runner: runner, size: blobPoolSize) : nil)
     }
 
     // MARK: Repository
@@ -44,11 +50,22 @@ public struct CLIGitBackend: GitBackend {
 
     public func log(_ revs: [String], paths: [String] = [], skip: Int = 0, limit: Int = 500) async throws -> [Commit] {
         for r in revs { try Self.checkRevision(r) }
-        var args = ["log", "-z", "--format=\(Self.logFormat)", "--topo-order",
+        return try LogParser.parse(try await runner.run(Self.logArguments(revs, paths: paths, skip: skip, limit: limit)))
+    }
+
+    /// Arguments for one page of `log`, in git's default order (newest commit date first).
+    ///
+    /// No `--topo-order` or `--date-order`: both make git walk the whole history before it
+    /// prints the first commit unless it can use a commit-graph file, which a fresh clone lacks
+    /// and a shallow clone can't use. The default order streams, so the first page costs the
+    /// same in a repository of any size; it is fixed for a given set of refs, so `--skip`
+    /// pages join up (docs/M2-decisions.md).
+    public static func logArguments(_ revs: [String], paths: [String], skip: Int, limit: Int) -> [String] {
+        var args = ["log", "-z", "--format=\(logFormat)",
                     "--skip=\(skip)", "--max-count=\(limit)", "--end-of-options"]
         args += revs.isEmpty ? ["HEAD"] : revs
         args += ["--"] + paths
-        return try LogParser.parse(try await runner.run(args))
+        return args
     }
 
     public func refs() async throws -> [Ref] {
@@ -69,33 +86,109 @@ public struct CLIGitBackend: GitBackend {
         return a
     }
 
-    public static func worktreeArguments(staged: Bool, options o: DiffOptions) -> [String] {
+    /// `--numstat -z` with the same pair, renames and algorithm as `diffTreeArguments`; the
+    /// counts must agree with the parsed patch (M1-04) and feed the file tree (M1-13).
+    public static func numstatArguments(from parent: ObjectID?, to commit: ObjectID, options o: DiffOptions) -> [String] {
+        var a = ["diff-tree", "--numstat", "-z", "--no-commit-id", "--no-ext-diff", "--no-textconv",
+                 "-M\(o.renameThreshold)%", "--diff-algorithm=\(o.algorithm.rawValue)"]
+        if o.ignoreWhitespace { a.append("-w") }
+        if let p = parent { a += [p.hex, commit.hex] } else { a += ["--root", commit.hex] }
+        a.append("--")
+        return a
+    }
+
+    /// `diff-index --cached HEAD` (staged) or `diff-files` (not staged). `-0` lists a conflicted
+    /// path as unmerged, with no patch, instead of a combined diff the parser does not read.
+    /// - Parameter base: what staged changes are compared with: HEAD, or the empty tree before
+    ///   the first commit.
+    public static func worktreeArguments(staged: Bool, options o: DiffOptions, base: String = "HEAD") -> [String] {
         var a = staged
             ? ["diff-index", "--cached", "-p", "--raw", "-z", "--full-index", "--no-ext-diff", "--no-textconv",
                "-M\(o.renameThreshold)%"]
-            : ["diff-files", "-p", "--raw", "-z", "--full-index", "--no-ext-diff", "--no-textconv"]
+            : ["diff-files", "-0", "-p", "--raw", "-z", "--full-index", "--no-ext-diff", "--no-textconv"]
         a += ["--diff-algorithm=\(o.algorithm.rawValue)", "-U\(o.context)"]
         if o.ignoreWhitespace { a.append("-w") }
-        if staged { a.append("HEAD") }
+        if staged { a.append(base) }
         a.append("--")
         return a
     }
 
     public func diff(from parent: ObjectID?, to commit: ObjectID, options: DiffOptions = DiffOptions()) -> AsyncThrowingStream<FileDiff, any Error> {
-        parsedStream(Self.diffTreeArguments(from: parent, to: commit, options: options))
+        parsedStream(Self.diffTreeArguments(from: parent, to: commit, options: options),
+                     deferring: options.deferLargeBodies ? .standard : nil)
     }
 
     public func worktreeDiff(staged: Bool, options: DiffOptions = DiffOptions()) -> AsyncThrowingStream<FileDiff, any Error> {
-        parsedStream(Self.worktreeArguments(staged: staged, options: options))
+        let limit: LargeFileLimit? = options.deferLargeBodies ? .standard : nil
+        if staged { return stagedDiff(options: options, deferring: limit) }
+        let stream = parsedStream(Self.worktreeArguments(staged: false, options: options), deferring: limit)
+        // Under -w a file with only whitespace changes also comes without a patch; keep those.
+        guard !options.ignoreWhitespace else { return stream }
+        return Self.filtered(stream) { !Self.isStatOnly($0) }
+    }
+
+    /// The index against HEAD. Before the first commit there is no HEAD, so everything in the
+    /// index is compared with the empty tree and shows as added (M2-10).
+    func stagedDiff(options: DiffOptions, deferring limit: LargeFileLimit?) -> AsyncThrowingStream<FileDiff, any Error> {
+        let (out, cont) = AsyncThrowingStream<FileDiff, any Error>.makeStream()
+        let backend = self
+        let task = Task {
+            do {
+                let base = try await backend.stagedBase()
+                let args = Self.worktreeArguments(staged: true, options: options, base: base)
+                for try await f in backend.parsedStream(args, deferring: limit) { cont.yield(f) }
+                cont.finish()
+            } catch {
+                cont.finish(throwing: error)
+            }
+        }
+        cont.onTermination = { @Sendable _ in task.cancel() }
+        return out
+    }
+
+    /// "HEAD", or the empty tree's object name when HEAD has no commit yet. The empty tree is
+    /// hashed without writing it.
+    func stagedBase() async throws -> String {
+        let head = try await runner.runStatus(["rev-parse", "--verify", "--quiet", "HEAD^{commit}"])
+        if head.status == 0 { return "HEAD" }
+        let out = try await runner.run(["hash-object", "-t", "tree", "--stdin"], input: .data(Data()))
+        let hex = String(decoding: out, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard ObjectID(hex: hex) != nil else { throw GitError.badOutput("hash-object printed \(hex)") }
+        return hex
+    }
+
+    /// `diff-files` lists a file whose stat data in the index is stale but whose content and
+    /// mode are unchanged as a raw record with no patch: after `touch`, or after an index entry
+    /// was written without stat data (staging, M2-05). `git status` refreshes these away; the
+    /// app never writes the index to do that, so it leaves them out instead.
+    static func isStatOnly(_ f: FileDiff) -> Bool {
+        guard f.gitHeaderRange == nil, let raw = f.raw else { return false }
+        return raw.status == .modified && raw.oldMode == raw.newMode
+    }
+
+    /// The files of `stream` that `keep` accepts. Cancelling the result cancels `stream`.
+    static func filtered(_ stream: AsyncThrowingStream<FileDiff, any Error>,
+                         keep: @escaping @Sendable (FileDiff) -> Bool) -> AsyncThrowingStream<FileDiff, any Error> {
+        let (out, cont) = AsyncThrowingStream<FileDiff, any Error>.makeStream()
+        let task = Task {
+            do {
+                for try await f in stream where keep(f) { cont.yield(f) }
+                cont.finish()
+            } catch {
+                cont.finish(throwing: error)
+            }
+        }
+        cont.onTermination = { @Sendable _ in task.cancel() }
+        return out
     }
 
     /// Feeds git's stdout to the parser chunk by chunk; files are yielded as soon as they are
     /// complete. Cancelling the consumer cancels the task, which terminates git.
-    func parsedStream(_ args: [String]) -> AsyncThrowingStream<FileDiff, any Error> {
+    func parsedStream(_ args: [String], deferring limit: LargeFileLimit? = nil) -> AsyncThrowingStream<FileDiff, any Error> {
         let (stream, cont) = AsyncThrowingStream<FileDiff, any Error>.makeStream()
         let runner = self.runner
         let task = Task {
-            var parser = DiffStreamParser()
+            var parser = DiffStreamParser(deferringBodiesOver: limit)
             do {
                 for try await chunk in runner.stream(args) {
                     for f in try parser.feed(chunk) { cont.yield(f) }
@@ -121,7 +214,8 @@ public struct CLIGitBackend: GitBackend {
     // MARK: Objects
 
     public func blob(_ oid: ObjectID) async throws -> Data {
-        try await runner.run(["cat-file", "blob", oid.hex])
+        if let pool = blobPool { return try await pool.blob(oid) }
+        return try await runner.run(["cat-file", "blob", oid.hex])
     }
 }
 

@@ -5,7 +5,25 @@
   RepoWatch also build and test on Linux; DiffUI and AppFeature are macOS only.
 - `ci/check-golden.sh` — golden diff corpus (needs git and python3).
 - `ci/build-app.sh` — generates `ZoxDiffDesk.xcodeproj` with XcodeGen and builds the app unsigned.
+- `ci/ui-test.sh` — the XCUITest keyboard review flow (M2-19) against the repository
+  `ci/ui-fixture.sh` makes; `.github/workflows/ui.yml` runs it on each push and nightly. Keep
+  the `accessibilityIdentifier`s it uses (commitList, commitSubject, reviewStatus, viewedCount,
+  paletteField, findField, findSummary, layoutPicker) when changing those views.
+- `Tools/make-test-repos.sh <dir>` — builds every integration-test repository (M1-21), including
+  the malicious one (M1-26); `GitKitTests/MadeReposTests.swift` checks them against git (M1-22).
 - `ci/bench-compare.sh` — zdd-bench byte-for-byte comparison on 2000 real commits.
+- `Tools/bench-repos.py <dir>` builds the benchmark repositories; `zdd-bench repo` times them;
+  `ci/bench-gate.py` compares with the last 7 days (`.github/workflows/bench.yml`, nightly).
+  On shared Macs the numbers are indicative only (M2-07, see docs/M2-decisions.md).
+- `zdd-bench micro` and the M1-11/M1-12 tests print the measured times. CI only catches
+  regressions (fails at twice a target); whether a target is met is judged on the benchmark
+  Macs (design plan §8). The M1-11/M1-12 tests and the M2-06 50 MB test run in CI steps of their own
+  (`ZDD_TIMINGS=alone` leaves them out of the parallel run).
+- `ci/fuzz.sh [seconds]` — libFuzzer on DiffCore (M2-20): 2 minutes per push, 30 minutes
+  nightly or with `[fuzz30]` in the commit message. `MutatedPatchTests` is its short form.
+- Large files (design plan §6.2): `DiffOptions.deferLargeBodies` makes the parser keep only hunk
+  headers and counts past 5,000 changed lines or 2 MB; `FileDiff.loadingDeferredLines()` fills
+  in the lines on "load diff". Anything that walks `hunk.lines` must allow for a deferred file.
 
 ## Module boundaries (design plan §4.2)
 - DiffCore: pure data and parsing. Imports Foundation only. No git, no UI.

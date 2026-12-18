@@ -36,7 +36,12 @@ public enum GitError: Error, Equatable, Sendable, CustomStringConvertible {
     public var description: String {
         switch self {
         case .failed(let s, let e, let a): "\(code) status=\(s) args=\(a.joined(separator: " ")) stderr=\(e)"
-        default: "\(code) \(String(describing: self))"
+        case .versionTooOld(let found, let required): "\(code) found=\(found) required=\(required)"
+        case .dubiousOwnership(let path): "\(code) path=\(path ?? "?")"
+        case .timedOut(let seconds): "\(code) after \(seconds)s"
+        case .launchFailed(let m), .missingObject(let m), .corrupt(let m), .invalidObjectID(let m), .badOutput(let m):
+            "\(code) \(m)"
+        case .notFound, .notARepository, .indexLocked: code
         }
     }
 
@@ -54,14 +59,27 @@ public enum GitError: Error, Equatable, Sendable, CustomStringConvertible {
         }
         if e.contains("not a git repository") { return .notARepository }
         if e.contains("index.lock") { return .indexLocked }
-        if e.contains("bad object") || e.contains("corrupt") || e.contains("loose object") && e.contains("is corrupt") {
+        // "error: inflate: data stream error" / "error: unable to unpack <oid> header" come before
+        // "fatal: unable to read <oid>" when a loose object is damaged.
+        if e.contains("bad object") || e.contains("corrupt") || e.contains("inflate:") || e.contains("unable to unpack") {
             return .corrupt(firstLine(e))
         }
         if e.contains("missing blob object") || e.contains("not a valid object name") || e.contains("Not a valid object name")
-            || e.contains("could not get object info") || e.contains("unable to read") {
+            || e.contains("could not get object info") || e.contains("unable to read")
+            || e.contains(": bad file")
+            || e.contains("lazy fetching disabled") || e.contains("promisor remote") {   // "fatal: git cat-file <oid>: bad file" for an unknown full name
             return .missingObject(firstLine(e))
         }
         return .failed(status: status, stderr: e, arguments: arguments)
+    }
+
+    /// Whether the error is about one object, so other files of the same diff may still read
+    /// (§4.8: a local failure does not spread).
+    public var isObjectLevel: Bool {
+        switch self {
+        case .missingObject, .corrupt: true
+        default: false
+        }
     }
 
     static func firstLine(_ s: String) -> String {

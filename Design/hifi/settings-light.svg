@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="600" viewBox="0 0 1440 600"><rect width="1440" height="600" fill="#E8E8ED"/>
+<defs><filter id="win" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="black" flood-opacity="0.2"/></filter></defs>
+<rect x="40.0" y="40.0" width="640.0" height="520.0" rx="12" fill="#FFFFFF" stroke="#DCDCE0" filter="url(#win)"/>
+<rect x="40.0" y="40.0" width="640.0" height="92.0" rx="12" fill="#F6F6F6" />
+<rect x="40.0" y="120.0" width="640.0" height="12.0" rx="0" fill="#F6F6F6" />
+<line x1="40" y1="132" x2="680" y2="132" stroke="#DCDCE0" stroke-width="1"/>
+<circle cx="62" cy="60" r="6" fill="#FF5F57" stroke="rgba(0,0,0,0.12)" stroke-width="0.5"/>
+<circle cx="82" cy="60" r="6" fill="#FEBC2E" stroke="rgba(0,0,0,0.12)" stroke-width="0.5"/>
+<circle cx="102" cy="60" r="6" fill="#28C840" stroke="rgba(0,0,0,0.12)" stroke-width="0.5"/>
+<text x="360.0" y="64.0" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, WenQuanYi Micro Hei, sans-serif" font-size="13" font-weight="600" fill="#1D1D1F" text-anchor="middle" xml:space="preserve" >外观</text>
+<circle cx="205.0" cy="93" r="7" stroke="#6E6E73" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="205.0" cy="93" r="2.5" stroke="#6E6E73" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M212.0 93.0 L214.5 93.0" stroke="#6E6E73" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M209.9 97.9 L211.7 99.7" stroke="#6E6E73" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M205.0 100.0 L205.0 102.5" stroke="#6E6E73" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M200.1 97.9 L198.3 99.7" stroke="#6E6E73" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M198.0 93.0 L195.5 93.0" stroke="#6E6E73" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M200.1 88.1 L198.3 86.3" stroke="#6E6E73" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M205.0 86.0 L205.0 83.5" stroke="#6E6E73" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M209.9 88.1 L211.7 86.3" stroke="#6E6E73" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="205.0" y="119.0" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, WenQuanYi Micro Hei, sans-serif" font-size="11" font-weight="400" fill="#6E6E73" text-anchor="middle" xml:space="preserve" >常规</text>
+<rect x="240.0" y="78.0" width="54.0" height="48.0" rx="7" fill="#E9E9EB" />
+<path d="M267.0 84 a9 9 0 1 0 0 18 c2 0 2 -3 0 -4 c-2 -2 0 -4 3 -4 h3 a3 3 0 0 0 3 -3 a8 8 0 0 0 -9 -7 z" stroke="#007AFF" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="263.0" cy="91" r="1.3" fill="#007AFF"/>
+<circle cx="267.0" cy="88" r="1.3" fill="#007AFF"/>
+<circle cx="271.0" cy="91" r="1.3" fill="#007AFF"/>
+<text x="267.0" y="119.0" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, WenQuanYi Micro Hei, sans-serif" font-size="11" font-weight="500" fill="#1D1D1F" text-anchor="middle" xml:space="preserve" >外观</text>
+<circle cx="324.0" cy="87" r="2" stroke="#6E6E73" fill="none" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="324.0" cy="99" r="2" stroke="#6E6E73" fill="none" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="334.0" cy="89" r="2" stroke="#6E6E73" fill="none" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M324.0 89 v8 M334.0 91 q0 4 -10 5" stroke="#6E6E73" fill="none" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="329.0" y="119.0" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, WenQuanYi Micro Hei, sans-serif" font-size="11" font-weight="400" fill="#6E6E73" text-anchor="middle" xml:space="preserve" >Git</text>
+<path d="M383.0 87 h16 v10.799999999999999 h-9.0 l-4.5 4.5 v-4.5 h-2.5 z" stroke="#6E6E73" fill="none" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="391.0" y="119.0" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, WenQuanYi Micro Hei, sans-serif" font-size="11" font-weight="400" fill="#6E6E73" text-anchor="middle" xml:space="preserve" >审阅</text>
+<rect x="446.0" y="92" width="14" height="10" rx="2" stroke="#6E6E73" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M449.0 92 v-3 a4 4 0 0 1 8 0 v3" stroke="#6E6E73" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="453.0" y="119.0" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, WenQuanYi Micro Hei, sans-serif" font-size="11" font-weight="400" fill="#6E6E73" text-anchor="middle" xml:space="preserve" >隐私</text>
+<ellipse cx="515.0" cy="87" rx="7" ry="3" stroke="#6E6E73" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M508.0 87 v12 a7 3 0 0 0 14 0 v-12 M508.0 93 a7 3 0 0 0 14 0" stroke="#6E6E73" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="515.0" y="119.0" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, WenQuanYi Micro Hei, sans-serif" font-size="11" font-weight="400" fill="#6E6E73" text-anchor="middle" xml:space="preserve" >数据</text>
+<rect x="40.0" y="133.0" width="640.0" height="415.0" rx="0" fill="#F2F1F6" />
+<rect x="40.0" y="536.0" width="640.0" height="24.0" rx="12" fill="#F2F1F6" />
+<rect x="64.0" y="153.0" width="592.0" height="80.0" rx="8" fill="#FFFFFF" stroke="#DCDCE0" />
+<text x="78.0" y="176.0" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, WenQuanYi Micro Hei, sans-serif" font-size="13" font-weight="400" fill="#1D1D1F" text-anchor="start" xml:space="preserve" >主题</text>
+<rect x="522.0" y="160.0" width="120.0" height="22.0" rx="5" fill="#FFFFFF" stroke="#DCDCE0" />
+<text x="531.0" y="175.5" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, WenQuanYi Micro Hei, sans-serif" font-size="12.5" font-weight="400" fill="#1D1D1F" text-anchor="start" xml:space="preserve" >跟随系统</text>
+<path d="M628 169.0 l3 -3 l3 3 M628 173.0 l3 3 l3 -3" stroke="#6E6E73" fill="none" stroke-width="1.2"/>
+<line x1="76" y1="189" x2="644" y2="189" stroke="#DCDCE0" stroke-width="1"/>
+<text x="78.0" y="208.0" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, WenQuanYi Micro Hei, sans-serif" font-size="13" font-weight="400" fill="#1D1D1F" text-anchor="start" xml:space="preserve" >增强对比度</text>
+<text x="78.0" y="224.0" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, WenQuanYi Micro Hei, sans-serif" font-size="11" font-weight="400" fill="#6E6E73" text-anchor="start" xml:space="preserve" >在“系统设置 > 辅助功能 > 显示”中打开，对比度 ≥7:1</text>
+<text x="642.0" y="215.5" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, WenQuanYi Micro Hei, sans-serif" font-size="12.5" font-weight="400" fill="#6E6E73" text-anchor="end" xml:space="preserve" >跟随系统</text>
+<rect x="64.0" y="247.0" width="592.0" height="152.0" rx="8" fill="#FFFFFF" stroke="#DCDCE0" />
+<text x="78.0" y="270.0" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, WenQuanYi Micro Hei, sans-serif" font-size="13" font-weight="400" fill="#1D1D1F" text-anchor="start" xml:space="preserve" >字体</text>
+<rect x="482.0" y="254.0" width="160.0" height="22.0" rx="5" fill="#FFFFFF" stroke="#DCDCE0" />
+<text x="491.0" y="269.5" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, WenQuanYi Micro Hei, sans-serif" font-size="12.5" font-weight="400" fill="#1D1D1F" text-anchor="start" xml:space="preserve" >SF Mono</text>
+<path d="M628 263.0 l3 -3 l3 3 M628 267.0 l3 3 l3 -3" stroke="#6E6E73" fill="none" stroke-width="1.2"/>
+<line x1="76" y1="283" x2="644" y2="283" stroke="#DCDCE0" stroke-width="1"/>
+<text x="78.0" y="306.0" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, WenQuanYi Micro Hei, sans-serif" font-size="13" font-weight="400" fill="#1D1D1F" text-anchor="start" xml:space="preserve" >差异字号：12 pt</text>
+<rect x="626.0" y="290.0" width="16.0" height="22.0" rx="4" fill="#FFFFFF" stroke="#DCDCE0" />
+<line x1="626" y1="301.0" x2="642" y2="301.0" stroke="#DCDCE0" stroke-width="1"/>
+<path d="M631 297.0 l3 -3 l3 3 M631 305.0 l3 3 l3 -3" stroke="#6E6E73" fill="none" stroke-width="1.2"/>
+<line x1="76" y1="319" x2="644" y2="319" stroke="#DCDCE0" stroke-width="1"/>
+<text x="78.0" y="342.0" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, WenQuanYi Micro Hei, sans-serif" font-size="13" font-weight="400" fill="#1D1D1F" text-anchor="start" xml:space="preserve" >Tab 宽度：4 个空格</text>
+<rect x="626.0" y="326.0" width="16.0" height="22.0" rx="4" fill="#FFFFFF" stroke="#DCDCE0" />
+<line x1="626" y1="337.0" x2="642" y2="337.0" stroke="#DCDCE0" stroke-width="1"/>
+<path d="M631 333.0 l3 -3 l3 3 M631 341.0 l3 3 l3 -3" stroke="#6E6E73" fill="none" stroke-width="1.2"/>
+<line x1="76" y1="355" x2="644" y2="355" stroke="#DCDCE0" stroke-width="1"/>
+<text x="78.0" y="374.0" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, WenQuanYi Micro Hei, sans-serif" font-size="13" font-weight="400" fill="#1D1D1F" text-anchor="start" xml:space="preserve" >自动换行</text>
+<text x="78.0" y="390.0" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, WenQuanYi Micro Hei, sans-serif" font-size="11" font-weight="400" fill="#6E6E73" text-anchor="start" xml:space="preserve" >关闭时，左右对比视图的两栏各自横向滚动</text>
+<rect x="610.0" y="368.0" width="32.0" height="18.0" rx="9" fill="#E9E9EB" stroke="#DCDCE0" />
+<circle cx="619" cy="377.0" r="7.5" fill="#FFFFFF" stroke="rgba(0,0,0,0.12)"/>
+<text x="74.0" y="417.0" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, WenQuanYi Micro Hei, sans-serif" font-size="12" font-weight="600" fill="#6E6E73" text-anchor="start" xml:space="preserve" >预览</text>
+<rect x="64.0" y="427.0" width="592.0" height="53.0" rx="6" fill="rgb(255,255,255)" stroke="#DCDCE0" />
+<rect x="65.0" y="428.0" width="590.0" height="17.0" rx="0" fill="rgb(255,235,233)" />
+<rect x="65.0" y="428.0" width="80.0" height="17.0" rx="0" fill="rgb(255,214,211)" />
+<rect x="325.8" y="429.0" width="50.5" height="15.0" rx="2" fill="rgb(255,193,192)" />
+<rect x="405.3" y="429.0" width="36.1" height="15.0" rx="2" fill="rgb(255,193,192)" />
+<text x="97.0" y="440.5" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, WenQuanYi Micro Hei, monospace" font-size="12" font-weight="400" fill="rgb(101,109,118)" text-anchor="end" xml:space="preserve" >214</text>
+<text x="154.0" y="440.5" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, WenQuanYi Micro Hei, monospace" font-size="12" font-weight="400" fill="rgb(101,109,118)" text-anchor="start" xml:space="preserve" >−</text>
+<text x="167.0" y="440.5" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, WenQuanYi Micro Hei, monospace" font-size="12" xml:space="preserve"><tspan fill="rgb(31,35,40)">        </tspan><tspan fill="#A40E26">guard</tspan><tspan fill="rgb(31,35,40)"> </tspan><tspan fill="rgb(31,35,40)">context</tspan><tspan fill="rgb(31,35,40)">.</tspan><tspan fill="#0550AE">removed</tspan><tspan fill="rgb(31,35,40)"> == </tspan><tspan fill="#A40E26">false</tspan><tspan fill="rgb(31,35,40)"> </tspan><tspan fill="#A40E26">else</tspan><tspan fill="rgb(31,35,40)"> { </tspan><tspan fill="#A40E26">return</tspan><tspan fill="rgb(31,35,40)"> }</tspan></text>
+<rect x="65.0" y="445.0" width="590.0" height="17.0" rx="0" fill="rgb(230,255,236)" />
+<rect x="65.0" y="445.0" width="80.0" height="17.0" rx="0" fill="rgb(204,247,214)" />
+<rect x="325.8" y="446.0" width="36.1" height="15.0" rx="2" fill="rgb(171,242,188)" />
+<rect x="390.8" y="446.0" width="50.5" height="15.0" rx="2" fill="rgb(171,242,188)" />
+<text x="137.0" y="457.5" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, WenQuanYi Micro Hei, monospace" font-size="12" font-weight="400" fill="rgb(101,109,118)" text-anchor="end" xml:space="preserve" >214</text>
+<text x="154.0" y="457.5" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, WenQuanYi Micro Hei, monospace" font-size="12" font-weight="400" fill="rgb(101,109,118)" text-anchor="start" xml:space="preserve" >+</text>
+<text x="167.0" y="457.5" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, WenQuanYi Micro Hei, monospace" font-size="12" xml:space="preserve"><tspan fill="rgb(31,35,40)">        </tspan><tspan fill="#A40E26">guard</tspan><tspan fill="rgb(31,35,40)"> </tspan><tspan fill="rgb(31,35,40)">context</tspan><tspan fill="rgb(31,35,40)">.</tspan><tspan fill="#0550AE">state</tspan><tspan fill="rgb(31,35,40)"> == .</tspan><tspan fill="#0550AE">active</tspan><tspan fill="rgb(31,35,40)"> </tspan><tspan fill="#A40E26">else</tspan><tspan fill="rgb(31,35,40)"> {</tspan></text>
+<rect x="65.0" y="462.0" width="590.0" height="17.0" rx="0" fill="rgb(230,255,236)" />
+<rect x="65.0" y="462.0" width="80.0" height="17.0" rx="0" fill="rgb(204,247,214)" />
+<text x="137.0" y="474.5" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, WenQuanYi Micro Hei, monospace" font-size="12" font-weight="400" fill="rgb(101,109,118)" text-anchor="end" xml:space="preserve" >215</text>
+<text x="154.0" y="474.5" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, WenQuanYi Micro Hei, monospace" font-size="12" font-weight="400" fill="rgb(101,109,118)" text-anchor="start" xml:space="preserve" >+</text>
+<text x="167.0" y="474.5" font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, WenQuanYi Micro Hei, monospace" font-size="12" xml:space="preserve"><tspan fill="rgb(31,35,40)">            </tspan><tspan fill="#4D555E">// 已在移除中：第二次调用直接返回，避免重复回调 handlerRemoved</tspan></text>
+<rect x="760.0" y="40.0" width="640.0" height="520.0" rx="12" fill="#FFFFFF" stroke="#DCDCE0" filter="url(#win)"/>
+<rect x="760.0" y="40.0" width="640.0" height="92.0" rx="12" fill="#F6F6F6" />
+<rect x="760.0" y="120.0" width="640.0" height="12.0" rx="0" fill="#F6F6F6" />
+<line x1="760" y1="132" x2="1400" y2="132" stroke="#DCDCE0" stroke-width="1"/>
+<circle cx="782" cy="60" r="6" fill="#FF5F57" stroke="rgba(0,0,0,0.12)" stroke-width="0.5"/>
+<circle cx="802" cy="60" r="6" fill="#FEBC2E" stroke="rgba(0,0,0,0.12)" stroke-width="0.5"/>
+<circle cx="822" cy="60" r="6" fill="#28C840" stroke="rgba(0,0,0,0.12)" stroke-width="0.5"/>
+<text x="1080.0" y="64.0" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, WenQuanYi Micro Hei, sans-serif" font-size="13" font-weight="600" fill="#1D1D1F" text-anchor="middle" xml:space="preserve" >数据</text>
+<circle cx="925.0" cy="93" r="7" stroke="#6E6E73" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="925.0" cy="93" r="2.5" stroke="#6E6E73" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M932.0 93.0 L934.5 93.0" stroke="#6E6E73" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M929.9 97.9 L931.7 99.7" stroke="#6E6E73" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M925.0 100.0 L925.0 102.5" stroke="#6E6E73" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M920.1 97.9 L918.3 99.7" stroke="#6E6E73" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M918.0 93.0 L915.5 93.0" stroke="#6E6E73" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M920.1 88.1 L918.3 86.3" stroke="#6E6E73" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M925.0 86.0 L925.0 83.5" stroke="#6E6E73" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M929.9 88.1 L931.7 86.3" stroke="#6E6E73" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="925.0" y="119.0" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, WenQuanYi Micro Hei, sans-serif" font-size="11" font-weight="400" fill="#6E6E73" text-anchor="middle" xml:space="preserve" >常规</text>
+<path d="M987.0 84 a9 9 0 1 0 0 18 c2 0 2 -3 0 -4 c-2 -2 0 -4 3 -4 h3 a3 3 0 0 0 3 -3 a8 8 0 0 0 -9 -7 z" stroke="#6E6E73" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="983.0" cy="91" r="1.3" fill="#6E6E73"/>
+<circle cx="987.0" cy="88" r="1.3" fill="#6E6E73"/>
+<circle cx="991.0" cy="91" r="1.3" fill="#6E6E73"/>
+<text x="987.0" y="119.0" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, WenQuanYi Micro Hei, sans-serif" font-size="11" font-weight="400" fill="#6E6E73" text-anchor="middle" xml:space="preserve" >外观</text>
+<circle cx="1044.0" cy="87" r="2" stroke="#6E6E73" fill="none" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="1044.0" cy="99" r="2" stroke="#6E6E73" fill="none" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="1054.0" cy="89" r="2" stroke="#6E6E73" fill="none" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M1044.0 89 v8 M1054.0 91 q0 4 -10 5" stroke="#6E6E73" fill="none" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1049.0" y="119.0" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, WenQuanYi Micro Hei, sans-serif" font-size="11" font-weight="400" fill="#6E6E73" text-anchor="middle" xml:space="preserve" >Git</text>
+<path d="M1103.0 87 h16 v10.799999999999999 h-9.0 l-4.5 4.5 v-4.5 h-2.5 z" stroke="#6E6E73" fill="none" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1111.0" y="119.0" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, WenQuanYi Micro Hei, sans-serif" font-size="11" font-weight="400" fill="#6E6E73" text-anchor="middle" xml:space="preserve" >审阅</text>
+<rect x="1166.0" y="92" width="14" height="10" rx="2" stroke="#6E6E73" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M1169.0 92 v-3 a4 4 0 0 1 8 0 v3" stroke="#6E6E73" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1173.0" y="119.0" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, WenQuanYi Micro Hei, sans-serif" font-size="11" font-weight="400" fill="#6E6E73" text-anchor="middle" xml:space="preserve" >隐私</text>
+<rect x="1208.0" y="78.0" width="54.0" height="48.0" rx="7" fill="#E9E9EB" />
+<ellipse cx="1235.0" cy="87" rx="7" ry="3" stroke="#007AFF" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M1228.0 87 v12 a7 3 0 0 0 14 0 v-12 M1228.0 93 a7 3 0 0 0 14 0" stroke="#007AFF" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1235.0" y="119.0" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, WenQuanYi Micro Hei, sans-serif" font-size="11" font-weight="500" fill="#1D1D1F" text-anchor="middle" xml:space="preserve" >数据</text>
+<rect x="760.0" y="133.0" width="640.0" height="415.0" rx="0" fill="#F2F1F6" />
+<rect x="760.0" y="536.0" width="640.0" height="24.0" rx="12" fill="#F2F1F6" />
+<text x="794.0" y="165.0" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, WenQuanYi Micro Hei, sans-serif" font-size="12" font-weight="600" fill="#6E6E73" text-anchor="start" xml:space="preserve" >从备份恢复</text>
+<rect x="784.0" y="175.0" width="592.0" height="132.0" rx="8" fill="#FFFFFF" stroke="#DCDCE0" />
+<text x="798.0" y="194.0" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, WenQuanYi Micro Hei, sans-serif" font-size="13" font-weight="400" fill="#1D1D1F" text-anchor="start" xml:space="preserve" >每日备份，2026年12月17日 09:02</text>
+<text x="798.0" y="210.0" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, WenQuanYi Micro Hei, sans-serif" font-size="11" font-weight="400" fill="#6E6E73" text-anchor="start" xml:space="preserve" >3 个仓库 · 41 条评论 · 1.2 MB</text>
+<rect x="1298.0" y="186.0" width="64.0" height="22.0" rx="5" fill="#FFFFFF" stroke="#DCDCE0" />
+<text x="1330.0" y="201.5" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, WenQuanYi Micro Hei, sans-serif" font-size="12.5" font-weight="400" fill="#1D1D1F" text-anchor="middle" xml:space="preserve" >恢复…</text>
+<line x1="796" y1="219" x2="1364" y2="219" stroke="#DCDCE0" stroke-width="1"/>
+<text x="798.0" y="238.0" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, WenQuanYi Micro Hei, sans-serif" font-size="13" font-weight="400" fill="#1D1D1F" text-anchor="start" xml:space="preserve" >每日备份，2026年12月16日 08:55</text>
+<text x="798.0" y="254.0" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, WenQuanYi Micro Hei, sans-serif" font-size="11" font-weight="400" fill="#6E6E73" text-anchor="start" xml:space="preserve" >3 个仓库 · 37 条评论 · 1.1 MB</text>
+<rect x="1298.0" y="230.0" width="64.0" height="22.0" rx="5" fill="#FFFFFF" stroke="#DCDCE0" />
+<text x="1330.0" y="245.5" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, WenQuanYi Micro Hei, sans-serif" font-size="12.5" font-weight="400" fill="#1D1D1F" text-anchor="middle" xml:space="preserve" >恢复…</text>
+<line x1="796" y1="263" x2="1364" y2="263" stroke="#DCDCE0" stroke-width="1"/>
+<text x="798.0" y="282.0" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, WenQuanYi Micro Hei, sans-serif" font-size="13" font-weight="400" fill="#1D1D1F" text-anchor="start" xml:space="preserve" >升级前备份，2026年12月15日 18:40</text>
+<text x="798.0" y="298.0" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, WenQuanYi Micro Hei, sans-serif" font-size="11" font-weight="400" fill="#6E6E73" text-anchor="start" xml:space="preserve" >2 个仓库 · 30 条评论 · 0.9 MB</text>
+<rect x="1298.0" y="274.0" width="64.0" height="22.0" rx="5" fill="#FFFFFF" stroke="#DCDCE0" />
+<text x="1330.0" y="289.5" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, WenQuanYi Micro Hei, sans-serif" font-size="12.5" font-weight="400" fill="#1D1D1F" text-anchor="middle" xml:space="preserve" >恢复…</text>
+<text x="794.0" y="325.0" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, WenQuanYi Micro Hei, sans-serif" font-size="11.5" font-weight="400" fill="#6E6E73" text-anchor="start" xml:space="preserve" >当前的审阅会保留为备份，所以恢复可以撤销。</text>
+<rect x="784.0" y="347.0" width="592.0" height="72.0" rx="8" fill="#FFFFFF" stroke="#DCDCE0" />
+<text x="798.0" y="370.0" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, WenQuanYi Micro Hei, sans-serif" font-size="13" font-weight="400" fill="#1D1D1F" text-anchor="start" xml:space="preserve" >导出全部审阅…</text>
+<line x1="796" y1="383" x2="1364" y2="383" stroke="#DCDCE0" stroke-width="1"/>
+<text x="798.0" y="406.0" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, WenQuanYi Micro Hei, sans-serif" font-size="13" font-weight="400" fill="#CF222E" text-anchor="start" xml:space="preserve" >删除所有审阅数据…</text>
+<text x="794.0" y="437.0" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, WenQuanYi Micro Hei, sans-serif" font-size="11.5" font-weight="400" fill="#6E6E73" text-anchor="start" xml:space="preserve" >删除会清除所有仓库的评论、状态和已查看标记；备份会保留。</text>
+<text x="794.0" y="469.0" font-family="-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, WenQuanYi Micro Hei, sans-serif" font-size="11.5" font-weight="400" fill="#6E6E73" text-anchor="start" xml:space="preserve" >审阅数据保存在 <tspan font-family="SF Mono, Menlo, DejaVu Sans Mono, PingFang SC, WenQuanYi Micro Hei, monospace">~/Library/Application Support/ZoxDiffDesk</tspan></text>
+</svg>

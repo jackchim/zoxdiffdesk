@@ -1,0 +1,34 @@
+name: UI tests
+
+# M2-19: the keyboard review flow in the real app, on every push to a work branch and nightly.
+on:
+  push:
+    branches: [main, "claude/**"]
+  workflow_dispatch:
+  schedule:
+    - cron: "37 11 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ui-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ui:
+    name: macOS · keyboard review flow (XCUITest)
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo xcode-select -s /Applications/Xcode_16.4.app || true
+      - name: Keyboard review flow
+        timeout-minutes: 30
+        run: ci/ui-test.sh
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: ui-test-results
+          path: build/reports/*.xcresult
+          if-no-files-found: ignore

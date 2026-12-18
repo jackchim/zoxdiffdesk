@@ -128,8 +128,76 @@ struct TextDecodingTests {
     }
     #endif
 
+    @Test func attributeMeansUTF8InTheDiff() {
+        // git stores files with working-tree-encoding as UTF-8, so the diff bytes are UTF-8.
+        let e = td.detect(Array("你好".utf8), attribute: "GB18030")
+        #expect(e.source == .attribute && e.encoding == .utf8)
+        // Bytes committed before the attribute existed are decoded with it.
+        let legacy = td.detect([0x81, 0x30, 0x81, 0x30], attribute: "ISO-8859-1")
+        #expect(legacy.source == .attribute && legacy.encoding == .isoLatin1)
+    }
+
+    @Test func manualChoiceWins() {
+        let e = td.detect(Array("abc".utf8), attribute: "UTF-16LE", override: .isoLatin1)
+        #expect(e.source == .manual && e.encoding == .isoLatin1)
+    }
+
+    @Test func menuChoices() {
+        let ids = TextDecoding.choices.map(\.id)
+        #expect(ids.first == "UTF-8")
+        #expect(ids.contains("Shift_JIS") && ids.contains("ISO-8859-1"))
+        #expect(TextDecoding.choice(id: "shift_jis")?.encoding == .shiftJIS)
+        #if canImport(Darwin)
+        #expect(ids.contains("GB18030") && ids.contains("Big5") && ids.contains("EUC-KR"))
+        #endif
+    }
+
+    #if canImport(Darwin)
+    /// M1-27 acceptance samples: GB18030 (with a four-byte sequence), Big5 and Shift-JIS.
+    @Test func cjkSamples() throws {
+        let gb: [UInt8] = [196, 227, 186, 195, 163, 172, 202, 192, 189, 231, 162, 227, 148, 57, 252, 54]
+        let eGB = TextDecoding(preferredLanguage: "zh-Hans").detect(gb)
+        #expect(eGB.source == .candidate)
+        #expect(TextDecoding.decode(gb, as: eGB) == "你好，世界€😀")
+
+        let big5: [UInt8] = [193, 99, 197, 233, 164, 164, 164, 229]
+        let eBig5 = TextDecoding(preferredLanguage: "zh-Hant-TW").detect(big5)
+        #expect(TextDecoding.decode(big5, as: eBig5) == "繁體中文")
+
+        let sjis: [UInt8] = [147, 250, 150, 123, 140, 234, 131, 101, 131, 76, 131, 88, 131, 103]
+        let eSJIS = TextDecoding(preferredLanguage: "ja-JP").detect(sjis)
+        #expect(TextDecoding.decode(sjis, as: eSJIS) == "日本語テキスト")
+
+        // A Big5 file seen with the simplified-Chinese default is fixed by picking Big5 by hand.
+        let manual = TextDecoding(preferredLanguage: "zh-Hans").detect(big5, override: try #require(TextDecoding.choice(id: "Big5")).encoding)
+        #expect(TextDecoding.decode(big5, as: manual) == "繁體中文")
+    }
+    #endif
+
     @Test func defaultCandidatesByLanguage() {
         #expect(TextDecoding.defaultCandidates(for: "ja-JP") == [.shiftJIS])
         #expect(TextDecoding.defaultCandidates(for: "en-US").isEmpty)
+    }
+
+    /// M2-05: a conflicted path in `diff-index --cached` or `diff-files -0` output is a raw
+    /// record with "* Unmerged path" in place of a patch block.
+    @Test func unmergedPathHasNoPatchBlock() throws {
+        let z = String(repeating: "0", count: 40)
+        let a = String(repeating: "a", count: 40), b = String(repeating: "b", count: 40)
+        let text = ":000000 100644 \(z) \(z) U\0c.txt\0:100644 100644 \(a) \(b) M\0d.txt\0\0"
+            + "* Unmerged path c.txt\ndiff --git a/d.txt b/d.txt\nindex \(a)..\(b) 100644\n--- a/d.txt\n+++ b/d.txt\n"
+            + "@@ -1 +1 @@\n-x\n+y\n"
+        let r = try DiffStreamParser.parse(Array(text.utf8))
+        #expect(r.files.count == 2)
+        let conflicted = try #require(r.files.first { $0.status == .unmerged })
+        #expect(conflicted.newPath == GitPath("c.txt"))
+        #expect(conflicted.gitHeaderRange == nil && conflicted.storage.isEmpty)
+        let changed = try #require(r.files.first { $0.status == .modified })
+        #expect(changed.additions == 1 && changed.deletions == 1)
+        // Only a conflict, as `diff-index --cached HEAD` prints it during a merge.
+        let alone = try DiffStreamParser.parse(Array(":100644 000000 \(a) \(z) U\0c.txt\0\0* Unmerged path c.txt\n".utf8))
+        #expect(alone.files.map(\.status) == [.unmerged])
+        let once = DiffSerializer.serialize(r)
+        #expect(DiffSerializer.serialize(try DiffStreamParser.parse(once)) == once)
     }
 }

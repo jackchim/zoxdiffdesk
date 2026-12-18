@@ -1,4 +1,5 @@
 import Foundation
+import GitKit
 
 /// A throwaway git repository in a temporary directory, built with the system git.
 /// Commits use fixed identities and dates so object names are reproducible.
@@ -51,7 +52,10 @@ public final class TestRepo: @unchecked Sendable {
 
     public func remove(_ path: String) throws { try FileManager.default.removeItem(at: file(path)) }
 
-    public func move(_ from: String, to: String) throws { try run(["mv", from, to]) }
+    public func move(_ from: String, to: String) throws {
+        try FileManager.default.createDirectory(at: file(to).deletingLastPathComponent(), withIntermediateDirectories: true)
+        try run(["mv", from, to])
+    }
 
     /// Stages everything and commits; returns the new commit's object name.
     @discardableResult
@@ -80,31 +84,30 @@ public final class TestRepo: @unchecked Sendable {
 
     public func output(_ args: [String]) throws -> String { String(decoding: try run(args), as: UTF8.self) }
 
-    /// Runs any program and returns (status, stdout, stderr).
-    public static func exec(_ exe: String, _ args: [String], cwd: URL, env: [String: String] = [:]) throws -> (Int32, Data, Data) {
-        let p = Process()
-        p.executableURL = URL(fileURLWithPath: exe)
-        p.arguments = args
-        p.currentDirectoryURL = cwd
+    /// Runs git in `cwd` and returns (status, stdout, stderr). Uses `GitKit.BlockingProcess`
+    /// rather than Foundation's `Process`, whose `waitUntilExit` can stall under Swift Testing.
+    public static func exec(_ git: String, _ args: [String], cwd: URL, env: [String: String] = [:]) throws -> (Int32, Data, Data) {
         var e = ProcessInfo.processInfo.environment
         e["LC_ALL"] = "C"
         e["GIT_CONFIG_NOSYSTEM"] = "1"
         e["GIT_CONFIG_GLOBAL"] = "/dev/null"
         for (k, v) in env { e[k] = v }
-        p.environment = e
-        let out = Pipe(), err = Pipe()
-        p.standardOutput = out; p.standardError = err
-        p.standardInput = FileHandle.nullDevice
-        try p.run()
-        // Read both pipes concurrently so neither can fill up and block the child.
-        nonisolated(unsafe) var errData = Data()
-        let g = DispatchGroup()
-        g.enter()
-        DispatchQueue.global().async { errData = err.fileHandleForReading.readDataToEndOfFile(); g.leave() }
-        let outData = out.fileHandleForReading.readDataToEndOfFile()
-        g.wait()
-        p.waitUntilExit()
-        return (p.terminationStatus, outData, errData)
+        let r = try BlockingProcess.run(git, ["-C", cwd.path] + args, environment: e)
+        return (r.status, r.stdout, r.stderr)
+    }
+
+    /// Clones this repository next to it (removed with it). `extra` can add `--depth 1` etc.;
+    /// a shallow clone needs a `file://` source, so that is what is passed.
+    @discardableResult
+    public func clone(as name: String, extra: [String] = []) throws -> URL {
+        let dst = url.deletingLastPathComponent().appendingPathComponent(name, isDirectory: true)
+        let (status, _, err) = try Self.exec(git, ["clone", "-q"] + extra + [url.absoluteString, dst.path],
+                                             cwd: url.deletingLastPathComponent())
+        guard status == 0 else {
+            throw NSError(domain: "TestRepo", code: Int(status), userInfo: [
+                NSLocalizedDescriptionKey: "git clone failed: \(String(decoding: err, as: UTF8.self))"])
+        }
+        return dst
     }
 
     /// Directory for sentinel files that must never be created.
@@ -119,11 +122,21 @@ public final class TestRepo: @unchecked Sendable {
     }
 
     /// Writes an executable shell script outside the repository.
+    ///
+    /// The file is written by a short-lived `/bin/sh`, not by this process. On Linux a write
+    /// descriptor opened here can be inherited by a process that a parallel test forks at the
+    /// same moment, and while any process holds it, exec fails with "Text file busy" (seen in
+    /// CI). That would also let a hardening test pass for the wrong reason.
     @discardableResult
     public func script(_ name: String, _ body: String) throws -> URL {
         let f = url.deletingLastPathComponent().appendingPathComponent(name)
-        try Data("#!/bin/sh\n\(body)\n".utf8).write(to: f)
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: f.path)
+        let r = try BlockingProcess.run("/bin/sh", ["-c", "printf '%s' \"$1\" > \"$2\" && chmod 755 \"$2\"", "sh",
+                                                    "#!/bin/sh\n\(body)\n", f.path],
+                                        environment: ProcessInfo.processInfo.environment)
+        guard r.status == 0 else {
+            throw NSError(domain: "TestRepo", code: Int(r.status), userInfo: [
+                NSLocalizedDescriptionKey: "writing \(name) failed: \(String(decoding: r.stderr, as: UTF8.self))"])
+        }
         return f
     }
 
