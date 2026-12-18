@@ -226,7 +226,9 @@ Decided by Claude, 2026-12-18. Acceptance (WBS): "回归清单全部通过".
   release" are one runner today. The checklist says to add a leg when a newer macOS ships.
 - **Timing tests run alone.** The first run also measured 245 ms for the 100 000-commit filter
   (fails past 200 ms) on macOS 26 while other suites ran beside it; like the other timing
-  tests, it now runs in a step of its own in both workflows. Its threshold is unchanged.
+  tests, it now runs in a step of its own in both workflows. Its threshold is unchanged. The
+  5 000-line highlight guard (fails past 5 s) later took 22 s there beside other suites and
+  1.6 s alone, and got the same treatment.
 - **First finding on macOS 26.** The command palette opened but its field did not get the
   keyboard (both the 16.4 build and the newest Xcode's build; macOS 15 was fine): macOS 26
   drops a SwiftUI focus request made while the AppKit diff table is first responder. Fixed in

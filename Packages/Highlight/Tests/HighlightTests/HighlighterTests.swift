@@ -128,7 +128,10 @@ struct HighlighterTests {
         #expect(HighlightedText.spans(for: add, old: old, new: new).allSatisfy { $0.range.upperBound <= 5 })
     }
 
-    @Test func largeFileIsQuickEnough() async throws {
+    /// Beside the other suites on a macOS 26 runner it once took 22 s (1.6 s alone), so CI
+    /// runs it alone, as it does the other timing tests.
+    @Test(.disabled(if: ProcessInfo.processInfo.environment["ZDD_TIMINGS"] == "alone", "run by itself in a later CI step"))
+    func largeFileIsQuickEnough() async throws {
         // The release benchmark (zdd-bench micro) holds the 80 ms target; debug builds only
         // need to stay well clear of a hang.
         let bytes = Array(HighlightSample.swift(lines: 5000).utf8)

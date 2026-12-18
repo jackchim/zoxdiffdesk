@@ -101,6 +101,9 @@ jobs:
       - name: Filter 100 000 commits, run alone (M2-12)
         timeout-minutes: 5
         run: swift test --skip-build --filter testHundredThousandCommitsFilterQuickly
+      - name: Highlight a 5000-line file, run alone (M1-07)
+        timeout-minutes: 5
+        run: swift test --skip-build --filter largeFileIsQuickEnough
       - name: Locate failing suite
         if: failure()
         run: ci/test-by-suite.sh

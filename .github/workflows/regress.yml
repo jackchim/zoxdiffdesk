@@ -43,6 +43,7 @@ jobs:
           swift test --skip-build --filter LargeFileTests
           swift test --skip-build --filter testACommitInTheTerminalIsListedQuickly
           swift test --skip-build --filter testHundredThousandCommitsFilterQuickly
+          swift test --skip-build --filter largeFileIsQuickEnough
       - name: Locate failing suite
         if: failure()
         run: ci/test-by-suite.sh
@@ -116,6 +117,7 @@ jobs:
           swift test --skip-build --filter LargeFileTests
           swift test --skip-build --filter testACommitInTheTerminalIsListedQuickly
           swift test --skip-build --filter testHundredThousandCommitsFilterQuickly
+          swift test --skip-build --filter largeFileIsQuickEnough
       - name: Locate failing suite
         if: failure()
         run: ci/test-by-suite.sh
