@@ -37,7 +37,7 @@ public final class MemoryPressureMonitor: @unchecked Sendable {
     private var nextID = 0
     private var events: [MemoryPressureLevel] = []
     #if canImport(Darwin)
-    private var source: DispatchSourceMemoryPressure?
+    private var source: (any DispatchSourceMemoryPressure)?
     #endif
 
     /// A monitor with no handlers that is not listening yet.
