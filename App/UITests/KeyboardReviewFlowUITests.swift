@@ -76,6 +76,45 @@ final class KeyboardReviewFlowUITests: XCTestCase {
         ui.expect("commitSubject", "Add a changelog")
     }
 
+    /// M3-06: VoiceOver reads each diff row with its line number, change type and text, and
+    /// each hunk header with where it starts. The rows are drawn with Core Text, so this is the
+    /// only way a screen reader learns what they say.
+    func testDiffRowsAreReadable() throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let fixture = env["ZDD_FIXTURE"], let data = env["ZDD_DATA"] else {
+            throw XCTSkip("Run through ci/ui-test.sh, which makes the fixture repository.")
+        }
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        let ui = AppDriver(app: app)
+        app.launchArguments = [
+            "-ZDDOpenRepository", fixture,
+            "-ZDDDataDirectory", data,
+            "-restoreLastSession", "NO",
+            "-AppleLanguages", "(en)",
+            "-AppleLocale", "en_US",
+            "-ApplePersistenceIgnoreState", "YES",
+        ]
+        app.launch()
+        app.activate()
+
+        let list = ui.element("commitList")
+        XCTAssertTrue(list.waitForExistence(timeout: 30), "the commit list never appeared")
+        let commit = list.staticTexts["Change two files"].firstMatch
+        XCTAssertTrue(commit.waitForExistence(timeout: 30), "the fixture's commits were not listed")
+        commit.click()
+        ui.expect("commitSubject", "Change two files")
+
+        // Unified rows read "Line 3, added: …"; split rows read "Old line 3, deleted: …; New
+        // line 3, added: …". Either layout may be the saved one, so look for the shared part.
+        let added = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS[c] %@", "line 3, added: alpha line 3 zebra")).firstMatch
+        XCTAssertTrue(added.waitForExistence(timeout: 20), "no diff row was read as \"line 3, added: alpha line 3 zebra\"")
+        let hunk = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH %@", "Changes at old line 1, new line 1")).firstMatch
+        XCTAssertTrue(hunk.waitForExistence(timeout: 10), "the first hunk header was not read with its start lines")
+    }
+
 }
 
 /// Finds elements by accessibility identifier and waits for what they show.

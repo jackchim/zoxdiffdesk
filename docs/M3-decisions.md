@@ -79,3 +79,29 @@ Decided by Claude, 2026-12-18. Acceptance (WBS): "隐私报告无缺项".
   than at it, which is why the app also checks when a crash arrives.
 - **Update check.** Stays disabled ("This build has no update check") until Sparkle (M3-02),
   which needs the owner's signing setup.
+
+## M3-06 VoiceOver and keyboard accessibility
+Decided by Claude, 2026-12-18. Acceptance (WBS): "可访问性检查清单通过". The checklist is
+`docs/accessibility-checklist.md`; its CI items pass when the build is green, and its Mac items
+join the owner's real-Mac pass (M3-13).
+
+- **Rows speak through their views.** The diff is an `NSTableView` whose rows draw text with
+  Core Text, so VoiceOver saw empty rows. Each `LineRowView` now reports itself as one static
+  text element whose label is built in `DiffAccessibility` when the row is shown. Building
+  labels lazily keeps a 5,000-line file as fast as before; nothing is computed for rows that
+  are not on screen.
+- **What a row says.** Line number first, then the change type, then the text, then the
+  comment count ("Line 12, added: let a = 1, 2 comments"). A deleted line uses its old number
+  and every other line its new number, matching the gutter. A split row reads old then new and
+  reads an unchanged line once. Text is cut at 300 characters so one minified line does not
+  hold VoiceOver for minutes.
+- **Commenting without the mouse.** The gutter click is the only way to start a comment, so
+  each commentable row offers a custom action that calls the same handler. Rejected: a hidden
+  button per row, which would add a tab stop to every line.
+- **Icon buttons.** SwiftUI reads an SF Symbol by its symbol name. Every icon-only control got
+  an explicit label, and icons that only decorate a label next to them are hidden.
+- **Contrast and motion.** Increase Contrast was already handled in M2 (high-contrast
+  palettes). The app has no animations of its own, so Reduce Motion needs no switch; any
+  animation added later must check `accessibilityReduceMotion`.
+- **Tests.** `DiffAccessibilityTests` checks the labels; the UI test `testDiffRowsAreReadable`
+  checks that a row's label reaches the accessibility tree of the running app.
