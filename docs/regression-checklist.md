@@ -3,16 +3,18 @@
 The WBS acceptance is "回归清单全部通过". The `macOS regression` workflow
 (`.github/workflows/regress.yml`) runs on every push, nightly and on demand, in three legs:
 
-| Leg | Runner | Xcode | Warnings | Why |
-|-----|--------|-------|----------|-----|
-| R-15 | macos-15 | 16.4 | errors | The lowest macOS we support, built with the toolchain we ship with. |
-| R-26 | macos-26 | 16.4 | errors | The newest macOS release (26, as of December 2026) running what we ship. |
-| R-26n | macos-26 | newest non-beta | reported | Early warning: the next Xcode we will move to still builds and passes. |
+| Leg | Runner | Toolchain | What runs | Why |
+|-----|--------|-----------|-----------|-----|
+| R-15 | macos-15 | Xcode 16.4, warnings are errors | everything: unit and timing tests, app build, UI tests | The lowest macOS we support, built with the toolchain we ship with. |
+| R-26 | macos-26 | the app and UI tests built by R-15 | UI tests, without rebuilding | The newest macOS release (26, as of December 2026) running what we ship. The macOS 26 runner image has no Xcode 16.4, so R-15's build is carried over. |
+| R-26n | macos-26 | newest non-beta Xcode, warnings reported | everything, rebuilt | Early warning: the next Xcode we will move to still builds and passes. |
 
 When a newer macOS ships, add a leg for its runner label and move "newest release" to it. A leg
 fails when its Xcode is missing (`ci/select-xcode.sh`), so no leg passes on the wrong toolchain.
+On R-26, R1 and R2 are covered by R-26n (rebuilt with the newer Xcode), not by the shipping
+build; the shipping build's unit tests on macOS 26 are part of the owner's real-Mac pass.
 
-Each automated item below must pass on every leg. "Mac" items need a person on a real Mac of
+Each automated item below must pass on every leg that runs it. "Mac" items need a person on a real Mac of
 that version and are part of the owner's real-Mac pass (with M3-13 and M3-15).
 
 | # | Item | How it is checked |

@@ -3,24 +3,55 @@
 # The test runner gets ZDD_FIXTURE and ZDD_DATA through xcodebuild's TEST_RUNNER_ prefix, and
 # passes them to the app as -ZDDOpenRepository and -ZDDDataDirectory, so the user's own
 # review data is never touched. Ad-hoc signed: UI testing needs a signed runner.
+#
+# Usage: ci/ui-test.sh            build and run (the UI workflow)
+#        ci/ui-test.sh build      build for testing and pack build/ui-products.tgz
+#        ci/ui-test.sh run [tgz]  unpack a build made elsewhere and run it (M3-14: the app built
+#                                 with the shipping Xcode, tested on a newer macOS)
 set -euo pipefail
 cd "$(dirname "$0")/.."
+mode=${1:-all}
+pack=${2:-build/ui-products.tgz}
+derived=build/DerivedData-ui
+signing=(CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=)
+mkdir -p build/reports build/screenshots
+
+if [ "$mode" = all ] || [ "$mode" = build ]; then
+  command -v xcodegen >/dev/null || brew install xcodegen
+  xcodegen generate --quiet
+fi
+if [ "$mode" = build ]; then
+  xcodebuild -project ZoxDiffDesk.xcodeproj -scheme ZoxDiffDeskUITests -configuration Debug \
+    -destination 'platform=macOS' -derivedDataPath "$derived" "${signing[@]}" \
+    build-for-testing 2>&1 | grep -v '^\s*$' | tail -n 40
+  # tar keeps the executable bits and signatures that an artifact upload would lose.
+  tar -czf "$pack" -C "$derived/Build" Products
+  echo "packed $pack"
+  exit 0
+fi
+
 work=$(mktemp -d "${RUNNER_TEMP:-/tmp}/zdd-ui.XXXXXX")
 mkdir -p "$work/data"
 # ScreenshotUITests keeps each theme and layout's review data apart (M3-07).
 for d in light-unified light-split dark-unified dark-split; do mkdir -p "$work/data/screenshots-$d"; done
 sh ci/ui-fixture.sh "$work/repo"
-command -v xcodegen >/dev/null || brew install xcodegen
-xcodegen generate --quiet
-mkdir -p build/reports build/screenshots
 result="build/reports/ui-$(date +%s).xcresult"
-TEST_RUNNER_ZDD_FIXTURE="$work/repo" TEST_RUNNER_ZDD_DATA="$work/data" \
-TEST_RUNNER_ZDD_SCREENSHOTS="$PWD/build/screenshots" \
+export TEST_RUNNER_ZDD_FIXTURE="$work/repo" TEST_RUNNER_ZDD_DATA="$work/data" \
+       TEST_RUNNER_ZDD_SCREENSHOTS="$PWD/build/screenshots"
+
+if [ "$mode" = run ]; then
+  products="$work/products"
+  mkdir -p "$products"
+  tar -xzf "$pack" -C "$products"
+  xctestrun=$(ls "$products"/Products/*.xctestrun | head -n 1)
+  xcodebuild test-without-building -xctestrun "$xctestrun" -destination 'platform=macOS' \
+    -resultBundlePath "$result" 2>&1 | grep -v '^\s*$' | tail -n 200
+else
   xcodebuild -project ZoxDiffDesk.xcodeproj -scheme ZoxDiffDeskUITests -configuration Debug \
-  -destination 'platform=macOS' -derivedDataPath build/DerivedData-ui \
-  -resultBundlePath "$result" \
-  CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
-  test 2>&1 | grep -v '^\s*$' | tail -n 120
+    -destination 'platform=macOS' -derivedDataPath "$derived" \
+    -resultBundlePath "$result" "${signing[@]}" \
+    test 2>&1 | grep -v '^\s*$' | tail -n 200
+fi
 # M3-07: the screenshots, also from the result bundle in case the runner could not write them.
 xcrun xcresulttool export attachments --path "$result" --output-path build/screenshots >/dev/null 2>&1 || true
 echo "UI tests passed"

@@ -192,10 +192,14 @@ struct DiffAccessibilityTests {
     }
 }
 
-/// M3-08: the String Catalog is compiled into the bundle with both languages.
+/// M3-08: the tables generated from the String Catalog are in the bundle with both languages.
 struct StringCatalogTests {
     @Test func bothLanguagesAreBuilt() {
-        #expect(stringsBundle().localizations.contains("zh-Hans"))
+        let names = stringsBundle().localizations
+        #expect(names.contains { $0.caseInsensitiveCompare("zh-Hans") == .orderedSame })
+        // A Mac set to Simplified Chinese gets the Chinese table, whatever case SwiftPM used.
+        let chosen = Bundle.preferredLocalizations(from: names, forPreferences: ["zh-Hans-CN", "en"]).first
+        #expect(chosen?.lowercased() == "zh-hans")
         #expect(localizedText("added", in: "zh-Hans") == "新增")
         #expect(localizedText("Old line %d", in: "zh-Hans").map { String(format: $0, 7) } == "旧版第 7 行")
     }

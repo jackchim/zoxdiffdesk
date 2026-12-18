@@ -98,6 +98,9 @@ jobs:
       - name: Commit from the terminal listed, run alone (US-10, M2-09)
         timeout-minutes: 10
         run: swift test --skip-build --filter testACommitInTheTerminalIsListedQuickly
+      - name: Filter 100 000 commits, run alone (M2-12)
+        timeout-minutes: 5
+        run: swift test --skip-build --filter testHundredThousandCommitsFilterQuickly
       - name: Locate failing suite
         if: failure()
         run: ci/test-by-suite.sh

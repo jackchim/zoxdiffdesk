@@ -10,8 +10,12 @@ func L(_ key: String) -> String {
 func stringsBundle() -> Bundle { .module }
 
 /// The text for `key` in one localization, such as "zh-Hans", whatever the user's language.
+/// SwiftPM may store the folder in lower case ("zh-hans.lproj"), so the name is matched without
+/// regard to case.
 func localizedText(_ key: String, in localization: String) -> String? {
-    guard let path = stringsBundle().path(forResource: localization, ofType: "lproj"),
+    let strings = stringsBundle()
+    guard let name = strings.localizations.first(where: { $0.caseInsensitiveCompare(localization) == .orderedSame }),
+          let path = strings.path(forResource: name, ofType: "lproj"),
           let bundle = Bundle(path: path) else { return nil }
     return bundle.localizedString(forKey: key, value: nil, table: nil)
 }
