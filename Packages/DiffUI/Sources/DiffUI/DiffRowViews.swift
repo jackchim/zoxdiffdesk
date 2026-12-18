@@ -14,14 +14,16 @@ struct LineGeometry {
     /// Width of the "+"/"-" column (design plan §7.4: not colour alone).
     var signWidth: CGFloat
 
-    init(metrics: DiffMetrics, digits: Int) {
+    /// - Parameter signs: characters in the sign column; a combined diff shows one mark per
+    ///   parent there (1.1-03), so it needs more than one.
+    init(metrics: DiffMetrics, digits: Int, signs: Int = 1) {
         self.metrics = metrics
         font = metrics.font
         charWidth = ("0" as NSString).size(withAttributes: [.font: font]).width
         ascent = font.ascender
         descent = -font.descender
         numberWidth = CGFloat(max(digits, 3)) * charWidth + 2 * metrics.gutterPadding
-        signWidth = 2 * charWidth
+        signWidth = CGFloat(max(signs, 1) + 1) * charWidth
     }
 
     /// Baseline from the top of a row of `height`.

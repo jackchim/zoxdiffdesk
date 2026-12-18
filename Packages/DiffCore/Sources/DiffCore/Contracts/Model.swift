@@ -135,6 +135,11 @@ public struct FileDiff: Hashable, Sendable {
     /// Set when the parser kept only the hunk headers of a large file (design plan §6.2); the
     /// lines come later from `loadingDeferredLines()`. `nil` for every other file.
     public var deferred: DeferredBody?
+    /// Parents of a merge's combined diff (`git diff-tree --cc`, 1.1-03); 0 for an ordinary
+    /// two-sided diff. In a combined file each line's text is preceded in `storage` by one mark
+    /// per parent (see `parentMarks(of:)`), line numbers on the old side are the first parent's,
+    /// and a line is an addition or deletion when it differs from at least one parent.
+    public var combinedParents = 0
 
     public init(storage: [UInt8] = [], raw: RawEntry?) {
         self.storage = storage

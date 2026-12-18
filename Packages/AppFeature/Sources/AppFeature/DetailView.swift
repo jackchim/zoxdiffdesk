@@ -45,6 +45,8 @@ struct DetailView: View {
                             }
                         }
                     }
+                } else if review.showCombined, let combined = review.combined {
+                    CombinedDiffBody(review: combined, metrics: metrics)
                 } else if review.loading {
                     ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if review.files.isEmpty && review.unreadableFiles.isEmpty {
@@ -122,7 +124,20 @@ struct CommitHeader: View {
                 .buttonStyle(.plain)
                 .font(.caption.monospaced())
                 .help(L("Copy the full hash"))
-                if c.parents.count > 1 { Text(L("Merge: diff against the first parent")).foregroundStyle(.orange) }
+                if review.canShowCombined {
+                    Picker(L("Compare with"), selection: Binding(get: { review.showCombined },
+                                                                 set: { review.showCombined = $0 })) {
+                        Text(L("First parent")).tag(false)
+                        Text(L("All parents")).tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
+                    .accessibilityIdentifier("mergeDiffMode")
+                    .help(L("A merge can be compared with its first parent, or with all parents at once to see how conflicts were resolved"))
+                } else if c.parents.count > 1 {
+                    Text(L("Merge: diff against the first parent")).foregroundStyle(.orange)
+                }
                 if review.isShallowBoundary {
                     Text(L("Shallow clone: its parents aren't here, so it is shown as a root commit"))
                         .foregroundStyle(.orange)
@@ -338,5 +353,38 @@ struct FindBar: View {
         guard !review.findQuery.isEmpty else { return "" }
         guard let i = review.findIndex else { return L("No results") }
         return L("%ld of %ld", i + 1, review.findMatches.count)
+    }
+}
+
+/// A merge compared with all of its parents (1.1-03): what the marks mean, then the diff.
+struct CombinedDiffBody: View {
+    let review: CombinedReview
+    let metrics: DiffMetrics
+
+    var body: some View {
+        if let p = review.problem {
+            ContentUnavailableView {
+                Label(L("Can't show the combined diff"), systemImage: "exclamationmark.triangle")
+            } description: {
+                Text(p.title + "\n" + p.message)
+            }
+        } else if review.loading {
+            ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if review.files.isEmpty {
+            ContentUnavailableView(L("Nothing beyond the parents"), systemImage: "arrow.triangle.merge",
+                                   description: Text(L("Every change in this merge comes unchanged from one of its parents, so there were no conflicts to resolve by hand.")))
+                .accessibilityIdentifier("combinedEmpty")
+        } else {
+            VStack(spacing: 0) {
+                Text(L("Only hunks that differ from every parent are shown. Each line has one mark per parent: + the line is not in that parent, − the merge dropped a line that parent had. Comments and viewed marks belong to the first-parent diff."))
+                    .font(.callout).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 14).padding(.vertical, 6)
+                    .accessibilityIdentifier("combinedLegend")
+                Divider()
+                DiffTableView(source: review, version: review.version, decorationsVersion: 0,
+                              scrollRequest: nil, metrics: metrics)
+            }
+        }
     }
 }

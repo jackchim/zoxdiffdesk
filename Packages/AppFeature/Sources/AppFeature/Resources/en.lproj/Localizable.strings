@@ -15,8 +15,10 @@
 "%ld repositories, %ld comments" = "%ld repositories, %ld comments";
 "A diagnostic report can help find the cause. It stays on this Mac until you send it yourself." = "A diagnostic report can help find the cause. It stays on this Mac until you send it yourself.";
 "A different repository" = "A different repository";
+"A merge can be compared with its first parent, or with all parents at once to see how conflicts were resolved" = "A merge can be compared with its first parent, or with all parents at once to see how conflicts were resolved";
 "Acknowledgements" = "Acknowledgements";
 "All Statuses" = "All Statuses";
+"All parents" = "All parents";
 "All review data was deleted." = "All review data was deleted.";
 "Another git process is using this repository" = "Another git process is using this repository";
 "Appearance" = "Appearance";
@@ -39,6 +41,7 @@
 "Can't read this folder" = "Can't read this folder";
 "Can't restore the backup" = "Can't restore the backup";
 "Can't save" = "Can't save";
+"Can't show the combined diff" = "Can't show the combined diff";
 "Can't show this commit" = "Can't show this commit";
 "Can't show this range" = "Can't show this range";
 "Can't stage in safe mode" = "Can't stage in safe mode";
@@ -64,6 +67,7 @@
 "Comment" = "Comment";
 "Comment actions" = "Comment actions";
 "Comment on a line: click its line number" = "Comment on a line: click its line number";
+"Compare with" = "Compare with";
 "Conflict" = "Conflict";
 "Context lines: %ld" = "Context lines: %ld";
 "Copy" = "Copy";
@@ -90,6 +94,7 @@
 "Earlier history isn't in this clone" = "Earlier history isn't in this clone";
 "Edit" = "Edit";
 "Edit Template…" = "Edit Template…";
+"Every change in this merge comes unchanged from one of its parents, so there were no conflicts to resolve by hand." = "Every change in this merge comes unchanged from one of its parents, so there were no conflicts to resolve by hand.";
 "Every comment, status and viewed mark in every repository will be removed. Backups are kept." = "Every comment, status and viewed mark in every repository will be removed. Backups are kept.";
 "Export All Reviews…" = "Export All Reviews…";
 "Export as JSON…" = "Export as JSON…";
@@ -108,6 +113,7 @@
 "Find in this diff" = "Find in this diff";
 "Finding" = "Finding";
 "Finish the review" = "Finish the review";
+"First parent" = "First parent";
 "Fold File (Space)" = "Fold File (Space)";
 "Fold or Unfold File" = "Fold or Unfold File";
 "Follows the system" = "Follows the system";
@@ -173,10 +179,12 @@
 "Not Now" = "Not Now";
 "Not a git repository" = "Not a git repository";
 "Not found at %@" = "Not found at %@";
+"Nothing beyond the parents" = "Nothing beyond the parents";
 "Nothing to preview" = "Nothing to preview";
 "Nothing was changed" = "Nothing was changed";
 "OK" = "OK";
 "Offer a diagnostic report after a crash" = "Offer a diagnostic report after a crash";
+"Only hunks that differ from every parent are shown. Each line has one mark per parent: + the line is not in that parent, − the merge dropped a line that parent had. Comments and viewed marks belong to the first-parent diff." = "Only hunks that differ from every parent are shown. Each line has one mark per parent: + the line is not in that parent, − the merge dropped a line that parent had. Comments and viewed marks belong to the first-parent diff.";
 "Open" = "Open";
 "Open Privacy Settings" = "Open Privacy Settings";
 "Open Repository…" = "Open Repository…";

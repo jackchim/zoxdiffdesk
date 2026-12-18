@@ -15,8 +15,10 @@
 "%ld repositories, %ld comments" = "%ld 个仓库 · %ld 条评论";
 "A diagnostic report can help find the cause. It stays on this Mac until you send it yourself." = "诊断包有助于查明原因。它留在这台 Mac 上，由你自己决定是否发送。";
 "A different repository" = "这是另一个仓库";
+"A merge can be compared with its first parent, or with all parents at once to see how conflicts were resolved" = "合并提交可以只和第一个父提交比较，也可以同时和所有父提交比较，看清冲突是怎样解决的";
 "Acknowledgements" = "致谢";
 "All Statuses" = "全部状态";
+"All parents" = "所有父提交";
 "All review data was deleted." = "所有审阅数据已删除。";
 "Another git process is using this repository" = "另一个 git 进程正在使用这个仓库";
 "Appearance" = "外观";
@@ -39,6 +41,7 @@
 "Can't read this folder" = "无法读取这个文件夹";
 "Can't restore the backup" = "无法恢复备份";
 "Can't save" = "无法保存";
+"Can't show the combined diff" = "无法显示组合差异";
 "Can't show this commit" = "无法显示此提交";
 "Can't show this range" = "无法显示这个范围";
 "Can't stage in safe mode" = "安全模式下无法暂存";
@@ -64,6 +67,7 @@
 "Comment" = "评论";
 "Comment actions" = "评论操作";
 "Comment on a line: click its line number" = "评论某一行：点按它的行号";
+"Compare with" = "比较对象";
 "Conflict" = "冲突";
 "Context lines: %ld" = "上下文行数：%ld";
 "Copy" = "拷贝";
@@ -90,6 +94,7 @@
 "Earlier history isn't in this clone" = "更早的历史不在这个克隆里";
 "Edit" = "编辑";
 "Edit Template…" = "编辑模板…";
+"Every change in this merge comes unchanged from one of its parents, so there were no conflicts to resolve by hand." = "这个合并中的每处改动都原样来自某个父提交，所以没有需要手工解决的冲突。";
 "Every comment, status and viewed mark in every repository will be removed. Backups are kept." = "所有仓库的评论、状态和已看标记都会被删除。备份会保留。";
 "Export All Reviews…" = "导出全部审阅…";
 "Export as JSON…" = "导出为 JSON…";
@@ -108,6 +113,7 @@
 "Find in this diff" = "在这个 diff 中查找";
 "Finding" = "查找";
 "Finish the review" = "完成审阅";
+"First parent" = "第一个父提交";
 "Fold File (Space)" = "折叠文件（空格）";
 "Fold or Unfold File" = "折叠或展开文件";
 "Follows the system" = "跟随系统";
@@ -173,10 +179,12 @@
 "Not Now" = "以后再说";
 "Not a git repository" = "不是 git 仓库";
 "Not found at %@" = "在 %@ 找不到";
+"Nothing beyond the parents" = "没有超出父提交的改动";
 "Nothing to preview" = "没有可预览的内容";
 "Nothing was changed" = "没有做任何改动";
 "OK" = "好";
 "Offer a diagnostic report after a crash" = "崩溃后提议生成诊断包";
+"Only hunks that differ from every parent are shown. Each line has one mark per parent: + the line is not in that parent, − the merge dropped a line that parent had. Comments and viewed marks belong to the first-parent diff." = "这里只显示与每个父提交都不同的片段。每行对每个父提交各有一个标记：+ 表示该父提交没有这一行，− 表示合并去掉了该父提交有的一行。评论和已查看标记属于与第一个父提交的差异。";
 "Open" = "打开";
 "Open Privacy Settings" = "打开隐私设置";
 "Open Repository…" = "打开仓库…";

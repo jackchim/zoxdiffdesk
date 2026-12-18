@@ -56,6 +56,21 @@ public final class CommitReview: DiffTableSource {
     public var layout: DisplayRowBuilder.Layout { didSet { if layout != oldValue { rebuild() } } }
     /// File tree filter (substring or glob).
     public var filter = "" { didSet { tree = FileTree(files: files, filter: filter) } }
+    /// The merge's combined diff (1.1-03), made the first time it is shown.
+    public private(set) var combined: CombinedReview?
+    /// Show the combined diff of a merge in place of the diff against its first parent.
+    public var showCombined = false {
+        didSet {
+            guard showCombined, combined == nil, canShowCombined else { return }
+            let c = CombinedReview(commit: commit, repo: repo, options: options)
+            combined = c
+            c.start()
+        }
+    }
+    /// A single merge commit (not a range) whose combined diff can be read.
+    public var canShowCombined: Bool {
+        session == nil && CombinedReview.isAvailable(for: commit, backend: repo.backend)
+    }
     public private(set) var tree = FileTree(files: [])
     public private(set) var rows: [DisplayRow] = []
     /// Bumped whenever rows or files change.

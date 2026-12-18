@@ -149,3 +149,12 @@ extension CountingBackend: StagingBackend {
         try await s.unstage(shown)
     }
 }
+
+/// Passes the combined diff through (1.1-03), so a counted repository can show it.
+extension CountingBackend: CombinedGitBackend {
+    func combinedDiff(of commit: ObjectID, options: DiffOptions) async throws -> [FileDiff] {
+        counter.hit("combinedDiff")
+        guard let inner = inner as? any CombinedGitBackend else { throw GitError.corrupt("no combined diff") }
+        return try await inner.combinedDiff(of: commit, options: options)
+    }
+}

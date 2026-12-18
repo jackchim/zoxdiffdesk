@@ -79,6 +79,10 @@
 ［显示原文］"，下面每个提交一行（"+ 提交标题"，回退为"− 提交标题"）。`DisplayRowBuilder` 加可选参数
 `submoduleLogs`、`pointerText`，默认值不改变已有行为；文件上有评论时仍显示原文行。
 
+1.1-03（2026-12-18）：`FileDiff` 加只增字段 `combinedParents`（普通 diff 为 0）。合并提交的组合差异（`--cc`）
+不加新的行类型，仍用 `unified` 行：符号列显示每个父提交一个标记，例如
+"`++` both"（结果新加、两个父提交都没有）、"`- ` main"（第一个父提交有、合并去掉了）；左侧只显示结果的行号。
+
 **高亮区间格式**：`LineDecorations` 每行两组区间，`syntax`（语法高亮，`HighlightSpan` = 区间 + `TokenKind`）和
 `emphasis`（行内增删强调）。区间是**相对该行文本的 UTF-8 字节偏移**。M2-13 按"只增可选字段"的规则加了 `found`（diff 内查找的命中）
 和 `currentFound`（⌘G 当前停在的命中），偏移规则相同，默认为空。

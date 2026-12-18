@@ -167,7 +167,8 @@ public struct DiffTableView: NSViewRepresentable {
                 self.metrics = metrics
                 rows = source.diffRows
                 files = source.diffFiles
-                geometry = LineGeometry(metrics: metrics, digits: Self.digits(files))
+                geometry = LineGeometry(metrics: metrics, digits: Self.digits(files),
+                                          signs: files.reduce(1) { max($0, $1.combinedParents) })
                 cache.removeAll()
                 lineColumns.removeAll()
                 threadHeights.removeAll()
@@ -349,7 +350,10 @@ public struct DiffTableView: NSViewRepresentable {
                 let v = lineView(tableView)
                 let hunk = files[f].hunks[h]
                 let section = String(decoding: files[f].storage[hunk.sectionRange], as: UTF8.self)
-                let text = "@@ -\(hunk.oldStart),\(hunk.oldCount) +\(hunk.newStart),\(hunk.newCount) @@" + section
+                // A combined diff gives only the result's range; its parent ranges are not exact (1.1-03).
+                let text = files[f].combinedParents > 0
+                    ? "@@ +\(hunk.newStart),\(hunk.newCount) @@" + section
+                    : "@@ -\(hunk.oldStart),\(hunk.oldCount) +\(hunk.newStart),\(hunk.newCount) @@" + section
                 v.content = .text(LineText.plain(text, font: geometry.font, color: p.hunkHeaderText.nsColor),
                                   fill: p.hunkHeaderBackground.over(p.background).nsColor,
                                   indent: 2 * geometry.numberWidth + geometry.signWidth)
@@ -447,6 +451,9 @@ public struct DiffTableView: NSViewRepresentable {
             case .context:
                 break
             }
+            // A combined diff shows one mark per parent and takes no comments (1.1-03).
+            let combined = file.combinedParents > 0
+            if combined { sign = String(decoding: file.parentMarks(of: line), as: UTF8.self) }
             let old = line.oldNumber.map(String.init) ?? ""
             let new = line.newNumber.map(String.init) ?? ""
             let numbers: [String]
@@ -463,7 +470,7 @@ public struct DiffTableView: NSViewRepresentable {
                 target = line.newNumber.map { (side: DiffSide.new, line: $0) }
             }
             return LineCell(numbers: numbers, sign: sign, text: text, fill: fill, gutterFill: gutter, wordFill: word,
-                            numberColor: p.secondaryText.nsColor, signColor: signColor, anchor: target)
+                            numberColor: p.secondaryText.nsColor, signColor: signColor, anchor: combined ? nil : target)
         }
 
         // MARK: Comments

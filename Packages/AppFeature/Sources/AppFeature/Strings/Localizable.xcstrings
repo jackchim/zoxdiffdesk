@@ -256,6 +256,23 @@
         }
       }
     },
+    "A merge can be compared with its first parent, or with all parents at once to see how conflicts were resolved" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A merge can be compared with its first parent, or with all parents at once to see how conflicts were resolved"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "合并提交可以只和第一个父提交比较，也可以同时和所有父提交比较，看清冲突是怎样解决的"
+          }
+        }
+      }
+    },
     "Acknowledgements" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -286,6 +303,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "全部状态"
+          }
+        }
+      }
+    },
+    "All parents" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All parents"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所有父提交"
           }
         }
       }
@@ -660,6 +694,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无法保存"
+          }
+        }
+      }
+    },
+    "Can't show the combined diff" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can't show the combined diff"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法显示组合差异"
           }
         }
       }
@@ -1085,6 +1136,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "评论某一行：点按它的行号"
+          }
+        }
+      }
+    },
+    "Compare with" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compare with"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "比较对象"
           }
         }
       }
@@ -1531,6 +1599,23 @@
         }
       }
     },
+    "Every change in this merge comes unchanged from one of its parents, so there were no conflicts to resolve by hand." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every change in this merge comes unchanged from one of its parents, so there were no conflicts to resolve by hand."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个合并中的每处改动都原样来自某个父提交，所以没有需要手工解决的冲突。"
+          }
+        }
+      }
+    },
     "Every comment, status and viewed mark in every repository will be removed. Backups are kept." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1833,6 +1918,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "完成审阅"
+          }
+        }
+      }
+    },
+    "First parent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "First parent"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第一个父提交"
           }
         }
       }
@@ -2942,6 +3044,23 @@
         }
       }
     },
+    "Nothing beyond the parents" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing beyond the parents"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有超出父提交的改动"
+          }
+        }
+      }
+    },
     "Nothing to preview" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3006,6 +3125,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "崩溃后提议生成诊断包"
+          }
+        }
+      }
+    },
+    "Only hunks that differ from every parent are shown. Each line has one mark per parent: + the line is not in that parent, − the merge dropped a line that parent had. Comments and viewed marks belong to the first-parent diff." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only hunks that differ from every parent are shown. Each line has one mark per parent: + the line is not in that parent, − the merge dropped a line that parent had. Comments and viewed marks belong to the first-parent diff."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这里只显示与每个父提交都不同的片段。每行对每个父提交各有一个标记：+ 表示该父提交没有这一行，− 表示合并去掉了该父提交有的一行。评论和已查看标记属于与第一个父提交的差异。"
           }
         }
       }
