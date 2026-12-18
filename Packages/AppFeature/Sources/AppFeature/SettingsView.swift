@@ -228,15 +228,22 @@ struct TemplateEditor: View {
     }
 }
 
-/// Update checks and crash reports. Nothing leaves the Mac in this build.
+/// Update checks and crash reports (§9). Nothing leaves the Mac in this build.
 struct PrivacySettings: View {
+    @AppStorage(SettingsKey.sendCrashReports) private var crashReports = false
+
     var body: some View {
         Form {
             Section {
                 Toggle(L("Check for updates"), isOn: .constant(false)).disabled(true)
-                Toggle(L("Send crash reports"), isOn: .constant(false)).disabled(true)
             } footer: {
-                Text(L("This build has no update check and no crash reporting, so nothing is sent anywhere."))
+                Text(L("This build has no update check."))
+                    .foregroundStyle(.secondary)
+            }
+            Section {
+                Toggle(L("Offer a diagnostic report after a crash"), isOn: $crashReports)
+            } footer: {
+                Text(L("When the app quits unexpectedly, it offers to make a diagnostic report the next time it opens. The report stays on this Mac until you send it yourself. Nothing is sent automatically."))
                     .foregroundStyle(.secondary)
             }
         }

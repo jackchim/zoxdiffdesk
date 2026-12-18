@@ -4,6 +4,9 @@
 - `swift build` / `swift test` — all packages. DiffCore, GitKit, Highlight, ReviewStore and
   RepoWatch also build and test on Linux; DiffUI and AppFeature are macOS only.
 - `ci/check-golden.sh` — golden diff corpus (needs git and python3).
+- `ci/check-privacy.py` — the privacy manifest (`App/Resources/PrivacyInfo.xcprivacy`) declares
+  exactly the required-reason APIs the shipped code calls (M3-12). Calling a new one, such as
+  `systemUptime` or a disk-space key, means adding its category and an approved reason there.
 - `ci/build-app.sh` — generates `ZoxDiffDesk.xcodeproj` with XcodeGen and builds the app unsigned.
 - `ci/ui-test.sh` — the XCUITest keyboard review flow (M2-19) against the repository
   `ci/ui-fixture.sh` makes; `.github/workflows/ui.yml` runs it on each push and nightly. Keep

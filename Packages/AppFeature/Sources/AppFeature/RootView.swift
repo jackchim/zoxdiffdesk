@@ -70,9 +70,22 @@ public struct RootView: View {
         } message: {
             Text(model.notice ?? "")
         }
+        .alert(crashPromptTitle, isPresented: crashPromptShown) {
+            Button(model.crashPrompt == .askToTurnOn ? L("Turn On and Make Report") : L("Make Report")) {
+                Task { await model.acceptCrashPrompt() }
+            }
+            .keyboardShortcut(.defaultAction)
+            Button(L("Not Now"), role: .cancel) { model.dismissCrashPrompt() }
+        } message: {
+            Text(model.crashPrompt == .askToTurnOn
+                 ? L("Turn on crash reports to be offered a diagnostic report after a crash. The report stays on this Mac until you send it yourself; you can change this in Settings > Privacy.")
+                 : L("A diagnostic report can help find the cause. It stays on this Mac until you send it yourself."))
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .zddCrashDiagnosed)) { _ in model.checkForCrash() }
         .task {
             guard !restored else { return }
             restored = true
+            model.checkForCrash()
             await model.restoreLast()
         }
         .onAppear {
@@ -132,6 +145,15 @@ public struct RootView: View {
     private var errorShown: Binding<Bool> {
         Binding(get: { model.errorMessage != nil && model.prompt == nil && !model.gitSetupShown },
                 set: { if !$0 && !model.gitSetupShown { model.dismissError() } })
+    }
+
+    private var crashPromptShown: Binding<Bool> {
+        Binding(get: { model.crashPrompt != nil && model.prompt == nil && model.errorMessage == nil },
+                set: { if !$0 { model.dismissCrashPrompt() } })
+    }
+
+    private var crashPromptTitle: String {
+        L("ZoxDiffDesk quit unexpectedly last time")
     }
 
     private var noticeShown: Binding<Bool> {

@@ -234,13 +234,11 @@
 "Review data deleted" = "Review data deleted";
 "Reviews were restored from %@." = "Reviews were restored from %@.";
 "Reviews will go back to how they were on %@." = "Reviews will go back to how they were on %@.";
-"Send crash reports" = "Send crash reports";
 "Set the review status automatically" = "Set the review status automatically";
 "Show whitespace changes" = "Show whitespace changes";
 "Tab width: %ld spaces" = "Tab width: %ld spaces";
 "The current reviews are kept as a backup, so a restore can be undone." = "The current reviews are kept as a backup, so a restore can be undone.";
 "Theme" = "Theme";
-"This build has no update check and no crash reporting, so nothing is sent anywhere." = "This build has no update check and no crash reporting, so nothing is sent anywhere.";
 "Used the next time a repository opens." = "Used the next time a repository opens.";
 
 /* M2-24 diagnostics */
@@ -352,3 +350,14 @@
 "Review data is kept in" = "Review data is kept in";
 "Word wrap" = "Word wrap";
 "When off, long lines scroll sideways in unified view and are cut at the edge in split view." = "When off, long lines scroll sideways in unified view and are cut at the edge in split view.";
+
+/* M3-12 crash report switch */
+"Offer a diagnostic report after a crash" = "Offer a diagnostic report after a crash";
+"This build has no update check." = "This build has no update check.";
+"When the app quits unexpectedly, it offers to make a diagnostic report the next time it opens. The report stays on this Mac until you send it yourself. Nothing is sent automatically." = "When the app quits unexpectedly, it offers to make a diagnostic report the next time it opens. The report stays on this Mac until you send it yourself. Nothing is sent automatically.";
+"ZoxDiffDesk quit unexpectedly last time" = "ZoxDiffDesk quit unexpectedly last time";
+"Turn On and Make Report" = "Turn On and Make Report";
+"Make Report" = "Make Report";
+"Not Now" = "Not Now";
+"Turn on crash reports to be offered a diagnostic report after a crash. The report stays on this Mac until you send it yourself; you can change this in Settings > Privacy." = "Turn on crash reports to be offered a diagnostic report after a crash. The report stays on this Mac until you send it yourself; you can change this in Settings > Privacy.";
+"A diagnostic report can help find the cause. It stays on this Mac until you send it yourself." = "A diagnostic report can help find the cause. It stays on this Mac until you send it yourself.";

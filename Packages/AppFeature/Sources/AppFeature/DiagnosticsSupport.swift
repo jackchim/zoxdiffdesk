@@ -45,7 +45,7 @@ extension RepositoryModel {
         SettingsKey.contextLines, SettingsKey.restoreLastSession, SettingsKey.theme, SettingsKey.tabWidth,
         SettingsKey.gitPath, SettingsKey.diffAlgorithm, SettingsKey.renameThreshold,
         SettingsKey.showWhitespaceChanges, SettingsKey.autoStatus, SettingsKey.checkForUpdates,
-        SettingsKey.sendCrashReports, SettingsKey.version, PreferenceKey.layout, PreferenceKey.showFileTree,
+        SettingsKey.sendCrashReports, SettingsKey.crashReportsAsked, SettingsKey.version, PreferenceKey.layout, PreferenceKey.showFileTree,
         PreferenceKey.fontSize, PreferenceKey.fontFamily, PreferenceKey.wrapLines,
     ]
 
@@ -158,14 +158,22 @@ public final class MetricKitCollector: NSObject, MXMetricManagerSubscriber, @unc
     /// Saves each payload as JSON, keeping the newest 20.
     public func didReceive(_ payloads: [MXDiagnosticPayload]) {
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        var crashed = false
         for p in payloads {
-            let name = "diagnostic-\(Int(p.timeStampEnd.timeIntervalSince1970))-\(UUID().uuidString.prefix(8)).json"
+            // Crash diagnostics get their own prefix so the next launch can ask about them (M3-12).
+            let isCrash = !(p.crashDiagnostics ?? []).isEmpty
+            crashed = crashed || isCrash
+            let prefix = isCrash ? CrashReporting.crashFilePrefix : "diagnostic-"
+            let name = "\(prefix)\(Int(p.timeStampEnd.timeIntervalSince1970))-\(UUID().uuidString.prefix(8)).json"
             try? p.jsonRepresentation().write(to: directory.appendingPathComponent(name), options: .atomic)
         }
         let files = ((try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? [])
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
         for old in files.dropLast(20) { try? FileManager.default.removeItem(at: old) }
         AppLog.notice(.ui, "MetricKit delivered \(payloads.count) diagnostics")
+        if crashed {
+            DispatchQueue.main.async { NotificationCenter.default.post(name: .zddCrashDiagnosed, object: nil) }
+        }
     }
 }
 #endif

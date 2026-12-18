@@ -234,13 +234,11 @@
 "Review data deleted" = "审阅数据已删除";
 "Reviews were restored from %@." = "审阅已从 %@ 恢复。";
 "Reviews will go back to how they were on %@." = "审阅会回到 %@ 时的样子。";
-"Send crash reports" = "发送崩溃报告";
 "Set the review status automatically" = "自动设置审阅状态";
 "Show whitespace changes" = "显示空白差异";
 "Tab width: %ld spaces" = "Tab 宽度：%ld 个空格";
 "The current reviews are kept as a backup, so a restore can be undone." = "当前的审阅会保留为备份，所以恢复可以撤销。";
 "Theme" = "主题";
-"This build has no update check and no crash reporting, so nothing is sent anywhere." = "这个版本没有更新检查，也没有崩溃报告，不会向任何地方发送数据。";
 "Used the next time a repository opens." = "下次打开仓库时生效。";
 
 /* M2-24 diagnostics */
@@ -352,3 +350,14 @@
 "Review data is kept in" = "审阅数据保存在";
 "Word wrap" = "自动换行";
 "When off, long lines scroll sideways in unified view and are cut at the edge in split view." = "关闭时，统一视图中的长行横向滚动，并排视图中的长行在栏边截断。";
+
+/* M3-12 crash report switch */
+"Offer a diagnostic report after a crash" = "崩溃后提议生成诊断包";
+"This build has no update check." = "这个版本没有更新检查。";
+"When the app quits unexpectedly, it offers to make a diagnostic report the next time it opens. The report stays on this Mac until you send it yourself. Nothing is sent automatically." = "应用意外退出后，下次打开时会提议生成诊断包。诊断包留在这台 Mac 上，由你自己决定是否发送。不会自动发送任何内容。";
+"ZoxDiffDesk quit unexpectedly last time" = "ZoxDiffDesk 上次意外退出";
+"Turn On and Make Report" = "打开并生成诊断包";
+"Make Report" = "生成诊断包";
+"Not Now" = "以后再说";
+"Turn on crash reports to be offered a diagnostic report after a crash. The report stays on this Mac until you send it yourself; you can change this in Settings > Privacy." = "打开崩溃报告后，每次崩溃都会提议生成诊断包。诊断包留在这台 Mac 上，由你自己决定是否发送；可在“设置 > 隐私”中更改。";
+"A diagnostic report can help find the cause. It stays on this Mac until you send it yourself." = "诊断包有助于查明原因。它留在这台 Mac 上，由你自己决定是否发送。";

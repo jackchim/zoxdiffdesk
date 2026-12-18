@@ -24,6 +24,7 @@ jobs:
       - run: ci/check-golden.sh
       - run: ci/check-design.sh
       - run: ci/check-strings.sh
+      - run: ci/check-privacy.py
 
   fuzz:
     name: Linux · fuzz DiffCore

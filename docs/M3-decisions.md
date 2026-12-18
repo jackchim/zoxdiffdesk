@@ -43,3 +43,39 @@ Decided by Claude, 2026-12-18. Acceptance (WBS): "模拟内存压力时缓存清
   windows would share state), and a purge that also drops the current review's highlight and
   word-emphasis results (the view would flicker back to plain text while memory is tight,
   which is when redrawing costs the most).
+
+## M3-12 privacy manifest and crash report switch
+Decided by Claude, 2026-12-18. Acceptance (WBS): "隐私报告无缺项".
+
+- **What the manifest says.** `App/Resources/PrivacyInfo.xcprivacy`: no tracking, no tracking
+  domains, no collected data types (the app sends nothing; a diagnostic report leaves the Mac
+  only when the user sends it). Required-reason APIs, from a scan of the shipped code:
+  file timestamps (`attributesOfItem` in GitKit and the log file, modification dates of
+  backups) with C617.1 (the app's own container), 3B52.1 (files in a repository the user
+  opened) and DDA9.1 (backup dates shown in Settings > Data); `UserDefaults` with CA92.1.
+  The design plan also named disk space, but no code checks free space, so it is not
+  declared; declaring an unused category would make the report wrong the other way.
+- **How "无缺项" is checked.** Xcode's privacy report needs an archive opened in Organizer,
+  which CI can't do. `ci/check-privacy.py` does the part that drifts: it scans the shipped
+  Swift and C sources for Apple's required-reason APIs and fails when a used category is not
+  declared, when a declared one is unused, when a reason is not one Apple allows for its
+  category, or when tracking or collected data appear. The golden job runs it on every push,
+  and the macOS app build checks that the built bundle carries a manifest that parses. Third
+  party packages (GRDB, tree-sitter) ship their own manifests where they need one; Xcode merges
+  those into the report. The owner's Organizer report at release time (M3-19) stays the final
+  word.
+- **Crash report switch.** Settings > Privacy has "Offer a diagnostic report after a crash",
+  off by default (§9). MetricKit crash diagnostics are saved as `crash-*.json`. On launch, and
+  when MetricKit delivers a crash, the app looks for a crash newer than the last one handled:
+  - switch on: it offers to make a diagnostic report (§10b); the report sheet lists the files
+    and the user decides whether to send them;
+  - switch off and never asked: it asks once whether to turn the switch on and make a report
+    ("首次崩溃后询问用户"); "Not Now" is remembered and not asked again;
+  - otherwise nothing.
+  Nothing is sent in any case; the app has no upload path.
+- **Rejected.** A "did the last run exit cleanly" flag as the crash signal: force quits,
+  power loss and Xcode's stop button would all look like crashes. MetricKit reports real
+  crashes only. The cost is that MetricKit may deliver a crash a little after launch rather
+  than at it, which is why the app also checks when a crash arrives.
+- **Update check.** Stays disabled ("This build has no update check") until Sparkle (M3-02),
+  which needs the owner's signing setup.

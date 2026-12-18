@@ -28,8 +28,13 @@ public enum SettingsKey {
     public static let exportTemplate = "markdownExportTemplate"
     /// Reserved; this build never checks for updates.
     public static let checkForUpdates = "checkForUpdates"
-    /// Reserved; this build sends no crash reports.
+    /// "崩溃报告" (M3-12): after a crash, offer to make a diagnostic report. Off by default.
+    /// Nothing is sent: the user looks at the report and sends it themselves, or not.
     public static let sendCrashReports = "sendCrashReports"
+    /// Whether the user was asked, after a first crash, to turn crash reports on.
+    public static let crashReportsAsked = "crashReportsAsked"
+    /// The end time (seconds since 1970) of the newest crash already handled.
+    public static let crashReportsLastSeen = "crashReportsLastSeen"
 }
 
 /// Reads the settings with their defaults.

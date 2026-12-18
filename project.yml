@@ -20,6 +20,9 @@ targets:
     sources:
       - App/Sources
       - App/Resources/Assets.xcassets
+      # M3-12: the privacy manifest goes into Contents/Resources.
+      - path: App/Resources/PrivacyInfo.xcprivacy
+        buildPhase: resources
     dependencies:
       - package: ZoxDiffDesk
         product: AppFeature

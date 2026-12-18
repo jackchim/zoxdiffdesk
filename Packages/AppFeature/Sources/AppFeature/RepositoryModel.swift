@@ -91,6 +91,8 @@ public final class RepositoryModel {
 
     /// The diagnostic report on screen ("帮助 > 生成诊断包", M2-24).
     public var diagnosticReport: DiagnosticReportResult?
+    /// Asked after a crash (M3-12); nil when nothing needs asking.
+    public var crashPrompt: CrashPrompt?
 
     /// Whether the command palette (⇧⌘P) is up, and what it opens with (M2-14).
     public var paletteShown = false

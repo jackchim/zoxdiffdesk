@@ -9,4 +9,6 @@ xcodebuild -project ZoxDiffDesk.xcodeproj -scheme ZoxDiffDesk -configuration Deb
   -destination 'platform=macOS' -derivedDataPath build/DerivedData \
   CODE_SIGNING_ALLOWED=NO build | tail -n 20
 test -d build/DerivedData/Build/Products/Debug/ZoxDiffDesk.app
+# M3-12: the privacy manifest is in the bundle and matches the code.
+python3 ci/check-privacy.py --app build/DerivedData/Build/Products/Debug/ZoxDiffDesk.app
 echo "app built"
