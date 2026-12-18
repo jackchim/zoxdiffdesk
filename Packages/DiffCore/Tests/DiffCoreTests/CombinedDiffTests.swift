@@ -140,7 +140,7 @@ struct CombinedDiffTests {
         #expect(files[0].hunks[1].lines.map(\.newNumber) == [124, 125])
     }
 
-    @Test func malformedOutputIsRejected() {
+    @Test func malformedOutputIsRejected() throws {
         let head = "diff --cc f\nindex \(Self.a),\(Self.b)..\(Self.c)\n--- a/f\n+++ b/f\n"
         let bad = [
             head + "@@@ -1,2 -1,2 +1,2 @@@\n  x\n",                   // result lines missing

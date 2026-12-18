@@ -290,6 +290,23 @@
         }
       }
     },
+    "Adds the selected lines as a suggestion block for you to edit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adds the selected lines as a suggestion block for you to edit"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把选中的行作为建议块加入，供你修改"
+          }
+        }
+      }
+    },
     "All Statuses" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1191,6 +1208,23 @@
         }
       }
     },
+    "Copies a patch you can apply with git apply" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copies a patch you can apply with git apply"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "复制一个可以用 git apply 应用的补丁"
+          }
+        }
+      }
+    },
     "Copy" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1221,6 +1255,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "拷贝详细信息"
+          }
+        }
+      }
+    },
+    "Copy Patch" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy Patch"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "复制补丁"
           }
         }
       }
@@ -1374,6 +1425,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "删除所有审阅数据？"
+          }
+        }
+      }
+    },
+    "Delete the commented lines" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete the commented lines"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除被评论的行"
           }
         }
       }
@@ -3299,6 +3367,23 @@
         }
       }
     },
+    "Patch copied. In Terminal: pbpaste | git apply" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Patch copied. In Terminal: pbpaste | git apply"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "补丁已复制。在终端中运行：pbpaste | git apply"
+          }
+        }
+      }
+    },
     "Path" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4846,6 +4931,57 @@
         }
       }
     },
+    "Suggest Change" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suggest Change"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建议修改"
+          }
+        }
+      }
+    },
+    "Suggested change" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suggested change"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建议的修改"
+          }
+        }
+      }
+    },
+    "Suggestions change the new version, and this comment is on the old one." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suggestions change the new version, and this comment is on the old one."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建议修改的是新版本，而这条评论在旧版本上。"
+          }
+        }
+      }
+    },
     "Tab width: %ld spaces" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4893,6 +5029,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "把这个文件移出下一次提交"
+          }
+        }
+      }
+    },
+    "The commented lines have changed, so the suggestion no longer fits." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The commented lines have changed, so the suggestion no longer fits."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "被评论的行已经改变，这条建议不再适用。"
           }
         }
       }
@@ -4982,6 +5135,23 @@
         }
       }
     },
+    "The patch isn't UTF-8 text, so it can't go on the clipboard." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The patch isn't UTF-8 text, so it can't go on the clipboard."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "补丁不是 UTF-8 文本，无法放到剪贴板。"
+          }
+        }
+      }
+    },
     "The report has app, system and git versions, settings, logs and database row counts. It has no source code, commit messages or comments, and your home folder and email addresses are removed. Nothing is sent: you decide whether to send it." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5067,6 +5237,40 @@
         }
       }
     },
+    "The suggestion can't be written in this file's encoding." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The suggestion can't be written in this file's encoding."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这条建议无法用该文件的编码写出。"
+          }
+        }
+      }
+    },
+    "The suggestion is the same as the current lines." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The suggestion is the same as the current lines."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这条建议与当前的行相同。"
+          }
+        }
+      }
+    },
     "The working tree and the index match HEAD." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5114,6 +5318,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这个版本没有更新检查。"
+          }
+        }
+      }
+    },
+    "This comment has no finished suggestion block." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This comment has no finished suggestion block."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这条评论没有完整的建议块。"
           }
         }
       }
@@ -5199,6 +5420,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这个文件不是 ZoxDiffDesk 的审阅导出文件，或者已经损坏。"
+          }
+        }
+      }
+    },
+    "This file isn't in the diff any more." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This file isn't in the diff any more."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个文件已不在差异中。"
           }
         }
       }

@@ -105,7 +105,7 @@ public final class CommitReview: DiffTableSource {
     public private(set) var findIndex: Int?
     @ObservationIgnored private var foundByLine: [LineRef: [Range<Int>]] = [:]
 
-    private let repo: OpenedRepository
+    let repo: OpenedRepository
     private let store: ReviewStore?
     private let repoID: Int64?
     private let author: String
@@ -411,7 +411,7 @@ public final class CommitReview: DiffTableSource {
     }
 
     /// One line as text, in the file's encoding, without its line ending.
-    private func decodeLine(_ bytes: ArraySlice<UInt8>, file f: Int) -> String {
+    func decodeLine(_ bytes: ArraySlice<UInt8>, file f: Int) -> String {
         var b = bytes
         while let last = b.last, last == 0x0A || last == 0x0D { b = b.dropLast() }
         let enc = encoding(file: f).encoding

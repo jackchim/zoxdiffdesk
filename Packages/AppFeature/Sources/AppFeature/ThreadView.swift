@@ -1,3 +1,4 @@
+import AppKit
 import DiffCore
 import ReviewStore
 import SwiftUI
@@ -78,6 +79,10 @@ struct DraftView: View {
             Text(review.draftLabel(draft)).font(.caption).foregroundStyle(.secondary)
             CommentEditor(text: text, placeholder: L("Leave a comment (Markdown)"))
             HStack {
+                if review.canSuggest(draft) {
+                    Button(L("Suggest Change")) { Task { await review.insertSuggestion(id) } }
+                        .help(L("Adds the selected lines as a suggestion block for you to edit"))
+                }
                 Spacer()
                 Button(L("Cancel")) { review.cancelDraft(id) }
                 Button(L("Comment")) { Task { await review.submitDraft(id) } }
@@ -121,7 +126,7 @@ struct SavedThreadView: View {
                 .controlSize(.small)
             }
             if open {
-                ForEach(comments, id: \.id) { c in CommentRow(review: review, comment: c) }
+                ForEach(comments, id: \.id) { c in CommentRow(review: review, thread: thread, comment: c) }
                 let reply = Binding(get: { review.replies[id] ?? "" }, set: { review.replies[id] = $0 })
                 CommentEditor(text: reply, placeholder: L("Reply…"))
                 HStack {
@@ -140,6 +145,7 @@ struct SavedThreadView: View {
 
 struct CommentRow: View {
     let review: CommitReview
+    let thread: ThreadRecord
     let comment: CommentRecord
 
     var body: some View {
@@ -169,9 +175,71 @@ struct CommentRow: View {
                     Button(L("Save")) { Task { await review.saveEdit(comment) } }
                         .buttonStyle(.borderedProminent)
                 }
+            } else if let block = Suggestion.find(in: comment.bodyMd) {
+                if !block.remainder.isEmpty { MarkdownText(text: block.remainder) }
+                SuggestionBox(review: review, thread: thread, comment: comment, block: block)
             } else {
                 MarkdownText(text: comment.bodyMd)
             }
+        }
+    }
+}
+
+/// A suggested change: the lines that would replace the commented ones, and Copy Patch (1.1-04).
+struct SuggestionBox: View {
+    let review: CommitReview
+    let thread: ThreadRecord
+    let comment: CommentRecord
+    let block: Suggestion.Block
+    @State private var note: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Label(L("Suggested change"), systemImage: "text.badge.plus").font(.caption.weight(.semibold))
+                Spacer()
+                Button(L("Copy Patch")) { Task { await copy() } }
+                    .controlSize(.small)
+                    .help(L("Copies a patch you can apply with git apply"))
+                    .accessibilityIdentifier("copySuggestionPatch")
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                if block.lines.isEmpty {
+                    Text(L("Delete the commented lines")).font(.caption).foregroundStyle(.secondary)
+                }
+                ForEach(Array(block.lines.enumerated()), id: \.offset) { _, line in
+                    Text("+ " + line).font(.system(.callout, design: .monospaced)).foregroundStyle(.green)
+                }
+            }
+            .textSelection(.enabled)
+            .padding(6)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 4).fill(Color.green.opacity(0.08)))
+            if let note { Text(note).font(.caption).foregroundStyle(.secondary) }
+        }
+    }
+
+    private func copy() async {
+        guard let id = thread.id else { return }
+        switch await review.suggestionPatch(thread: id, comment: comment) {
+        case .success(let patch):
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(patch, forType: .string)
+            note = L("Patch copied. In Terminal: pbpaste | git apply")
+        case .failure(let problem):
+            note = Self.message(problem)
+        }
+    }
+
+    static func message(_ problem: CommitReview.PatchProblem) -> String {
+        switch problem {
+        case .noSuggestion: L("This comment has no finished suggestion block.")
+        case .oldSide: L("Suggestions change the new version, and this comment is on the old one.")
+        case .notInDiff: L("This file isn't in the diff any more.")
+        case .outdated: L("The commented lines have changed, so the suggestion no longer fits.")
+        case .encoding: L("The suggestion can't be written in this file's encoding.")
+        case .notUTF8: L("The patch isn't UTF-8 text, so it can't go on the clipboard.")
+        case .unchanged: L("The suggestion is the same as the current lines.")
         }
     }
 }
