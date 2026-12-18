@@ -17,8 +17,12 @@ extension CLIGitBackend: SubmoduleGitBackend {
         // `cat-file -e` reads the object store only; `protocol.allow=never` keeps a partial clone
         // from fetching what is missing.
         for oid in [old, new] {
-            let r = try await sub.runStatus(["cat-file", "-e", oid.hex + "^{commit}"])
-            guard r.status == 0 else { return .missingCommits }
+            do {
+                let r = try await sub.runStatus(["cat-file", "-e", oid.hex + "^{commit}"])
+                guard r.status == 0 else { return .missingCommits }
+            } catch GitError.missingObject {
+                return .missingCommits
+            }
         }
         // `--no-show-signature`: a `log.showSignature` setting would start gpg.
         let out = try await sub.run(["log", "-z", "--left-right", "--no-show-signature", "--no-color",

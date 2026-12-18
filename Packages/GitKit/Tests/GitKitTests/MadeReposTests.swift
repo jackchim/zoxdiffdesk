@@ -80,7 +80,8 @@ struct MadeReposTests {
     }
 
     static func checkSplit(_ files: [FileDiff], _ label: String) {
-        let rows = DisplayRowBuilder(layout: .split, maxLinesPerFile: .max).rows(for: files)
+        // Every file's lines, including LFS pointers and gitlinks, which otherwise show a summary.
+        let rows = DisplayRowBuilder(layout: .split, maxLinesPerFile: .max, pointerText: Set(files.indices)).rows(for: files)
         for (f, file) in files.enumerated() {
             var left: [LineRef] = [], right: [LineRef] = []
             for case let .split(rf, l, r) in rows where rf == f {
