@@ -1,5 +1,6 @@
 import Foundation
 import AppKit
+import CoreText
 import Testing
 import DiffCore
 @testable import DiffUI
@@ -197,5 +198,33 @@ struct StringCatalogTests {
         #expect(stringsBundle().localizations.contains("zh-Hans"))
         #expect(localizedText("added", in: "zh-Hans") == "新增")
         #expect(localizedText("Old line %d", in: "zh-Hans").map { String(format: $0, 7) } == "旧版第 7 行")
+    }
+}
+
+/// M3-07, visual spec "Hunk header": long function context ends in "…" and never wraps.
+struct HunkHeaderFitTests {
+    @Test func longHeadersAreCutWithAnEllipsis() {
+        let font = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
+        let text = LineText.plain("@@ -1,2 +1,2 @@ " + String(repeating: "func load() ", count: 40), font: font, color: .textColor)
+        let cut = LineText.fitting(text.line, width: text.width, room: 300)
+        let width = CGFloat(CTLineGetTypographicBounds(cut, nil, nil, nil))
+        #expect(width <= 300 && width > 250)
+        #expect(CTLineGetGlyphCount(cut) < CTLineGetGlyphCount(text.line))
+        let short = LineText.plain("@@ -1 +1 @@", font: font, color: .textColor)
+        #expect(LineText.fitting(short.line, width: short.width, room: 300) === short.line)
+    }
+}
+
+/// M3-07: the type and gutter sizes in Design/visual-spec.md.
+struct VisualSpecMetricsTests {
+    @Test func typeAndGutterMatchTheSpec() {
+        let m = DiffMetrics()
+        #expect(m.fontSize == 12 && m.rowHeight == 17 && m.tabWidth == 4 && m.gutterPadding == 8)
+        let g = LineGeometry(metrics: m, digits: 1)
+        #expect(abs(g.numberWidth - (3 * g.charWidth + 16)) < 0.001, "numbers get at least 3 digits and 8 pt padding")
+        #expect(LineGeometry(metrics: m, digits: 5).numberWidth > g.numberWidth)
+        #expect(g.signWidth > 0, "the + and − column is always there")
+        let light = DiffPalette.palette(PaletteAppearance(name: .aqua))
+        #expect(light.hunkHeaderText == light.secondaryText)
     }
 }

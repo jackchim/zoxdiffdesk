@@ -124,7 +124,9 @@ final class LineRowView: NSView {
             NSRect(x: half, y: 0, width: 1, height: bounds.height).fill()
         case .text(let t, let fill, let indent):
             fill.setFill(); bounds.fill()
-            drawLine(t.line, x: indent, ctx: ctx)
+            // Visual spec "Hunk header": one row high; long function context ends in "…".
+            let room = bounds.width - indent - geometry.metrics.gutterPadding
+            drawLine(LineText.fitting(t.line, width: t.width, room: room), x: indent, ctx: ctx)
         }
     }
 

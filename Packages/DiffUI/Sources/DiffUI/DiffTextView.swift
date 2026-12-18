@@ -38,6 +38,8 @@ public struct DiffTableView: NSViewRepresentable {
         table.intercellSpacing = .zero
         table.style = .plain
         table.selectionHighlightStyle = .none
+        // Visual spec "File header": a file's header stays at the top while its file is on screen.
+        table.floatsGroupRows = true
         table.backgroundColor = .textBackgroundColor
         table.columnAutoresizingStyle = .lastColumnOnlyAutoresizingStyle
         table.dataSource = c
@@ -217,16 +219,23 @@ public struct DiffTableView: NSViewRepresentable {
 
         // MARK: Scrolling
 
+        /// Height of a file header row, which floats at the top while its file is on screen.
+        static let fileHeaderHeight: CGFloat = 36
+
         func scroll(toRow row: Int) {
             guard let table, let scroll, row >= 0, row < rows.count else { return }
             let r = table.rect(ofRow: row)
-            scroll.contentView.scroll(to: NSPoint(x: 0, y: r.minY))
+            // Any other row goes just below its file's floating header, not under it.
+            var y = r.minY
+            if case .fileHeader = rows[row] {} else { y = max(0, y - Self.fileHeaderHeight) }
+            scroll.contentView.scroll(to: NSPoint(x: 0, y: y))
             scroll.reflectScrolledClipView(scroll.contentView)
         }
 
         @objc func boundsChanged(_ n: Notification) {
             guard let table else { return }
-            let top = table.row(at: NSPoint(x: 0, y: table.visibleRect.minY + 1))
+            // The first row below the floating file header is the one being read.
+            let top = table.row(at: NSPoint(x: 0, y: table.visibleRect.minY + Self.fileHeaderHeight + 1))
             if top != lastTop, top >= 0 {
                 lastTop = top
                 source?.didScroll(topRow: top)
@@ -261,10 +270,16 @@ public struct DiffTableView: NSViewRepresentable {
 
         public func numberOfRows(in tableView: NSTableView) -> Int { rows.count }
 
+        /// File headers are group rows, so they float at the top while their file is on screen.
+        public func tableView(_ tableView: NSTableView, isGroupRow row: Int) -> Bool {
+            guard row < rows.count, case .fileHeader = rows[row] else { return false }
+            return true
+        }
+
         public func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
             let line = metrics.rowHeight
             switch rows[row] {
-            case .fileHeader: return 36
+            case .fileHeader: return Self.fileHeaderHeight
             case .expander: return 28
             case .placeholder: return 40
             case .hunkHeader: return line + 6

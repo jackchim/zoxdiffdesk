@@ -10,12 +10,15 @@ mkdir -p "$work/data"
 sh ci/ui-fixture.sh "$work/repo"
 command -v xcodegen >/dev/null || brew install xcodegen
 xcodegen generate --quiet
-mkdir -p build/reports
+mkdir -p build/reports build/screenshots
 result="build/reports/ui-$(date +%s).xcresult"
 TEST_RUNNER_ZDD_FIXTURE="$work/repo" TEST_RUNNER_ZDD_DATA="$work/data" \
+TEST_RUNNER_ZDD_SCREENSHOTS="$PWD/build/screenshots" \
   xcodebuild -project ZoxDiffDesk.xcodeproj -scheme ZoxDiffDeskUITests -configuration Debug \
   -destination 'platform=macOS' -derivedDataPath build/DerivedData-ui \
   -resultBundlePath "$result" \
   CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
   test 2>&1 | grep -v '^\s*$' | tail -n 120
+# M3-07: the screenshots, also from the result bundle in case the runner could not write them.
+xcrun xcresulttool export attachments --path "$result" --output-path build/screenshots >/dev/null 2>&1 || true
 echo "UI tests passed"

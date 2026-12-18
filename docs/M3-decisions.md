@@ -177,3 +177,24 @@ Decided by Claude, 2026-12-18. Acceptance (WBS): "CI 产出 SBOM，致谢页列�
   stop the build until the owner decides.
 - **Not done here.** The app's own licence (the repository has none) and whether the release
   notes repeat the list are the owner's call, with the release (M3-11).
+
+## M3-07 visual polish against the design
+Decided by Claude, 2026-12-18. Acceptance (WBS): "设计验收清单全部通过".
+
+- **Scope.** The plan's buffer list allows M3-07 to shrink to a high-priority checklist, and
+  the visual sign-off itself is the owner's (M3-16). The checklist is
+  `Design/acceptance-checklist.md`: thirteen items from the visual spec and the approved
+  mockups, each with how it is checked. Every item that code and CI can decide passes; V11–V13
+  wait for the owner's eye on a Mac.
+- **Two gaps found and fixed.** (1) Hunk headers drew long function context past the row's
+  edge; they now end in "…" at the row's width (`LineText.fitting`). (2) File headers were
+  not sticky, though the spec says they are; they are now NSTableView group rows with
+  `floatsGroupRows`, so the current file's header stays on top. Scrolling to a hunk or a line
+  now stops one header-height lower so the target is not hidden under it, and the "row being
+  read" (which N, P and V use) is taken just below the header.
+- **Screenshots for the owner.** A UI test (`ScreenshotUITests`) opens the fixture repository
+  in light and dark, unified and split, and the UI workflow uploads the four pictures as the
+  `screenshots` artifact on every push, so M3-16 can compare them with `Design/hifi` without
+  building the app.
+- **Rejected.** Pixel-diffing the screenshots against the SVG mockups: the mockups are
+  drawn, not rendered by AppKit, so every font and anti-aliasing difference would fail it.
