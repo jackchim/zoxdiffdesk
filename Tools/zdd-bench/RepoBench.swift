@@ -16,6 +16,11 @@ import GitKit
 //   log_first_page  the first 200 commits of HEAD (the commit list's first page)
 //   log_all         up to 10,000 commits of HEAD
 //   diff_20         the 20 newest commits: streamed diff, then unified and split rows
+//
+// A metric whose work depends on which commits it reads (diff_20) carries a workload
+// fingerprint of those commits, so the gate compares it only with runs that read the same
+// commits; a change to the commit list's order then starts a new baseline instead of
+// reading as a regression.
 //   worktree        unstaged changes of the working tree (only with --worktree)
 
 struct RepoMetric: Codable {
@@ -26,6 +31,8 @@ struct RepoMetric: Codable {
     var runs: Int
     var dropped: Int
     var unstable: Bool
+    /// Fingerprint of the commits the metric read, when that can differ between runs.
+    var workload: String? = nil
 }
 
 struct RepoReport: Codable {
@@ -72,14 +79,16 @@ enum RepoBench {
             metrics.append(try await measure("log_all", runs: runs) {
                 _ = try await backend.log(["HEAD"], paths: [], skip: 0, limit: 10_000)
             })
-            metrics.append(try await measure("diff_20", runs: runs) {
+            var diffs = try await measure("diff_20", runs: runs) {
                 for c in recent {
                     var files: [FileDiff] = []
                     for try await f in backend.diff(from: c.parents.first, to: c.oid, options: options) { files.append(f) }
                     _ = DisplayRowBuilder(layout: .unified).rows(for: files)
                     _ = DisplayRowBuilder(layout: .split).rows(for: files)
                 }
-            })
+            }
+            diffs.workload = fingerprint(recent.map(\.oid.hex))
+            metrics.append(diffs)
             if worktree {
                 metrics.append(try await measure("worktree", runs: runs) {
                     for try await _ in backend.worktreeDiff(staged: false, options: options) {}
@@ -91,7 +100,8 @@ enum RepoBench {
             for m in metrics {
                 func f(_ x: Double, _ digits: Int = 2) -> String { String(format: "%.\(digits)f", x) }
                 print("REPO-BENCH \(name) \(m.metric) median_ms=\(f(m.medianMs)) p95_ms=\(f(m.p95Ms)) "
-                    + "cv=\(f(m.cv, 3)) runs=\(m.runs) dropped=\(m.dropped)\(m.unstable ? " UNSTABLE" : "")")
+                    + "cv=\(f(m.cv, 3)) runs=\(m.runs) dropped=\(m.dropped)\(m.unstable ? " UNSTABLE" : "")"
+                    + (m.workload.map { " workload=\($0)" } ?? ""))
             }
             if let jsonPath {
                 let encoder = JSONEncoder()
@@ -145,6 +155,18 @@ enum RepoBench {
         let cv = mean > 0 ? variance.squareRoot() / mean : 0
         return RepoMetric(metric: metric, medianMs: median, p95Ms: p95, cv: cv, runs: times.count,
                           dropped: dropped, unstable: false)
+    }
+
+    /// FNV-1a 64-bit hash of `ids` in order, as 16 hex digits: stable across runs and machines,
+    /// and enough to tell two commit lists apart.
+    static func fingerprint(_ ids: [String]) -> String {
+        var hash: UInt64 = 0xcbf2_9ce4_8422_2325
+        for byte in ids.joined(separator: "\n").utf8 {
+            hash ^= UInt64(byte)
+            hash = hash &* 0x0000_0100_0000_01b3
+        }
+        let hex = String(hash, radix: 16)
+        return String(repeating: "0", count: 16 - hex.count) + hex
     }
 
     /// Runs on a hot Mac are dropped (design plan §8 "环境要求"); Linux has no such state.

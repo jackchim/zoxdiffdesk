@@ -96,6 +96,14 @@ Found by the first M2-07 benchmark run and decided by Claude, 2026-12-17.
   the main line by date instead of being kept together. Neither matters to the list as it is
   today; the lane graph (§6, simplified in 1.0) is not built yet. When it is, it either copes with
   date order or asks for `--topo-order` only where `git commit-graph verify` shows it is cheap.
+- **Benchmarks after the change.** The first page fell from about 6.9 s to 31-38 ms on Linux
+  and from 0.86 s to 17-21 ms on Swift. `diff_20` on Linux rose from about 0.4 s to 1.1 s
+  because it now reads a different set of commits: the 20 newest by date rather than by
+  topology, which in the Linux history are probably mostly merges, each diffed against its
+  first parent. That is the same work the app now does for the first commits a user sees, so
+  it is a new baseline, not a regression. `zdd-bench repo` now stores a fingerprint of the
+  commits `diff_20` read, and `ci/bench-gate.py` compares a metric only with runs that read
+  the same commits.
 - **Contract.** `GitBackend.log` keeps its signature, so C1 is unchanged; the order was never
   part of the contract. The arguments now come from `CLIGitBackend.logArguments`, and
   `BackendTests.logPagesStreamInDefaultOrder` checks that no ordering option comes back and that

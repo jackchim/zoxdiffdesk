@@ -12,6 +12,10 @@ On GitHub's shared Macs timings swing by 50% from one run to the next, so the ni
 there flags at 10% and fails only at 2x (the same rule the other CI timing checks follow).
 On the benchmark Mac, once there is one, run with `--fail 1.10 --same-host`: the design
 plan's "退化超过 10% 时构建失败". Metrics marked unstable (CV above 5% twice) are never failed.
+
+A metric that carries a `workload` fingerprint (the commits it read) is compared only with
+earlier runs of the same workload. When the commits change, for example because the commit
+list's order changed, tonight's run starts a new baseline instead of reading as a regression.
 """
 import argparse
 import datetime as dt
@@ -61,11 +65,12 @@ def main():
                    if h["name"] == r["name"] and since <= when(h) < when(r)
                    and (not a.same_host or h.get("host") == r.get("host"))]
         for m in r["metrics"]:
-            past = [x["median_ms"] for h in earlier for x in h["metrics"]
-                    if x["metric"] == m["metric"] and x["runs"] > 0]
+            same_metric = [x for h in earlier for x in h["metrics"]
+                           if x["metric"] == m["metric"] and x["runs"] > 0]
+            past = [x["median_ms"] for x in same_metric if x.get("workload") == m.get("workload")]
             base = statistics.median(past) if past else None
             ratio = m["median_ms"] / base if base else None
-            state = "no history"
+            state = "new workload, no history" if same_metric and not past else "no history"
             if ratio is not None:
                 state = "ok"
                 if ratio > a.warn:
