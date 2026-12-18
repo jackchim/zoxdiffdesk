@@ -152,3 +152,28 @@ Decided by Claude, 2026-12-18. Acceptance (WBS): "快捷键页与入门指南完
 - **Rejected.** An Apple Help Book: it needs its own bundle format, indexing and a signed
   build to test, for two short pages. A web page: the app would have to open a link, and the
   docs would drift from the build the user has.
+
+## M3-20 licences, SBOM and acknowledgements
+Decided by Claude, 2026-12-18. Acceptance (WBS): "CI 产出 SBOM，致谢页列出全部依赖及许可证".
+
+- **What ships.** Three SwiftPM packages (GRDB.swift, MIT; SwiftTreeSitter, BSD-3-Clause;
+  tree-sitter, MIT) and seven tree-sitter grammars vendored in `Packages/Highlight/Grammars`
+  (all MIT). GRDB uses the SQLite that comes with macOS, so no SQLite code ships. The
+  highlight queries come from the grammar packages and fall under their licences.
+- **SBOM.** `ci/sbom.py` writes an SPDX 2.3 JSON file from `Package.resolved` and the grammar
+  table, with each component's exact version, source, purl and licence. The Linux CI job runs
+  it after the build and uploads `sbom.spdx.json` as an artifact. SPDX was chosen over
+  CycloneDX because it is the format Apple's and GitHub's tooling read; either would meet
+  the criterion.
+- **Acknowledgements page.** Help > Acknowledgements lists every component with its licence
+  name, website and full licence text (MIT and BSD require the text to ship with the app).
+  The list is `Resources/Acknowledgements.json` in AppFeature, written by
+  `ci/sbom.py --update` from the real checkouts and committed, so the reviewer sees licence
+  changes in the diff.
+- **What fails CI.** A shipped component missing from the page, an acknowledged one no longer
+  shipped, a licence text that differs from the checked-out one (for example a dependency
+  update that changed it), a licence the script can't identify, or one outside the accepted
+  permissive set (MIT, BSD-2/3-Clause, Apache-2.0, ISC, Zlib). A copyleft dependency would
+  stop the build until the owner decides.
+- **Not done here.** The app's own licence (the repository has none) and whether the release
+  notes repeat the list are the owner's call, with the release (M3-11).

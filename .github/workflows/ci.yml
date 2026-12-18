@@ -52,6 +52,14 @@ jobs:
       - name: Resolved dependency versions
         if: always()
         run: cat Package.resolved || true
+      # M3-20: SBOM of everything shipped in the app; fails if the in-app acknowledgements miss
+      # a component or its licence text changed.
+      - name: SBOM and acknowledgements
+        run: python3 ci/sbom.py --out build/sbom.spdx.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbom
+          path: build/sbom.spdx.json
       - name: Locate failing suite
         if: failure()
         run: ci/test-by-suite.sh

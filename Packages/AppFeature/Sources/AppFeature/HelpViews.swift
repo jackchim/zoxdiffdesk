@@ -5,6 +5,7 @@ import SwiftUI
 public enum HelpPage: String, Identifiable, Sendable {
     case gettingStarted
     case shortcuts
+    case acknowledgements
 
     public var id: String { rawValue }
 }
@@ -87,11 +88,10 @@ struct HelpSheet: View {
             switch page {
             case .shortcuts: ShortcutsPage(sections: ShortcutGuide.sections(model))
             case .gettingStarted: GettingStartedPage()
+            case .acknowledgements: AcknowledgementsPage(items: Acknowledgement.all)
             }
             HStack {
-                Text(page == .shortcuts
-                     ? L("Single-letter keys work while the diff or the commit list has the focus, not while you type.")
-                     : L("Press ⌘/ at any time to see every shortcut."))
+                Text(footer)
                     .font(.callout).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer()
@@ -100,7 +100,15 @@ struct HelpSheet: View {
         }
         .padding()
         .frame(width: 560, height: 560)
-        .accessibilityIdentifier(page == .shortcuts ? "shortcutsPage" : "gettingStartedPage")
+        .accessibilityIdentifier(page.rawValue + "Page")
+    }
+
+    private var footer: String {
+        switch page {
+        case .shortcuts: L("Single-letter keys work while the diff or the commit list has the focus, not while you type.")
+        case .gettingStarted: L("Press ⌘/ at any time to see every shortcut.")
+        case .acknowledgements: L("ZoxDiffDesk is built with these open-source components. Thank you to their authors.")
+        }
     }
 }
 
@@ -173,6 +181,50 @@ private struct GettingStartedPage: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+/// One third-party component shipped in the app, with the licence text it ships with (M3-20).
+/// `ci/sbom.py` writes Resources/Acknowledgements.json and fails CI when it misses a component.
+struct Acknowledgement: Decodable, Identifiable, Equatable {
+    let name: String
+    let url: String
+    let license: String
+    let text: String
+
+    var id: String { name }
+
+    /// Every acknowledged component, from the bundled list; empty if the list can't be read.
+    static var all: [Acknowledgement] {
+        guard let url = stringsBundle().url(forResource: "Acknowledgements", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let list = try? JSONDecoder().decode([Acknowledgement].self, from: data) else { return [] }
+        return list
+    }
+}
+
+private struct AcknowledgementsPage: View {
+    let items: [Acknowledgement]
+
+    var body: some View {
+        Text(L("Acknowledgements")).font(.title2.bold())
+        List(items) { item in
+            DisclosureGroup {
+                Text(item.text)
+                    .font(.system(.caption, design: .monospaced))
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            } label: {
+                HStack {
+                    Text(item.name).font(.headline)
+                    Text(item.license).foregroundStyle(.secondary)
+                    Spacer()
+                    if let link = URL(string: item.url) {
+                        Link(L("Website"), destination: link).font(.callout)
+                    }
+                }
+            }
         }
     }
 }

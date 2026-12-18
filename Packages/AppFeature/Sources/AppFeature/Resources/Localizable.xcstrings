@@ -256,6 +256,23 @@
         }
       }
     },
+    "Acknowledgements" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acknowledgements"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "致谢"
+          }
+        }
+      }
+    },
     "All Statuses" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5662,6 +5679,23 @@
         }
       }
     },
+    "Website" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Website"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "网站"
+          }
+        }
+      }
+    },
     "When off, long lines scroll sideways in unified view and are cut at the edge in split view." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5777,6 +5811,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你没有读取 %@ 的权限。"
+          }
+        }
+      }
+    },
+    "ZoxDiffDesk is built with these open-source components. Thank you to their authors." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZoxDiffDesk is built with these open-source components. Thank you to their authors."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZoxDiffDesk 使用了以下开源组件，感谢它们的作者。"
           }
         }
       }

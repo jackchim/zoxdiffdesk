@@ -76,6 +76,7 @@ public struct AppCommands: Commands {
             Button(L("Getting Started")) { model.helpPage = .gettingStarted }
             Button(L("Keyboard Shortcuts")) { model.helpPage = .shortcuts }
                 .keyboardShortcut("/")
+            Button(L("Acknowledgements")) { model.helpPage = .acknowledgements }
             Divider()
             Button(L("Generate Diagnostic Report…")) { Task { await model.showDiagnosticReport() } }
         }

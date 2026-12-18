@@ -33,3 +33,14 @@ struct HelpTests {
         #expect(model.helpPage?.id == "shortcuts")
     }
 }
+
+/// M3-20: the acknowledgements page has every bundled component with its licence text.
+struct AcknowledgementTests {
+    @Test func bundledListIsComplete() {
+        let all = Acknowledgement.all
+        #expect(all.count >= 10)
+        #expect(all.first { $0.name == "GRDB.swift" }?.license == "MIT")
+        #expect(all.contains { $0.name == "SwiftTreeSitter" && $0.license == "BSD-3-Clause" })
+        #expect(all.allSatisfy { $0.text.contains("Copyright") })
+    }
+}

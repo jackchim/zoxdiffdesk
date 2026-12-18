@@ -7,6 +7,13 @@
 - `ci/check-privacy.py` — the privacy manifest (`App/Resources/PrivacyInfo.xcprivacy`) declares
   exactly the required-reason APIs the shipped code calls (M3-12). Calling a new one, such as
   `systemUptime` or a disk-space key, means adding its category and an approved reason there.
+- `ci/sbom.py` — after `swift build`, writes the SPDX SBOM and checks that the in-app
+  acknowledgements (`Packages/AppFeature/Sources/AppFeature/Resources/Acknowledgements.json`)
+  list every SwiftPM package and vendored grammar with its licence text (M3-20). After a
+  dependency or grammar change, run `ci/sbom.py --update` and review the diff. Adding a
+  third-party component needs the owner's approval first.
+- `ci/check-strings.sh` — every `L()` string is in the module's String Catalog with an English
+  and a Chinese translation (M3-08).
 - `ci/build-app.sh` — generates `ZoxDiffDesk.xcodeproj` with XcodeGen and builds the app unsigned.
 - `ci/ui-test.sh` — the XCUITest keyboard review flow (M2-19) against the repository
   `ci/ui-fixture.sh` makes; `.github/workflows/ui.yml` runs it on each push and nightly. Keep
