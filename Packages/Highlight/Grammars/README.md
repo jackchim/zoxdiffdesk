@@ -37,5 +37,9 @@ The YAML scanner includes `yaml/src/schema.core.c` (the default YAML 1.2 core sc
 file is excluded from compilation in `Package.swift`. CMake is not published on npm; its sources
 come from the PyPI source distribution.
 
+One local change: `verilog/src/parser.c` and `cmake/src/scanner.c` include `tree_sitter/*.h`
+with angle brackets upstream, which SwiftPM's clang can't resolve; they are switched to quotes,
+as every other grammar has them. Redo this after updating either grammar.
+
 To update one: replace its `src` files with the new release's, update this table, run the
 Highlight tests and `ci/sbom.py --update`, and review the diff.
