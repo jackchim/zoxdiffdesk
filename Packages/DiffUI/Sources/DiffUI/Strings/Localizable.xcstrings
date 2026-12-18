@@ -426,6 +426,91 @@
         }
       }
     },
+    "Git LFS object" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Git LFS object"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Git LFS 对象"
+          }
+        }
+      }
+    },
+    "Git LFS object added: %@ · sha256 %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Git LFS object added: %@ · sha256 %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增 Git LFS 对象：%@ · sha256 %@"
+          }
+        }
+      }
+    },
+    "Git LFS object removed: %@ · sha256 %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Git LFS object removed: %@ · sha256 %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除 Git LFS 对象：%@ · sha256 %@"
+          }
+        }
+      }
+    },
+    "Git LFS object, unchanged: %@ · sha256 %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Git LFS object, unchanged: %@ · sha256 %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Git LFS 对象未变：%@ · sha256 %@"
+          }
+        }
+      }
+    },
+    "Git LFS object: %@ → %@ · sha256 %@ → %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Git LFS object: %@ → %@ · sha256 %@ → %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Git LFS 对象：%@ → %@ · sha256 %@ → %@"
+          }
+        }
+      }
+    },
     "Large diff (%d lines) not shown" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -681,6 +766,125 @@
         }
       }
     },
+    "Show pointer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show pointer"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示指针文本"
+          }
+        }
+      }
+    },
+    "Show text" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show text"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示原文"
+          }
+        }
+      }
+    },
+    "Submodule" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Submodule"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "子模块"
+          }
+        }
+      }
+    },
+    "Submodule added at %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Submodule added at %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增子模块，位于 %@"
+          }
+        }
+      }
+    },
+    "Submodule at %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Submodule at %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "子模块位于 %@"
+          }
+        }
+      }
+    },
+    "Submodule removed, was at %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Submodule removed, was at %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除子模块，原位于 %@"
+          }
+        }
+      }
+    },
+    "Submodule: %@ → %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Submodule: %@ → %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "子模块：%@ → %@"
+          }
+        }
+      }
+    },
     "Text encoding for this file" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -783,6 +987,40 @@
         }
       }
     },
+    "and %d more" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "and %d more"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "另有 %d 个"
+          }
+        }
+      }
+    },
+    "and more" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "and more"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还有更多"
+          }
+        }
+      }
+    },
     "blank line" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -817,6 +1055,108 @@
         }
       }
     },
+    "has uncommitted changes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "has uncommitted changes"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有未提交的改动"
+          }
+        }
+      }
+    },
+    "its checkout does not have these commits" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "its checkout does not have these commits"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本地检出中没有这些提交"
+          }
+        }
+      }
+    },
+    "new commits: %d" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "new commits: %d"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新提交：%d 个"
+          }
+        }
+      }
+    },
+    "new commits: %d, removed: %d" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "new commits: %d, removed: %d"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新提交 %d 个，移除 %d 个"
+          }
+        }
+      }
+    },
+    "new commits: more than %d" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "new commits: more than %d"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新提交：超过 %d 个"
+          }
+        }
+      }
+    },
+    "not checked out, so its commits are not listed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "not checked out, so its commits are not listed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未检出，无法列出其中的提交"
+          }
+        }
+      }
+    },
     "renamed to" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -830,6 +1170,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重命名为"
+          }
+        }
+      }
+    },
+    "rewound, commits removed: %d" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "rewound, commits removed: %d"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已回退，移除提交 %d 个"
+          }
+        }
+      }
+    },
+    "rewound, commits removed: more than %d" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "rewound, commits removed: more than %d"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已回退，移除的提交超过 %d 个"
           }
         }
       }

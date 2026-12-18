@@ -73,6 +73,12 @@
 
 `DisplayRowBuilder` 负责生成；切换统一/并排视图只重建行数组，不重新调用 git。
 
+**1.1 新增（2026-12-18，按"只增"规则，评审见 `docs/1.1-plan.md`）**：`Placeholder` 加两个原因。
+`lfsPointer(old:new:)`：Git LFS 指针文件显示为"Git LFS 对象：1.2 MB → 1.5 MB · sha256 1a2b3c4d → 5e6f7a8b
+［显示指针文本］"；`submodule(SubmoduleChange)`：子模块显示为"子模块：1a2b3c4d → 5e6f7a8b · 新提交 3 个
+［显示原文］"，下面每个提交一行（"+ 提交标题"，回退为"− 提交标题"）。`DisplayRowBuilder` 加可选参数
+`submoduleLogs`、`pointerText`，默认值不改变已有行为；文件上有评论时仍显示原文行。
+
 **高亮区间格式**：`LineDecorations` 每行两组区间，`syntax`（语法高亮，`HighlightSpan` = 区间 + `TokenKind`）和
 `emphasis`（行内增删强调）。区间是**相对该行文本的 UTF-8 字节偏移**。M2-13 按"只增可选字段"的规则加了 `found`（diff 内查找的命中）
 和 `currentFound`（⌘G 当前停在的命中），偏移规则相同，默认为空。

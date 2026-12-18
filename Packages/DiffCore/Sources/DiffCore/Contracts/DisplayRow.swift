@@ -35,6 +35,12 @@ public enum Placeholder: Hashable, Sendable {
     case collapsed
     /// Collapsed because it is marked viewed.
     case viewed
+    /// A Git LFS pointer file on every side it has (1.1-01): shown as the object's size and id.
+    /// Rendering: "Git LFS object · 1.2 MB → 1.5 MB · sha256 1a2b3c4d → 5e6f7a8b [Show pointer]".
+    case lfsPointer(old: LFSPointer?, new: LFSPointer?)
+    /// A submodule's recorded commit changed (1.1-02). Rendering: "Submodule · 1a2b3c4 → 5e6f7a8
+    /// · 3 new commits", then one line per commit, "+ subject" or "− subject" for a rewind.
+    case submodule(SubmoduleChange)
 }
 
 /// Which side of a diff a line number belongs to.
@@ -147,21 +153,40 @@ public struct DisplayRowBuilder: Sendable {
     public var forceShow: Set<Int>
     /// Thread rows to insert, keyed by anchor, in display order.
     public var threads: [ThreadAnchor: [ThreadID]]
+    /// Submodule histories read so far, by file index (1.1-02); a gitlink without one shows its
+    /// two commits only.
+    public var submoduleLogs: [Int: SubmoduleLog]
+    /// Files whose LFS pointer or gitlink is shown as its text lines instead of a summary.
+    public var pointerText: Set<Int>
 
     public init(layout: Layout = .unified, collapsed: Set<Int> = [], viewed: Set<Int> = [],
                 maxLinesPerFile: Int = 20_000, forceShow: Set<Int> = [],
-                threads: [ThreadAnchor: [ThreadID]] = [:]) {
+                threads: [ThreadAnchor: [ThreadID]] = [:], submoduleLogs: [Int: SubmoduleLog] = [:],
+                pointerText: Set<Int> = []) {
         self.layout = layout; self.collapsed = collapsed; self.viewed = viewed
         self.maxLinesPerFile = maxLinesPerFile; self.forceShow = forceShow; self.threads = threads
+        self.submoduleLogs = submoduleLogs; self.pointerText = pointerText
     }
 
     public func rows(for files: [FileDiff]) -> [DisplayRow] {
         var out: [DisplayRow] = []
         out.reserveCapacity(files.reduce(0) { $0 + 2 + $1.hunks.reduce(0) { $0 + 2 + $1.lines.count } })
+        // A pointer or gitlink with comments on its lines keeps its lines, so the comments show.
+        let commented = Set(threads.keys.map(\.file))
         for (f, file) in files.enumerated() {
             out.append(.fileHeader(file: f))
             if collapsed.contains(f) { out.append(.placeholder(file: f, reason: .collapsed)); continue }
             if viewed.contains(f) { out.append(.placeholder(file: f, reason: .viewed)); continue }
+            // LFS pointers and gitlinks show a summary unless their text was asked for (1.1-01, 1.1-02).
+            if !pointerText.contains(f), !commented.contains(f) {
+                if var change = file.submoduleChange {
+                    change.log = submoduleLogs[f]
+                    out.append(.placeholder(file: f, reason: .submodule(change))); continue
+                }
+                if let p = file.lfsPointers {
+                    out.append(.placeholder(file: f, reason: .lfsPointer(old: p.old, new: p.new))); continue
+                }
+            }
             if file.isBinary { out.append(.placeholder(file: f, reason: .binary)); continue }
             if file.hunks.isEmpty { out.append(.placeholder(file: f, reason: .noContentChange)); continue }
             let lineCount = file.lineCount

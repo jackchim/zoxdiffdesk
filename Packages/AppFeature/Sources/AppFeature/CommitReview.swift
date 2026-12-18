@@ -104,6 +104,10 @@ public final class CommitReview: DiffTableSource {
     @ObservationIgnored private var collapsed: Set<Int> = []
     @ObservationIgnored private var peeked: Set<Int> = []
     @ObservationIgnored private var forceShow: Set<Int> = []
+    /// LFS pointers and gitlinks the user asked to see as text (1.1-01, 1.1-02).
+    @ObservationIgnored private var pointerText: Set<Int> = []
+    /// Submodule histories read for this diff's gitlinks (1.1-02).
+    @ObservationIgnored private var submoduleLogs: [Int: SubmoduleLog] = [:]
     /// Lock files and `linguist-generated` files, folded when the commit opens (M2-06).
     @ObservationIgnored private var generated: Set<Int> = []
     @ObservationIgnored private var topRow = 0
@@ -214,6 +218,7 @@ public final class CommitReview: DiffTableSource {
             tree = FileTree(files: files, filter: filter)
             await revealThreadLines()
             rebuild()
+            await readSubmoduleLogs()
         } catch {
             let p = ProblemGuide.problem(for: error, url: repo.url)
             problem = p
@@ -221,6 +226,27 @@ public final class CommitReview: DiffTableSource {
         }
         loading = false
         startDecorating()
+    }
+
+    /// Reads the history between the two commits of each changed submodule (1.1-02) and shows
+    /// it in the summary row. A submodule that cannot be read keeps its two-commit summary.
+    private func readSubmoduleLogs() async {
+        let logs = await Self.submoduleLogs(for: files, backend: repo.backend)
+        guard !logs.isEmpty else { return }
+        submoduleLogs = logs
+        rebuild()
+    }
+
+    /// The submodule history for each gitlink in `files` whose commit moved, by file index.
+    nonisolated static func submoduleLogs(for files: [FileDiff], backend: any GitBackend) async -> [Int: SubmoduleLog] {
+        guard let sub = backend as? any SubmoduleGitBackend else { return [:] }
+        var out: [Int: SubmoduleLog] = [:]
+        for (i, file) in files.enumerated() {
+            guard let change = file.submoduleChange, let old = change.old, let new = change.new, old != new,
+                  let path = file.raw?.newPath else { continue }
+            if let log = try? await sub.submoduleLog(path: path, from: old, to: new, limit: 50) { out[i] = log }
+        }
+        return out
     }
 
     /// The diff path by path, in batches; a batch that fails is read one path at a time.
@@ -425,7 +451,8 @@ public final class CommitReview: DiffTableSource {
         // of §6.2 (lines or bytes) is decided here.
         let shown = Set(files.indices.filter { !isHeldBack($0) })
         rows = DisplayRowBuilder(layout: layout, collapsed: collapsed, viewed: viewedSet, maxLinesPerFile: 0,
-                                 forceShow: shown, threads: anchorMap()).rows(for: files)
+                                 forceShow: shown, threads: anchorMap(), submoduleLogs: submoduleLogs,
+                                 pointerText: pointerText).rows(for: files)
         version += 1
     }
 
@@ -499,6 +526,7 @@ public final class CommitReview: DiffTableSource {
         case .showLarge(let f): await showLarge(f)
         case .comment(let f, let side, let lines): startDraft(file: f, side: side, lines: lines)
         case .setEncoding(let f, let id): await setEncoding(id, file: f)
+        case .showPointerText(let f): pointerText.insert(f); rebuild()
         }
     }
 

@@ -17,6 +17,8 @@ public enum DiffAction: Hashable, Sendable {
     case comment(file: Int, side: DiffSide, lines: ClosedRange<Int>)
     /// Pick a text encoding for one file; nil goes back to automatic detection (M1-27).
     case setEncoding(file: Int, id: String?)
+    /// Show an LFS pointer's or a gitlink's text lines instead of its summary (1.1-01, 1.1-02).
+    case showPointerText(file: Int)
 }
 
 /// What a file header shows.

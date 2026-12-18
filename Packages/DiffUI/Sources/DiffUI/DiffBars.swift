@@ -167,6 +167,12 @@ struct PlaceholderBar: View {
             case .viewed:
                 Text(L("Viewed, collapsed"))
                 Button(L("Show")) { perform(.peek(file: file)) }
+            case .lfsPointer(let old, let new):
+                LFSSummary(old: old, new: new)
+                Button(L("Show pointer")) { perform(.showPointerText(file: file)) }
+            case .submodule(let change):
+                SubmoduleSummary(change: change)
+                Button(L("Show text")) { perform(.showPointerText(file: file)) }
             }
             Spacer()
         }
@@ -175,5 +181,114 @@ struct PlaceholderBar: View {
         .padding(.horizontal, 14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .background(Color(nsColor: palette.background.nsColor))
+    }
+}
+
+extension PlaceholderBar {
+    /// Commits a submodule summary lists before "and N more" (1.1-02).
+    static let submoduleCommitLimit = 10
+
+    /// Row height for a placeholder: one line, plus one per listed submodule commit.
+    static func height(_ reason: Placeholder) -> CGFloat {
+        guard case .submodule(let change) = reason, case .commits(let added, let removed, let truncated)? = change.log
+        else { return 40 }
+        let listed = min(added.count + removed.count, submoduleCommitLimit)
+        let more = truncated || added.count + removed.count > submoduleCommitLimit ? 1 : 0
+        return 40 + CGFloat(listed + more) * 17
+    }
+}
+
+/// Short form of an object name for summaries.
+func shortID(_ hex: String) -> String { String(hex.prefix(8)) }
+
+/// "Git LFS object · 1.2 MB → 1.5 MB · sha256 1a2b3c4d → 5e6f7a8b" (1.1-01).
+struct LFSSummary: View {
+    var old: LFSPointer?
+    var new: LFSPointer?
+
+    private func size(_ p: LFSPointer) -> String { ByteCountFormatter.string(fromByteCount: p.size, countStyle: .file) }
+
+    var body: some View {
+        Label {
+            switch (old, new) {
+            case let (o?, n?) where o.oid == n.oid:
+                Text(L("Git LFS object, unchanged: %@ · sha256 %@", size(n), shortID(n.oid)))
+            case let (o?, n?):
+                Text(L("Git LFS object: %@ → %@ · sha256 %@ → %@", size(o), size(n), shortID(o.oid), shortID(n.oid)))
+            case let (nil, n?):
+                Text(L("Git LFS object added: %@ · sha256 %@", size(n), shortID(n.oid)))
+            case let (o?, nil):
+                Text(L("Git LFS object removed: %@ · sha256 %@", size(o), shortID(o.oid)))
+            case (nil, nil):
+                Text(L("Git LFS object"))
+            }
+        } icon: {
+            Image(systemName: "externaldrive")
+        }
+        .textSelection(.enabled)
+    }
+}
+
+/// "Submodule · 1a2b3c4d → 5e6f7a8b · 3 new commits", then the commits (1.1-02).
+struct SubmoduleSummary: View {
+    var change: SubmoduleChange
+
+    private var headline: String {
+        switch (change.old, change.new) {
+        case let (o?, n?) where o == n: L("Submodule at %@", shortID(n.hex))
+        case let (o?, n?): L("Submodule: %@ → %@", shortID(o.hex), shortID(n.hex))
+        case let (nil, n?): L("Submodule added at %@", shortID(n.hex))
+        case let (o?, nil): L("Submodule removed, was at %@", shortID(o.hex))
+        case (nil, nil): L("Submodule")
+        }
+    }
+
+    private var detail: String? {
+        switch change.log {
+        case .commits(let added, let removed, let truncated)?:
+            if removed.isEmpty { return truncated ? L("new commits: more than %d", added.count) : L("new commits: %d", added.count) }
+            if added.isEmpty { return truncated ? L("rewound, commits removed: more than %d", removed.count) : L("rewound, commits removed: %d", removed.count) }
+            return L("new commits: %d, removed: %d", added.count, removed.count)
+        case .notCheckedOut?: return L("not checked out, so its commits are not listed")
+        case .missingCommits?: return L("its checkout does not have these commits")
+        case nil: return nil
+        }
+    }
+
+    private var listed: [(sign: String, commit: SubmoduleCommit)] {
+        guard case .commits(let added, let removed, _)? = change.log else { return [] }
+        return Array((added.map { ("+", $0) } + removed.map { ("−", $0) }).prefix(PlaceholderBar.submoduleCommitLimit))
+    }
+
+    private var more: Int? {
+        guard case .commits(let added, let removed, let truncated)? = change.log else { return nil }
+        let total = added.count + removed.count
+        if total > PlaceholderBar.submoduleCommitLimit { return total - PlaceholderBar.submoduleCommitLimit }
+        return truncated ? 0 : nil
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Label {
+                HStack(spacing: 6) {
+                    Text(headline)
+                    if let detail { Text("· " + detail) }
+                    if change.dirty { Text("· " + L("has uncommitted changes")) }
+                }
+            } icon: {
+                Image(systemName: "shippingbox")
+            }
+            ForEach(Array(listed.enumerated()), id: \.offset) { _, item in
+                Text(verbatim: "\(item.sign) \(shortID(item.commit.oid.hex))  \(item.commit.subject)")
+                    .font(.system(size: 11, design: .monospaced))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
+            if let more {
+                Text(more > 0 ? L("and %d more", more) : L("and more"))
+                    .font(.system(size: 11))
+            }
+        }
+        .textSelection(.enabled)
     }
 }

@@ -77,6 +77,12 @@ public final class WorkingTreeReview: DiffTableSource {
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var collapsed: Set<Int> = []
     @ObservationIgnored private var forceShow: Set<Int> = []
+    /// LFS pointers and gitlinks the user asked to see as text (1.1-01, 1.1-02).
+    @ObservationIgnored private var pointerText: Set<Int> = []
+    /// Submodule histories read for the shown files' gitlinks (1.1-02).
+    @ObservationIgnored private var submoduleLogs: [Int: SubmoduleLog] = [:]
+    /// Bumped each time the selection's files are shown, so a late submodule read is dropped.
+    @ObservationIgnored private var selectionToken = 0
     @ObservationIgnored private var emphasis: [Int: [Int: [Int: [Range<Int>]]]] = [:]
     @ObservationIgnored private var decoVersions: [Int: Int] = [:]
     @ObservationIgnored private var encodings: [Int: DetectedEncoding] = [:]
@@ -196,7 +202,7 @@ public final class WorkingTreeReview: DiffTableSource {
     private func showSelection() {
         let e = entry(selection)
         files = e?.diffs ?? []
-        collapsed = []; forceShow = []; emphasis = [:]; newSides = [:]
+        collapsed = []; forceShow = []; emphasis = [:]; newSides = [:]; pointerText = []; submoduleLogs = [:]
         encodings = [:]
         for i in files.indices {
             encodings[i] = detectEncoding(i)
@@ -205,12 +211,22 @@ public final class WorkingTreeReview: DiffTableSource {
         }
         decorationsTick += 1
         rebuild()
+        selectionToken += 1
+        let token = selectionToken, shownFiles = files, backend = repo.backend
+        guard shownFiles.contains(where: { $0.submoduleChange != nil }) else { return }
+        Task {
+            let logs = await CommitReview.submoduleLogs(for: shownFiles, backend: backend)
+            guard token == selectionToken, !logs.isEmpty else { return }
+            submoduleLogs = logs
+            rebuild()
+        }
     }
 
     private func rebuild() {
         let shown = Set(files.indices.filter { !DiffDefaults.isLarge(files[$0]) || forceShow.contains($0) })
         rows = DisplayRowBuilder(layout: layout, collapsed: collapsed, viewed: [], maxLinesPerFile: 0,
-                                 forceShow: shown, threads: [:]).rows(for: files)
+                                 forceShow: shown, threads: [:], submoduleLogs: submoduleLogs,
+                                 pointerText: pointerText).rows(for: files)
         version += 1
     }
 
@@ -314,6 +330,9 @@ public final class WorkingTreeReview: DiffTableSource {
             encodings[f] = detectEncoding(f)
             decoVersions[f, default: 0] += 1
             decorationsTick += 1
+            rebuild()
+        case .showPointerText(let f):
+            pointerText.insert(f)
             rebuild()
         case .toggleViewed, .comment:
             break

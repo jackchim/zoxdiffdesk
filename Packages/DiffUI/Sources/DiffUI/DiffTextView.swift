@@ -281,7 +281,7 @@ public struct DiffTableView: NSViewRepresentable {
             switch rows[row] {
             case .fileHeader: return Self.fileHeaderHeight
             case .expander: return 28
-            case .placeholder: return 40
+            case .placeholder(_, let reason): return PlaceholderBar.height(reason)
             case .hunkHeader: return line + 6
             case .unified(let r):
                 guard metrics.wrapLines else { return line }
