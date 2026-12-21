@@ -16,6 +16,8 @@
 "%d/%d viewed" = "%d/%d viewed";
 "%ld of %ld" = "%ld of %ld";
 "%ld repositories, %ld comments" = "%ld repositories, %ld comments";
+"1 comment" = "1 comment";
+"1 file" = "1 file";
 "A diagnostic report can help find the cause. It stays on this Mac until you send it yourself." = "A diagnostic report can help find the cause. It stays on this Mac until you send it yourself.";
 "A different repository" = "A different repository";
 "A merge can be compared with its first parent, or with all parents at once to see how conflicts were resolved" = "A merge can be compared with its first parent, or with all parents at once to see how conflicts were resolved";
@@ -383,6 +385,7 @@
 "Website" = "Website";
 "When off, long lines scroll sideways in unified view and are cut at the edge in split view." = "When off, long lines scroll sideways in unified view and are cut at the edge in split view.";
 "When the app quits unexpectedly, it offers to make a diagnostic report the next time it opens. The report stays on this Mac until you send it yourself. Nothing is sent automatically." = "When the app quits unexpectedly, it offers to make a diagnostic report the next time it opens. The report stays on this Mac until you send it yourself. Nothing is sent automatically.";
+"Width of the file list" = "Width of the file list";
 "Word wrap" = "Word wrap";
 "Working Tree" = "Working Tree";
 "Write" = "Write";

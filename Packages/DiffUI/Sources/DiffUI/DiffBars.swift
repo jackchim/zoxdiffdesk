@@ -126,7 +126,7 @@ struct ExpanderBar: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: "ellipsis").foregroundStyle(.secondary).accessibilityHidden(true)
-            Text(L("%d hidden lines", gap.count)).foregroundStyle(.secondary)
+            Text(gap.count == 1 ? L("1 hidden line") : L("%d hidden lines", gap.count)).foregroundStyle(.secondary)
             if gap.count > ContextExpansion.step {
                 if gap.beforeHunk > 0 {
                     button(L("Show 20 below"), "arrow.down", .down)

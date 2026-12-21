@@ -42,16 +42,14 @@ struct WorkingTreeView: View {
                 ContentUnavailableView(L("No uncommitted changes"), systemImage: "checkmark.circle",
                                        description: Text(L("The working tree and the index match HEAD.")))
             } else {
-                HSplitView {
+                SidePane(key: PreferenceKey.workingTreeListWidth, limits: .workingTree) {
                     WorkingTreeList(review: review)
-                        .frame(minWidth: 200, idealWidth: 280, maxWidth: 480)
+                } main: {
                     if review.files.isEmpty {
                         ContentUnavailableView(L("No file selected"), systemImage: "doc")
-                            .frame(minWidth: 400)
                     } else {
                         DiffTableView(source: review, version: review.version, decorationsVersion: review.decorationsTick,
                                       metrics: metrics)
-                            .frame(minWidth: 400)
                     }
                 }
             }

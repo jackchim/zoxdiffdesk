@@ -273,6 +273,40 @@
         }
       }
     },
+    "1 comment" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 comment"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 条评论"
+          }
+        }
+      }
+    },
+    "1 file" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 file"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 个文件"
+          }
+        }
+      }
+    },
     "A diagnostic report can help find the cause. It stays on this Mac until you send it yourself." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6508,6 +6542,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "应用意外退出后，下次打开时会提议生成诊断包。诊断包留在这台 Mac 上，由你自己决定是否发送。不会自动发送任何内容。"
+          }
+        }
+      }
+    },
+    "Width of the file list" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Width of the file list"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文件列表宽度"
           }
         }
       }

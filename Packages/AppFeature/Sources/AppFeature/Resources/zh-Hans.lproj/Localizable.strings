@@ -16,6 +16,8 @@
 "%d/%d viewed" = "已查看 %d/%d";
 "%ld of %ld" = "第 %ld 个，共 %ld 个";
 "%ld repositories, %ld comments" = "%ld 个仓库 · %ld 条评论";
+"1 comment" = "1 条评论";
+"1 file" = "1 个文件";
 "A diagnostic report can help find the cause. It stays on this Mac until you send it yourself." = "诊断包有助于查明原因。它留在这台 Mac 上，由你自己决定是否发送。";
 "A different repository" = "这是另一个仓库";
 "A merge can be compared with its first parent, or with all parents at once to see how conflicts were resolved" = "合并提交可以只和第一个父提交比较，也可以同时和所有父提交比较，看清冲突是怎样解决的";
@@ -383,6 +385,7 @@
 "Website" = "网站";
 "When off, long lines scroll sideways in unified view and are cut at the edge in split view." = "关闭时，统一视图中的长行横向滚动，并排视图中的长行在栏边截断。";
 "When the app quits unexpectedly, it offers to make a diagnostic report the next time it opens. The report stays on this Mac until you send it yourself. Nothing is sent automatically." = "应用意外退出后，下次打开时会提议生成诊断包。诊断包留在这台 Mac 上，由你自己决定是否发送。不会自动发送任何内容。";
+"Width of the file list" = "文件列表宽度";
 "Word wrap" = "自动换行";
 "Working Tree" = "工作区";
 "Write" = "编辑";

@@ -35,8 +35,24 @@ mkdir -p "$work/data"
 # ScreenshotUITests keeps each theme and layout's review data apart (M3-07).
 for d in light-unified light-split dark-unified dark-split; do mkdir -p "$work/data/screenshots-$d"; done
 sh ci/ui-fixture.sh "$work/repo"
+# One commit whose parents are missing, for the commit list's shortest case.
+git clone -q --depth 1 "file://$work/repo" "$work/shallow"
+# The app under test keeps its preferences where the user's own copy does. Start from none, so
+# a saved layout or window size can't change a test, and put the user's back at the end.
+domain=dev.zoxdiffdesk.app
+prefs="$work/preferences.plist"
+if defaults read "$domain" >/dev/null 2>&1; then
+  defaults export "$domain" "$prefs"
+  defaults delete "$domain"
+fi
+restore_preferences() {
+  defaults delete "$domain" >/dev/null 2>&1 || true
+  if [ -f "$prefs" ]; then defaults import "$domain" "$prefs"; fi
+}
+trap restore_preferences EXIT
 result="build/reports/ui-$(date +%s).xcresult"
 export TEST_RUNNER_ZDD_FIXTURE="$work/repo" TEST_RUNNER_ZDD_DATA="$work/data" \
+       TEST_RUNNER_ZDD_SHALLOW_FIXTURE="$work/shallow" \
        TEST_RUNNER_ZDD_SCREENSHOTS="$PWD/build/screenshots"
 
 if [ "$mode" = run ]; then

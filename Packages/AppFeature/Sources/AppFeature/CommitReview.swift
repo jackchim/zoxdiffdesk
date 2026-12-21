@@ -88,6 +88,11 @@ public final class CommitReview: DiffTableSource {
     public private(set) var threads: [ThreadRecord] = []
     public private(set) var comments: [ThreadID: [CommentRecord]] = [:]
     public var drafts: [ThreadID: Draft] = [:]
+    /// A comment editor the user can open.
+    enum CommentEditorID: Hashable { case draft(ThreadID), edit(Int64) }
+    /// The editor just opened, until it has the keyboard. Cleared then, so that redrawing its
+    /// row never takes the keyboard from somewhere else.
+    private(set) var keyboardRequest: CommentEditorID?
     /// Reply text being typed under each thread (kept here so redrawn rows keep it).
     public var replies: [ThreadID: String] = [:]
     /// Comments being edited, with their new text.
@@ -754,11 +759,20 @@ public final class CommitReview: DiffTableSource {
 
     func startDraft(file f: Int, side: DiffSide, lines: ClosedRange<Int>) {
         // One draft per line: a second click on the same line keeps the first.
-        if drafts.values.contains(where: { $0.file == f && $0.side == side && $0.lines == lines }) { return }
+        if let open = drafts.first(where: { $0.value.file == f && $0.value.side == side && $0.value.lines == lines }) {
+            keyboardRequest = .draft(open.key)
+            return
+        }
         let id = nextDraft
         nextDraft -= 1
         drafts[id] = Draft(file: f, side: side, lines: lines)
+        keyboardRequest = .draft(id)
         rebuild()
+    }
+
+    /// The editor has the keyboard now.
+    func keyboardTaken(by editor: CommentEditorID) {
+        if keyboardRequest == editor { keyboardRequest = nil }
     }
 
     public func cancelDraft(_ id: ThreadID) {
@@ -900,6 +914,7 @@ public final class CommitReview: DiffTableSource {
     public func setEditing(_ comment: CommentRecord, _ on: Bool) {
         guard let id = comment.id else { return }
         edits[id] = on ? comment.bodyMd : nil
+        if on { keyboardRequest = .edit(id) }
         touch(comment.threadId)
     }
 

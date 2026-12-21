@@ -109,6 +109,8 @@ public struct DiffTableView: NSViewRepresentable {
         var appearance = PaletteAppearance.light
         var lastWidth: CGFloat = 0
         var lastTop = -1
+        /// How far the diff is scrolled sideways.
+        var lastLeft: CGFloat = 0
         /// The first line of a shift-click range.
         var anchor: (file: Int, side: DiffSide, line: Int)?
 
@@ -213,8 +215,10 @@ public struct DiffTableView: NSViewRepresentable {
                 let estimate = 2 * geometry.numberWidth + geometry.signWidth + CGFloat(min(longest, 2000) + 4) * geometry.charWidth
                 width = max(visible, estimate)
             }
-            column.width = width
+            // The minimum first: AppKit keeps `width` at or above it, so a narrower width set
+            // before it would stay at the old one and the right edge would be cut off.
             column.minWidth = width
+            column.width = width
             lastWidth = visible
         }
 
@@ -233,8 +237,22 @@ public struct DiffTableView: NSViewRepresentable {
             scroll.reflectScrolledClipView(scroll.contentView)
         }
 
+        /// Keeps the SwiftUI rows in the visible part of a table wider than the window. They are
+        /// placed in the next layout pass, not here: AppKit moves the floating file header after
+        /// it reports the scroll, so its position is still the old one now.
+        func placeViewportRows() {
+            table?.enumerateAvailableRowViews { row, _ in
+                for case let v as ViewportRowView in row.subviews { v.needsLayout = true }
+            }
+        }
+
         @objc func boundsChanged(_ n: Notification) {
             guard let table else { return }
+            let left = table.visibleRect.minX
+            if left != lastLeft {
+                lastLeft = left
+                placeViewportRows()
+            }
             // The first row below the floating file header is the one being read.
             let top = table.row(at: NSPoint(x: 0, y: table.visibleRect.minY + Self.fileHeaderHeight + 1))
             if top != lastTop, top >= 0 {
@@ -248,6 +266,7 @@ public struct DiffTableView: NSViewRepresentable {
             let w = scroll.contentView.bounds.width
             guard abs(w - lastWidth) > 0.5 else { return }
             updateWidth()
+            placeViewportRows()
             if metrics.wrapLines {
                 // Wrapped lines break at the new width: every line row may change height.
                 cache.removeAll()
@@ -411,11 +430,12 @@ public struct DiffTableView: NSViewRepresentable {
         }
 
         private func host(_ table: NSTableView, _ id: String, _ view: AnyView) -> NSView {
-            if let h = table.makeView(withIdentifier: .init(id), owner: nil) as? NSHostingView<AnyView> {
+            if let h = table.makeView(withIdentifier: .init(id), owner: nil) as? ViewportRowView {
                 h.rootView = view
+                h.needsLayout = true
                 return h
             }
-            let h = NSHostingView(rootView: view)
+            let h = ViewportRowView(rootView: view, clip: scroll?.contentView)
             h.identifier = .init(id)
             return h
         }

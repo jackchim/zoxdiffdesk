@@ -1,6 +1,7 @@
 .build/
 build/
 *.xcodeproj/
+App/Resources/Info.plist
 xcuserdata/
 DerivedData/
 .swiftpm/

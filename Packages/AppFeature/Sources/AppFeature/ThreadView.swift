@@ -37,6 +37,9 @@ struct CommentEditor: View {
     @Binding var text: String
     @State private var preview = false
     var placeholder: String
+    /// Set while this editor should take the keyboard (`CommitReview.keyboardRequest`).
+    var wantsKeyboard = false
+    var keyboardTaken: @MainActor () -> Void = {}
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -55,6 +58,8 @@ struct CommentEditor: View {
                     TextEditor(text: $text)
                         .font(.body)
                         .scrollContentBackground(.hidden)
+                        .takesKeyboard(.textView, request: wantsKeyboard ? 1 : nil, taken: keyboardTaken)
+                        .accessibilityIdentifier("commentEditor")
                     if text.isEmpty {
                         Text(placeholder).foregroundStyle(.tertiary).padding(.leading, 5).allowsHitTesting(false)
                     }
@@ -77,7 +82,8 @@ struct DraftView: View {
         let text = Binding(get: { review.drafts[id]?.text ?? "" }, set: { review.drafts[id]?.text = $0 })
         VStack(alignment: .leading, spacing: 6) {
             Text(review.draftLabel(draft)).font(.caption).foregroundStyle(.secondary)
-            CommentEditor(text: text, placeholder: L("Leave a comment (Markdown)"))
+            CommentEditor(text: text, placeholder: L("Leave a comment (Markdown)"),
+                          wantsKeyboard: review.keyboardRequest == .draft(id)) { review.keyboardTaken(by: .draft(id)) }
             HStack {
                 if review.canSuggest(draft) {
                     Button(L("Suggest Change")) { Task { await review.insertSuggestion(id) } }
@@ -118,7 +124,7 @@ struct SavedThreadView: View {
                 }
                 Text(review.anchorLabel(path: thread.path, side: thread.side, lines: min(thread.lineStart, thread.lineEnd)...max(thread.lineStart, thread.lineEnd)))
                     .font(.caption).foregroundStyle(.secondary)
-                Text(L("%d comments", comments.count)).font(.caption).foregroundStyle(.tertiary)
+                Text(comments.count == 1 ? L("1 comment") : L("%d comments", comments.count)).font(.caption).foregroundStyle(.tertiary)
                 Spacer()
                 Button(thread.resolved ? L("Reopen") : L("Resolve")) {
                     Task { await review.setResolved(!thread.resolved, thread: id) }
@@ -168,7 +174,9 @@ struct CommentRow: View {
             }
             if let cid = comment.id, review.edits[cid] != nil {
                 let text = Binding(get: { review.edits[cid] ?? "" }, set: { review.edits[cid] = $0 })
-                CommentEditor(text: text, placeholder: "")
+                CommentEditor(text: text, placeholder: "", wantsKeyboard: review.keyboardRequest == .edit(cid)) {
+                    review.keyboardTaken(by: .edit(cid))
+                }
                 HStack {
                     Spacer()
                     Button(L("Cancel")) { review.setEditing(comment, false) }

@@ -27,10 +27,10 @@ public struct RootView: View {
     public var body: some View {
         NavigationSplitView {
             SidebarView(model: model)
-                .navigationSplitViewColumnWidth(min: 180, ideal: 220, max: 320)
+                .navigationSplitViewColumnWidth(min: 180, ideal: WindowLayout.sidebarWidth, max: 320)
         } content: {
             CommitListView(model: model)
-                .navigationSplitViewColumnWidth(min: 260, ideal: 340, max: 520)
+                .navigationSplitViewColumnWidth(min: 260, ideal: WindowLayout.commitListWidth, max: 520)
         } detail: {
             DetailView(model: model)
         }
@@ -535,6 +535,8 @@ struct CommitListView: View {
     @State private var revisionText = ""
     @State private var pathText = ""
     @FocusState private var revisionFocused: Bool
+    /// Raised to give the keyboard to the commit list.
+    @State private var listRequest: Int?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -556,6 +558,7 @@ struct CommitListView: View {
                     Button(L("Getting Started")) { model.helpPage = .gettingStarted }
                         .buttonStyle(.link)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 commitList
                 if !model.searchText.isEmpty || model.statusFilter != nil {
@@ -563,6 +566,12 @@ struct CommitListView: View {
                 }
             }
         }
+        // Without this the window starts with the keyboard in the range field, where J and K are
+        // typed instead of moving through the commits.
+        .onChange(of: model.repository?.identity, initial: true) { _, id in
+            if id != nil { listRequest = (listRequest ?? 0) + 1 }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .zddFocusCommitList)) { _ in listRequest = (listRequest ?? 0) + 1 }
         .onChange(of: model.revision) { _, r in revisionText = r == "HEAD" ? "" : r }
         .onChange(of: model.pathFilter) { _, p in pathText = p }
         .onReceive(NotificationCenter.default.publisher(for: .zddFocusRevision)) { _ in moveKeyboard(to: $revisionFocused) }
@@ -585,7 +594,9 @@ extension CommitListView {
             }
         }
         .listStyle(.inset)
+        .measuresRowsAgain(when: [model.visibleCommits.count, model.shallowBoundary.count])
         .accessibilityIdentifier("commitList")
+        .takesKeyboard(.list, request: listRequest)
         .overlay { emptyList }
     }
 
@@ -666,6 +677,7 @@ struct PathToken: View {
 struct CommitSearchField: View {
     @Bindable var model: RepositoryModel
     @FocusState private var focused: Bool
+    @State private var request: Int?
 
     var body: some View {
         HStack(spacing: 4) {
@@ -673,7 +685,12 @@ struct CommitSearchField: View {
             TextField(L("Search commits, authors and hashes"), text: $model.searchText)
                 .textFieldStyle(.plain)
                 .focused($focused)
-                .onExitCommand { model.searchText = ""; focused = false }
+                .takesKeyboard(.textField, request: request)
+                .accessibilityIdentifier("searchField")
+                .onExitCommand {
+                    model.searchText = ""
+                    NotificationCenter.default.post(name: .zddFocusCommitList, object: nil)
+                }
             if model.searchText.isEmpty {
                 Text(verbatim: "⌥⌘F").font(.caption).foregroundStyle(.tertiary)
             } else {
@@ -692,7 +709,7 @@ struct CommitSearchField: View {
             .strokeBorder(focused ? Color.accentColor.opacity(0.6) : Color(nsColor: .separatorColor), lineWidth: focused ? 2 : 1))
         .disabled(model.repository == nil)
         .help(L("Search commit messages, authors and hashes (⌥⌘F)"))
-        .onReceive(NotificationCenter.default.publisher(for: .zddFocusSearch)) { _ in moveKeyboard(to: $focused) }
+        .onReceive(NotificationCenter.default.publisher(for: .zddFocusSearch)) { _ in request = (request ?? 0) + 1 }
     }
 }
 
@@ -701,6 +718,8 @@ extension Notification.Name {
     static let zddFocusRevision = Notification.Name("zddFocusRevision")
     /// ⌥⌘F: focus the commit search field.
     static let zddFocusSearch = Notification.Name("zddFocusSearch")
+    /// Esc in the search field: back to the commit list, so J and K work again.
+    static let zddFocusCommitList = Notification.Name("zddFocusCommitList")
 }
 
 struct CommitRow: View {

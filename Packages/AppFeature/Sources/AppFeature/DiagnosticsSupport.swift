@@ -46,6 +46,7 @@ extension RepositoryModel {
         SettingsKey.gitPath, SettingsKey.diffAlgorithm, SettingsKey.renameThreshold,
         SettingsKey.showWhitespaceChanges, SettingsKey.autoStatus, SettingsKey.checkForUpdates,
         SettingsKey.sendCrashReports, SettingsKey.crashReportsAsked, SettingsKey.version, PreferenceKey.layout, PreferenceKey.showFileTree,
+        PreferenceKey.fileTreeWidth, PreferenceKey.workingTreeListWidth,
         PreferenceKey.fontSize, PreferenceKey.fontFamily, PreferenceKey.wrapLines,
     ]
 

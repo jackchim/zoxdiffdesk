@@ -137,6 +137,23 @@
         }
       }
     },
+    "1 hidden line" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 hidden line"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隐藏了 1 行"
+          }
+        }
+      }
+    },
     "Add Comment" : {
       "extractionState" : "manual",
       "localizations" : {

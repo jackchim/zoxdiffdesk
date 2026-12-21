@@ -62,14 +62,11 @@ struct DetailView: View {
                         FindBar(review: review)
                         Divider()
                     }
-                    HSplitView {
-                        if model.showFileTree {
-                            FileTreeView(review: review)
-                                .frame(minWidth: 180, idealWidth: 260, maxWidth: 480)
-                        }
+                    SidePane(key: PreferenceKey.fileTreeWidth, limits: .fileTree, shown: model.showFileTree) {
+                        FileTreeView(review: review)
+                    } main: {
                         DiffTableView(source: review, version: review.version, decorationsVersion: review.decorationsTick,
                                       scrollRequest: review.scrollRequest, metrics: metrics)
-                            .frame(minWidth: 400)
                     }
                     .sheet(item: Binding(get: { review.imageComparison }, set: { review.imageComparison = $0 })) { c in
                         ImageCompareView(comparison: c) { review.imageComparison = nil }
@@ -245,7 +242,7 @@ struct FileTreeView: View {
                 .textFieldStyle(.roundedBorder)
                 .padding(8)
             HStack {
-                Text(L("%d files", review.tree.fileCount))
+                Text(review.tree.fileCount == 1 ? L("1 file") : L("%d files", review.tree.fileCount))
                 Spacer()
                 Text("+\(review.tree.additions)").foregroundStyle(.green)
                 Text("−\(review.tree.deletions)").foregroundStyle(.red)

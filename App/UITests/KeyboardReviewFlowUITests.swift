@@ -1,3 +1,4 @@
+import Carbon
 import XCTest
 
 /// M2-19: the whole keyboard review of one commit, driven through the real app.
@@ -13,6 +14,7 @@ final class KeyboardReviewFlowUITests: XCTestCase {
             throw XCTSkip("Run through ci/ui-test.sh, which makes the fixture repository.")
         }
         continueAfterFailure = false
+        useEnglishKeyboard()
         let app = XCUIApplication()
         let ui = AppDriver(app: app)
         app.launchArguments = [
@@ -59,8 +61,12 @@ final class KeyboardReviewFlowUITests: XCTestCase {
         app.typeKey("p", modifierFlags: [.command, .shift])
         let palette = ui.element("paletteField")
         XCTAssertTrue(palette.waitForExistence(timeout: 10), "the command palette did not open")
-        palette.typeText("Split View")
-        palette.typeKey(.return, modifierFlags: [])
+        // Keys go to the app, as a user's do, not to an element: that also fails when the field
+        // has no keyboard, and on a Mac with several input sources XCUITest takes the system's
+        // input source bubble beside a field for a dialog in its way.
+        app.typeText("Split View")
+        ui.expect("paletteField", "Split View")
+        app.typeKey(.return, modifierFlags: [])
         ui.expect("layoutPicker", "Split")
         XCTAssertTrue(ui.waitGone(palette), "the command palette did not close after running a command")
 
@@ -68,9 +74,9 @@ final class KeyboardReviewFlowUITests: XCTestCase {
         app.typeKey("f", modifierFlags: .command)
         let find = ui.element("findField")
         XCTAssertTrue(find.waitForExistence(timeout: 10), "the find bar did not open")
-        find.typeText("zebra")
+        app.typeText("zebra")
         ui.expect("findSummary", "1 of 2")
-        find.typeKey(.escape, modifierFlags: [])
+        app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(ui.waitGone(find), "Esc did not close the find bar")
         app.typeKey("k", modifierFlags: [])
         ui.expect("commitSubject", "Add a changelog")
@@ -117,9 +123,20 @@ final class KeyboardReviewFlowUITests: XCTestCase {
 
 }
 
+extension XCTestCase {
+    /// Types with an English layout until the test ends, then goes back to the user's input
+    /// source: with a Chinese one selected, "jn" typed into a field comes out as "机呢".
+    @MainActor
+    func useEnglishKeyboard() {
+        let users = TISCopyCurrentKeyboardInputSource().takeRetainedValue()
+        TISSelectInputSource(TISCopyCurrentASCIICapableKeyboardInputSource().takeRetainedValue())
+        addTeardownBlock { @MainActor in _ = TISSelectInputSource(users) }
+    }
+}
+
 /// Finds elements by accessibility identifier and waits for what they show.
 @MainActor
-private struct AppDriver {
+struct AppDriver {
     let app: XCUIApplication
 
     func element(_ id: String) -> XCUIElement {

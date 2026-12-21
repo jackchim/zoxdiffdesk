@@ -31,6 +31,7 @@ that version and are part of the owner's real-Mac pass (with M3-13 and M3-15).
 | R10 | First launch on a clean account: Gatekeeper, the repository trust prompt, the data folder. | Mac (with M3-15; needs the signed build) |
 | R11 | Liquid Glass on macOS 26: toolbar, sidebar and sheets look right and text stays readable. | Mac: compare with the R-26 screenshots |
 | R12 | Upgrade from the previous build keeps reviews and settings (database migrations). | CI: ReviewStore migration tests; Mac: with Sparkle (M3-02) |
+| R13 | The keyboard goes where it is needed: the commit list at launch, the search field with ⌥⌘F, a new comment's editor. The file tree keeps its width between commits, no column is cut off in the first window, and a one-commit list shows whole rows. | CI: `KeyboardFocusUITests`; found on macOS 27.2, which no CI leg runs yet |
 
 ## Owner's pass on a real Mac
 
