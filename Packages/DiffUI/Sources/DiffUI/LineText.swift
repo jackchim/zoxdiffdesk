@@ -89,6 +89,16 @@ enum LineColumns: Equatable {
 /// when the file is shown as UTF-8; a file shown in another encoding is drawn without them,
 /// because the byte ranges would not line up with the decoded characters.
 enum LineText {
+    /// `line` cut to `room` points with a trailing "…" in the line's own font and colour, or
+    /// `line` itself when it fits (visual spec: hunk headers never wrap).
+    static func fitting(_ line: CTLine, width: CGFloat, room: CGFloat) -> CTLine {
+        guard width > room, room > 0 else { return line }
+        let runs = CTLineGetGlyphRuns(line) as? [CTRun] ?? []
+        let attributes = runs.first.flatMap { CTRunGetAttributes($0) as? [NSAttributedString.Key: Any] } ?? [:]
+        let token = CTLineCreateWithAttributedString(NSAttributedString(string: "…", attributes: attributes))
+        return CTLineCreateTruncatedLine(line, Double(room), .end, token) ?? line
+    }
+
     /// The display string and, for each byte offset 0...count, its UTF-16 offset in it.
     struct Decoded {
         var string: String

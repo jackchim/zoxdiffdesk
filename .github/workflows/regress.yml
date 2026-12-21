@@ -1,0 +1,136 @@
+name: macOS regression
+
+# M3-14: the test suite and the keyboard review flow on every macOS release we support. The
+# checklist in docs/regression-checklist.md says what each leg covers and what is still checked
+# by hand. The macOS 26 runner image has no Xcode 16.4, so the app built with the shipping
+# toolchain on macOS 15 is carried over and its UI tests run there without rebuilding.
+on:
+  push:
+    branches: [main, "claude/**"]
+  workflow_dispatch:
+  schedule:
+    - cron: "53 12 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: regress-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos15:
+    name: R-15 · macOS 15 · Xcode 16.4 (shipping toolchain)
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      ZDD_WERROR: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - run: ci/select-xcode.sh 16.4
+      - run: sw_vers && swift --version && xcodebuild -version
+      - name: Build
+        run: swift build --build-tests
+      - name: Test
+        timeout-minutes: 20
+        env:
+          ZDD_TIMINGS: alone
+        run: ci/watchdog.sh 600 swift test --skip-build
+      - name: Timing tests, run alone
+        timeout-minutes: 20
+        run: |
+          swift test --skip-build --filter FirstScreenTests
+          swift test --skip-build --filter LargeFileTests
+          swift test --skip-build --filter testACommitInTheTerminalIsListedQuickly
+          swift test --skip-build --filter testHundredThousandCommitsFilterQuickly
+          swift test --skip-build --filter largeFileIsQuickEnough
+      - name: Locate failing suite
+        if: failure()
+        run: ci/test-by-suite.sh
+      - name: Build app (unsigned)
+        run: ci/build-app.sh
+      - name: Build the UI tests for the other legs
+        run: ci/ui-test.sh build build/ui-products.tgz
+      - name: Keyboard review flow and screenshots (XCUITest)
+        timeout-minutes: 30
+        run: ci/ui-test.sh run build/ui-products.tgz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ui-products-xcode-16.4
+          path: build/ui-products.tgz
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: regress-macos-15
+          path: |
+            build/screenshots/*.png
+            build/reports
+          if-no-files-found: ignore
+
+  macos26-shipping:
+    name: R-26 · macOS 26 · app built with Xcode 16.4
+    needs: macos15
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: ci/select-xcode.sh newest
+      - run: sw_vers && xcodebuild -version
+      - uses: actions/download-artifact@v4
+        with:
+          name: ui-products-xcode-16.4
+          path: build
+      - name: Keyboard review flow and screenshots (XCUITest)
+        timeout-minutes: 30
+        run: ci/ui-test.sh run build/ui-products.tgz
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: regress-macos-26-shipping
+          path: |
+            build/screenshots/*.png
+            build/reports
+          if-no-files-found: ignore
+
+  macos26-newest:
+    name: R-26n · macOS 26 · newest Xcode (early warning)
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      ZDD_WERROR: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - run: ci/select-xcode.sh newest
+      - run: sw_vers && swift --version && xcodebuild -version
+      - name: Build
+        run: swift build --build-tests
+      - name: Test
+        timeout-minutes: 20
+        env:
+          ZDD_TIMINGS: alone
+        run: ci/watchdog.sh 600 swift test --skip-build
+      - name: Timing tests, run alone
+        timeout-minutes: 20
+        run: |
+          swift test --skip-build --filter FirstScreenTests
+          swift test --skip-build --filter LargeFileTests
+          swift test --skip-build --filter testACommitInTheTerminalIsListedQuickly
+          swift test --skip-build --filter testHundredThousandCommitsFilterQuickly
+          swift test --skip-build --filter largeFileIsQuickEnough
+      - name: Locate failing suite
+        if: failure()
+        run: ci/test-by-suite.sh
+      - name: Build app (unsigned)
+        run: ci/build-app.sh
+      - name: Keyboard review flow and screenshots (XCUITest)
+        timeout-minutes: 30
+        run: ci/ui-test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: regress-macos-26-newest
+          path: |
+            build/screenshots/*.png
+            build/reports
+          if-no-files-found: ignore

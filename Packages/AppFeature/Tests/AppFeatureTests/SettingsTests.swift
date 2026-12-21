@@ -125,3 +125,16 @@ struct SettingsTests {
         #expect(AppSettings.exportTemplate(launch.env.defaults) == nil)
     }
 }
+
+/// M3-08: the tables generated from the String Catalog are in the bundle with both languages.
+struct StringCatalogTests {
+    @Test func bothLanguagesAreBuilt() {
+        let names = stringsBundle().localizations
+        #expect(names.contains { $0.caseInsensitiveCompare("zh-Hans") == .orderedSame })
+        // A Mac set to Simplified Chinese gets the Chinese table, whatever case SwiftPM used.
+        let chosen = Bundle.preferredLocalizations(from: names, forPreferences: ["zh-Hans-CN", "en"]).first
+        #expect(chosen?.lowercased() == "zh-hans")
+        #expect(localizedText("Cancel", in: "zh-Hans") == "取消")
+        #expect(localizedText("%d files", in: "zh-Hans").map { String(format: $0, 3) } == "3 个文件")
+    }
+}

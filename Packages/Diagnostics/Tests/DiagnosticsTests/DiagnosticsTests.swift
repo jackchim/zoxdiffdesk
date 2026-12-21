@@ -93,3 +93,49 @@ struct DiagnosticsTests {
         #expect(all.contains("gitExecutablePath = path#"))
     }
 }
+
+/// M3-10: memory-pressure events reach every registered cache.
+struct MemoryPressureTests {
+    final class Box: @unchecked Sendable {
+        private let lock = NSLock()
+        private var seen: [MemoryPressureLevel] = []
+        func add(_ l: MemoryPressureLevel) { lock.lock(); seen.append(l); lock.unlock() }
+        var levels: [MemoryPressureLevel] { lock.lock(); defer { lock.unlock() }; return seen }
+    }
+
+    @Test func simulatedEventsRunEveryHandler() {
+        let monitor = MemoryPressureMonitor()
+        let a = Box(), b = Box()
+        let ta = monitor.register("a") { a.add($0) }
+        let tb = monitor.register("b") { b.add($0) }
+        #expect(monitor.handlerNames == ["a", "b"])
+        monitor.simulate(.warning)
+        monitor.simulate(.critical)
+        #expect(a.levels == [.warning, .critical] && b.levels == [.warning, .critical])
+        #expect(monitor.handledEvents == [.warning, .critical])
+        tb.cancel()
+        monitor.simulate(.warning)
+        #expect(a.levels.count == 3 && b.levels.count == 2)
+        withExtendedLifetime(ta) {}
+    }
+
+    @Test func droppedTokenUnregisters() {
+        let monitor = MemoryPressureMonitor()
+        let box = Box()
+        do {
+            let token = monitor.register("short") { box.add($0) }
+            withExtendedLifetime(token) { monitor.simulate(.warning) }
+        }
+        monitor.simulate(.critical)
+        #expect(box.levels == [.warning])
+        #expect(monitor.handlerNames.isEmpty)
+    }
+
+    @Test func startingTwiceIsHarmless() {
+        let monitor = MemoryPressureMonitor()
+        monitor.start()
+        monitor.start()
+        monitor.simulate(.warning)
+        #expect(monitor.handledEvents == [.warning])
+    }
+}

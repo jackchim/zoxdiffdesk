@@ -56,6 +56,23 @@ public final class CommitReview: DiffTableSource {
     public var layout: DisplayRowBuilder.Layout { didSet { if layout != oldValue { rebuild() } } }
     /// File tree filter (substring or glob).
     public var filter = "" { didSet { tree = FileTree(files: files, filter: filter) } }
+    /// The merge's combined diff (1.1-03), made the first time it is shown.
+    public private(set) var combined: CombinedReview?
+    /// Show the combined diff of a merge in place of the diff against its first parent.
+    public var showCombined = false {
+        didSet {
+            guard showCombined, combined == nil, canShowCombined else { return }
+            let c = CombinedReview(commit: commit, repo: repo, options: options)
+            combined = c
+            c.start()
+        }
+    }
+    /// The image comparison sheet's contents (1.1-07), or nil when it is closed.
+    public var imageComparison: ImageComparison?
+    /// A single merge commit (not a range) whose combined diff can be read.
+    public var canShowCombined: Bool {
+        session == nil && CombinedReview.isAvailable(for: commit, backend: repo.backend)
+    }
     public private(set) var tree = FileTree(files: [])
     public private(set) var rows: [DisplayRow] = []
     /// Bumped whenever rows or files change.
@@ -71,6 +88,11 @@ public final class CommitReview: DiffTableSource {
     public private(set) var threads: [ThreadRecord] = []
     public private(set) var comments: [ThreadID: [CommentRecord]] = [:]
     public var drafts: [ThreadID: Draft] = [:]
+    /// A comment editor the user can open.
+    enum CommentEditorID: Hashable { case draft(ThreadID), edit(Int64) }
+    /// The editor just opened, until it has the keyboard. Cleared then, so that redrawing its
+    /// row never takes the keyboard from somewhere else.
+    private(set) var keyboardRequest: CommentEditorID?
     /// Reply text being typed under each thread (kept here so redrawn rows keep it).
     public var replies: [ThreadID: String] = [:]
     /// Comments being edited, with their new text.
@@ -90,7 +112,7 @@ public final class CommitReview: DiffTableSource {
     public private(set) var findIndex: Int?
     @ObservationIgnored private var foundByLine: [LineRef: [Range<Int>]] = [:]
 
-    private let repo: OpenedRepository
+    let repo: OpenedRepository
     private let store: ReviewStore?
     private let repoID: Int64?
     private let author: String
@@ -98,10 +120,16 @@ public final class CommitReview: DiffTableSource {
     private let options: DiffOptions
     /// Moves the review status by itself as the state chart says (setting "自动状态").
     private let autoStatus: Bool
+    /// Parsed diffs of commits seen recently (M3-10); nil reads git every time.
+    private let diffCache: ParsedDiffCache?
     private let statusChanged: @MainActor (ObjectID, ReviewStatus) -> Void
     @ObservationIgnored private var collapsed: Set<Int> = []
     @ObservationIgnored private var peeked: Set<Int> = []
     @ObservationIgnored private var forceShow: Set<Int> = []
+    /// LFS pointers and gitlinks the user asked to see as text (1.1-01, 1.1-02).
+    @ObservationIgnored private var pointerText: Set<Int> = []
+    /// Submodule histories read for this diff's gitlinks (1.1-02).
+    @ObservationIgnored private var submoduleLogs: [Int: SubmoduleLog] = [:]
     /// Lock files and `linguist-generated` files, folded when the commit opens (M2-06).
     @ObservationIgnored private var generated: Set<Int> = []
     @ObservationIgnored private var topRow = 0
@@ -129,9 +157,10 @@ public final class CommitReview: DiffTableSource {
     nonisolated static let highlighter = Highlighter()
 
     init(commit: Commit, repo: OpenedRepository, store: ReviewStore?, repoID: Int64?, layout: DisplayRowBuilder.Layout,
-         author: String, settings: AppSettings = AppSettings(),
+         author: String, settings: AppSettings = AppSettings(), diffCache: ParsedDiffCache? = nil,
          statusChanged: @escaping @MainActor (ObjectID, ReviewStatus) -> Void) {
         self.commit = commit
+        self.diffCache = diffCache
         options = settings.diffOptions; autoStatus = settings.autoStatus
         parent = commit.parents.first
         session = nil
@@ -142,8 +171,10 @@ public final class CommitReview: DiffTableSource {
     /// A range session (M2-03): the diff from `mergeBase` to `head`, which is what
     /// `git diff base...head` shows.
     init(session: ReviewSessionRecord, head: Commit, mergeBase: ObjectID?, repo: OpenedRepository, store: ReviewStore?,
-         repoID: Int64?, layout: DisplayRowBuilder.Layout, author: String, settings: AppSettings = AppSettings()) {
+         repoID: Int64?, layout: DisplayRowBuilder.Layout, author: String, settings: AppSettings = AppSettings(),
+         diffCache: ParsedDiffCache? = nil) {
         commit = head
+        self.diffCache = diffCache
         options = settings.diffOptions; autoStatus = settings.autoStatus
         parent = mergeBase
         self.session = session
@@ -170,11 +201,19 @@ public final class CommitReview: DiffTableSource {
         loading = true
         do {
             var out: [FileDiff] = []
-            diffCalls += 1
+            // A commit's diff never changes: a commit seen recently comes from the cache (M3-10).
+            let cacheKey = ParsedDiffCache.Key(repository: repo.identity, path: repo.url.path, parent: parent,
+                                               commit: commit.oid, options: options)
             // Large files arrive with only their hunk headers; "load diff" parses them (§6.2).
             do {
-                for try await f in repo.backend.diff(from: parent, to: commit.oid, options: options) {
-                    out.append(f)
+                if let cached = diffCache?.files(for: cacheKey) {
+                    out = cached
+                } else {
+                    diffCalls += 1
+                    for try await f in repo.backend.diff(from: parent, to: commit.oid, options: options) {
+                        out.append(f)
+                    }
+                    diffCache?.store(out, for: cacheKey)
                 }
             } catch let e as GitError where e.isObjectLevel {
                 // A missing or damaged object: read the files one by one so only its file fails.
@@ -201,6 +240,7 @@ public final class CommitReview: DiffTableSource {
             tree = FileTree(files: files, filter: filter)
             await revealThreadLines()
             rebuild()
+            await readSubmoduleLogs()
         } catch {
             let p = ProblemGuide.problem(for: error, url: repo.url)
             problem = p
@@ -208,6 +248,27 @@ public final class CommitReview: DiffTableSource {
         }
         loading = false
         startDecorating()
+    }
+
+    /// Reads the history between the two commits of each changed submodule (1.1-02) and shows
+    /// it in the summary row. A submodule that cannot be read keeps its two-commit summary.
+    private func readSubmoduleLogs() async {
+        let logs = await Self.submoduleLogs(for: files, backend: repo.backend)
+        guard !logs.isEmpty else { return }
+        submoduleLogs = logs
+        rebuild()
+    }
+
+    /// The submodule history for each gitlink in `files` whose commit moved, by file index.
+    nonisolated static func submoduleLogs(for files: [FileDiff], backend: any GitBackend) async -> [Int: SubmoduleLog] {
+        guard let sub = backend as? any SubmoduleGitBackend else { return [:] }
+        var out: [Int: SubmoduleLog] = [:]
+        for (i, file) in files.enumerated() {
+            guard let change = file.submoduleChange, let old = change.old, let new = change.new, old != new,
+                  let path = file.raw?.newPath else { continue }
+            if let log = try? await sub.submoduleLog(path: path, from: old, to: new, limit: 50) { out[i] = log }
+        }
+        return out
     }
 
     /// The diff path by path, in batches; a batch that fails is read one path at a time.
@@ -357,7 +418,7 @@ public final class CommitReview: DiffTableSource {
     }
 
     /// One line as text, in the file's encoding, without its line ending.
-    private func decodeLine(_ bytes: ArraySlice<UInt8>, file f: Int) -> String {
+    func decodeLine(_ bytes: ArraySlice<UInt8>, file f: Int) -> String {
         var b = bytes
         while let last = b.last, last == 0x0A || last == 0x0D { b = b.dropLast() }
         let enc = encoding(file: f).encoding
@@ -412,7 +473,8 @@ public final class CommitReview: DiffTableSource {
         // of §6.2 (lines or bytes) is decided here.
         let shown = Set(files.indices.filter { !isHeldBack($0) })
         rows = DisplayRowBuilder(layout: layout, collapsed: collapsed, viewed: viewedSet, maxLinesPerFile: 0,
-                                 forceShow: shown, threads: anchorMap()).rows(for: files)
+                                 forceShow: shown, threads: anchorMap(), submoduleLogs: submoduleLogs,
+                                 pointerText: pointerText).rows(for: files)
         version += 1
     }
 
@@ -456,7 +518,8 @@ public final class CommitReview: DiffTableSource {
                               modeChange: mode, viewed: isViewed(file),
                               collapsed: collapsed.contains(file) || (isViewed(file) && !peeked.contains(file)),
                               encodingName: name, encodingChoice: encodingChoices[path(file)],
-                              encodingUnknown: enc.isUnknown, isGenerated: generated.contains(file))
+                              encodingUnknown: enc.isUnknown, isGenerated: generated.contains(file),
+                              isImage: isImage(file: file))
     }
 
     public func threadView(_ id: ThreadID) -> AnyView {
@@ -486,6 +549,8 @@ public final class CommitReview: DiffTableSource {
         case .showLarge(let f): await showLarge(f)
         case .comment(let f, let side, let lines): startDraft(file: f, side: side, lines: lines)
         case .setEncoding(let f, let id): await setEncoding(id, file: f)
+        case .showPointerText(let f): pointerText.insert(f); rebuild()
+        case .compareImages(let f): await compareImages(file: f)
         }
     }
 
@@ -694,11 +759,20 @@ public final class CommitReview: DiffTableSource {
 
     func startDraft(file f: Int, side: DiffSide, lines: ClosedRange<Int>) {
         // One draft per line: a second click on the same line keeps the first.
-        if drafts.values.contains(where: { $0.file == f && $0.side == side && $0.lines == lines }) { return }
+        if let open = drafts.first(where: { $0.value.file == f && $0.value.side == side && $0.value.lines == lines }) {
+            keyboardRequest = .draft(open.key)
+            return
+        }
         let id = nextDraft
         nextDraft -= 1
         drafts[id] = Draft(file: f, side: side, lines: lines)
+        keyboardRequest = .draft(id)
         rebuild()
+    }
+
+    /// The editor has the keyboard now.
+    func keyboardTaken(by editor: CommentEditorID) {
+        if keyboardRequest == editor { keyboardRequest = nil }
     }
 
     public func cancelDraft(_ id: ThreadID) {
@@ -840,6 +914,7 @@ public final class CommitReview: DiffTableSource {
     public func setEditing(_ comment: CommentRecord, _ on: Bool) {
         guard let id = comment.id else { return }
         edits[id] = on ? comment.bodyMd : nil
+        if on { keyboardRequest = .edit(id) }
         touch(comment.threadId)
     }
 

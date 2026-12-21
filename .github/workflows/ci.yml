@@ -24,6 +24,7 @@ jobs:
       - run: ci/check-golden.sh
       - run: ci/check-design.sh
       - run: ci/check-strings.sh
+      - run: ci/check-privacy.py
 
   fuzz:
     name: Linux · fuzz DiffCore
@@ -51,6 +52,14 @@ jobs:
       - name: Resolved dependency versions
         if: always()
         run: cat Package.resolved || true
+      # M3-20: SBOM of everything shipped in the app; fails if the in-app acknowledgements miss
+      # a component or its licence text changed.
+      - name: SBOM and acknowledgements
+        run: python3 ci/sbom.py --out build/sbom.spdx.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbom
+          path: build/sbom.spdx.json
       - name: Locate failing suite
         if: failure()
         run: ci/test-by-suite.sh
@@ -89,6 +98,12 @@ jobs:
       - name: Commit from the terminal listed, run alone (US-10, M2-09)
         timeout-minutes: 10
         run: swift test --skip-build --filter testACommitInTheTerminalIsListedQuickly
+      - name: Filter 100 000 commits, run alone (M2-12)
+        timeout-minutes: 5
+        run: swift test --skip-build --filter testHundredThousandCommitsFilterQuickly
+      - name: Highlight a 5000-line file, run alone (M1-07)
+        timeout-minutes: 5
+        run: swift test --skip-build --filter largeFileIsQuickEnough
       - name: Locate failing suite
         if: failure()
         run: ci/test-by-suite.sh

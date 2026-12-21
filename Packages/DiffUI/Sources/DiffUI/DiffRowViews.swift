@@ -14,14 +14,16 @@ struct LineGeometry {
     /// Width of the "+"/"-" column (design plan §7.4: not colour alone).
     var signWidth: CGFloat
 
-    init(metrics: DiffMetrics, digits: Int) {
+    /// - Parameter signs: characters in the sign column; a combined diff shows one mark per
+    ///   parent there (1.1-03), so it needs more than one.
+    init(metrics: DiffMetrics, digits: Int, signs: Int = 1) {
         self.metrics = metrics
         font = metrics.font
         charWidth = ("0" as NSString).size(withAttributes: [.font: font]).width
         ascent = font.ascender
         descent = -font.descender
         numberWidth = CGFloat(max(digits, 3)) * charWidth + 2 * metrics.gutterPadding
-        signWidth = 2 * charWidth
+        signWidth = CGFloat(max(signs, 1) + 1) * charWidth
     }
 
     /// Baseline from the top of a row of `height`.
@@ -62,8 +64,53 @@ final class LineRowView: NSView {
     var findOutline: NSColor = .systemOrange
     /// Called with (side, line, shift held) when the gutter is clicked.
     var onGutterClick: ((DiffSide, Int, Bool) -> Void)?
+    /// What VoiceOver reads for this row (M3-06).
+    var accessibilityText = ""
 
     override var isFlipped: Bool { true }
+
+    // MARK: Accessibility (M3-06)
+
+    override func isAccessibilityElement() -> Bool { true }
+    override func accessibilityRole() -> NSAccessibility.Role? { .staticText }
+    override func accessibilityLabel() -> String? { accessibilityText }
+    override func accessibilityValue() -> Any? { nil }
+
+    /// The sides of this row that can take a comment, as (side, line).
+    private var commentTargets: [(side: DiffSide, line: Int)] {
+        switch content {
+        case .unified(let c): return c.anchor.map { [$0] } ?? []
+        case .split(let l, let r): return [l?.anchor, r?.anchor].compactMap { $0 }
+        case .text: return []
+        }
+    }
+
+    /// "Comment on this line" for each side that can take a comment, so VoiceOver and Full
+    /// Keyboard Access users reach what a gutter click does.
+    override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
+        let targets = commentTargets
+        guard !targets.isEmpty else { return nil }
+        if targets.count == 1 {
+            return [NSAccessibilityCustomAction(name: L("Comment on this line"), target: self,
+                                                selector: #selector(commentOnFirstSide))]
+        }
+        return [
+            NSAccessibilityCustomAction(name: L("Comment on old line %d", targets[0].line), target: self,
+                                        selector: #selector(commentOnFirstSide)),
+            NSAccessibilityCustomAction(name: L("Comment on new line %d", targets[1].line), target: self,
+                                        selector: #selector(commentOnSecondSide)),
+        ]
+    }
+
+    @objc private func commentOnFirstSide() -> Bool { commentOn(0) }
+    @objc private func commentOnSecondSide() -> Bool { commentOn(1) }
+
+    private func commentOn(_ i: Int) -> Bool {
+        let targets = commentTargets
+        guard i < targets.count else { return false }
+        onGutterClick?(targets[i].side, targets[i].line, false)
+        return true
+    }
     override var isOpaque: Bool { true }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -79,7 +126,9 @@ final class LineRowView: NSView {
             NSRect(x: half, y: 0, width: 1, height: bounds.height).fill()
         case .text(let t, let fill, let indent):
             fill.setFill(); bounds.fill()
-            drawLine(t.line, x: indent, ctx: ctx)
+            // Visual spec "Hunk header": one row high; long function context ends in "…".
+            let room = bounds.width - indent - geometry.metrics.gutterPadding
+            drawLine(LineText.fitting(t.line, width: t.width, room: room), x: indent, ctx: ctx)
         }
     }
 

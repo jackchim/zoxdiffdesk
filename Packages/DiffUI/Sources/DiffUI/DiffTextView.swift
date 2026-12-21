@@ -38,6 +38,8 @@ public struct DiffTableView: NSViewRepresentable {
         table.intercellSpacing = .zero
         table.style = .plain
         table.selectionHighlightStyle = .none
+        // Visual spec "File header": a file's header stays at the top while its file is on screen.
+        table.floatsGroupRows = true
         table.backgroundColor = .textBackgroundColor
         table.columnAutoresizingStyle = .lastColumnOnlyAutoresizingStyle
         table.dataSource = c
@@ -58,6 +60,9 @@ public struct DiffTableView: NSViewRepresentable {
         NSWorkspace.shared.notificationCenter.addObserver(
             c, selector: #selector(Coordinator.displayOptionsChanged(_:)),
             name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
+        // M3-10: memory pressure drops laid-out text; visible lines are laid out again as drawn.
+        NotificationCenter.default.addObserver(c, selector: #selector(Coordinator.purgeCaches(_:)),
+                                               name: DiffTableView.purgeCachesNotification, object: nil)
         table.onAppearanceChange = { [weak c] in c?.appearanceMayHaveChanged() }
         c.table = table
         c.scroll = scroll
@@ -78,6 +83,9 @@ public struct DiffTableView: NSViewRepresentable {
         NotificationCenter.default.removeObserver(coordinator)
         NSWorkspace.shared.notificationCenter.removeObserver(coordinator)
     }
+
+    /// Posted on the main thread when laid-out text should be dropped (memory pressure, M3-10).
+    public static let purgeCachesNotification = Notification.Name("zddPurgeDiffLayoutCaches")
 
     /// Keeps the table's state between SwiftUI updates.
     @MainActor
@@ -101,6 +109,8 @@ public struct DiffTableView: NSViewRepresentable {
         var appearance = PaletteAppearance.light
         var lastWidth: CGFloat = 0
         var lastTop = -1
+        /// How far the diff is scrolled sideways.
+        var lastLeft: CGFloat = 0
         /// The first line of a shift-click range.
         var anchor: (file: Int, side: DiffSide, line: Int)?
 
@@ -132,6 +142,21 @@ public struct DiffTableView: NSViewRepresentable {
             appearanceMayHaveChanged()
         }
 
+        @objc func purgeCaches(_ n: Notification) {
+            purgeLayoutCaches()
+        }
+
+        /// Drops laid-out text, wrap measurements and thread heights (memory pressure, M3-10).
+        /// Row heights do not change: each is measured again the same way when next asked for.
+        func purgeLayoutCaches() {
+            cache.removeAll()
+            lineColumns.removeAll()
+            threadHeights.removeAll()
+        }
+
+        /// Laid-out lines held now, for tests.
+        var cachedLineCount: Int { cache.values.reduce(0) { $0 + $1.count } }
+
         func update(source: any DiffTableSource, version: Int, decorationsVersion: Int, metrics: DiffMetrics, force: Bool) {
             self.source = source
             guard let table else { return }
@@ -144,7 +169,8 @@ public struct DiffTableView: NSViewRepresentable {
                 self.metrics = metrics
                 rows = source.diffRows
                 files = source.diffFiles
-                geometry = LineGeometry(metrics: metrics, digits: Self.digits(files))
+                geometry = LineGeometry(metrics: metrics, digits: Self.digits(files),
+                                          signs: files.reduce(1) { max($0, $1.combinedParents) })
                 cache.removeAll()
                 lineColumns.removeAll()
                 threadHeights.removeAll()
@@ -189,23 +215,46 @@ public struct DiffTableView: NSViewRepresentable {
                 let estimate = 2 * geometry.numberWidth + geometry.signWidth + CGFloat(min(longest, 2000) + 4) * geometry.charWidth
                 width = max(visible, estimate)
             }
-            column.width = width
+            // The minimum first: AppKit keeps `width` at or above it, so a narrower width set
+            // before it would stay at the old one and the right edge would be cut off.
             column.minWidth = width
+            column.width = width
             lastWidth = visible
         }
 
         // MARK: Scrolling
 
+        /// Height of a file header row, which floats at the top while its file is on screen.
+        static let fileHeaderHeight: CGFloat = 36
+
         func scroll(toRow row: Int) {
             guard let table, let scroll, row >= 0, row < rows.count else { return }
             let r = table.rect(ofRow: row)
-            scroll.contentView.scroll(to: NSPoint(x: 0, y: r.minY))
+            // Any other row goes just below its file's floating header, not under it.
+            var y = r.minY
+            if case .fileHeader = rows[row] {} else { y = max(0, y - Self.fileHeaderHeight) }
+            scroll.contentView.scroll(to: NSPoint(x: 0, y: y))
             scroll.reflectScrolledClipView(scroll.contentView)
+        }
+
+        /// Keeps the SwiftUI rows in the visible part of a table wider than the window. They are
+        /// placed in the next layout pass, not here: AppKit moves the floating file header after
+        /// it reports the scroll, so its position is still the old one now.
+        func placeViewportRows() {
+            table?.enumerateAvailableRowViews { row, _ in
+                for case let v as ViewportRowView in row.subviews { v.needsLayout = true }
+            }
         }
 
         @objc func boundsChanged(_ n: Notification) {
             guard let table else { return }
-            let top = table.row(at: NSPoint(x: 0, y: table.visibleRect.minY + 1))
+            let left = table.visibleRect.minX
+            if left != lastLeft {
+                lastLeft = left
+                placeViewportRows()
+            }
+            // The first row below the floating file header is the one being read.
+            let top = table.row(at: NSPoint(x: 0, y: table.visibleRect.minY + Self.fileHeaderHeight + 1))
             if top != lastTop, top >= 0 {
                 lastTop = top
                 source?.didScroll(topRow: top)
@@ -217,6 +266,7 @@ public struct DiffTableView: NSViewRepresentable {
             let w = scroll.contentView.bounds.width
             guard abs(w - lastWidth) > 0.5 else { return }
             updateWidth()
+            placeViewportRows()
             if metrics.wrapLines {
                 // Wrapped lines break at the new width: every line row may change height.
                 cache.removeAll()
@@ -240,12 +290,18 @@ public struct DiffTableView: NSViewRepresentable {
 
         public func numberOfRows(in tableView: NSTableView) -> Int { rows.count }
 
+        /// File headers are group rows, so they float at the top while their file is on screen.
+        public func tableView(_ tableView: NSTableView, isGroupRow row: Int) -> Bool {
+            guard row < rows.count, case .fileHeader = rows[row] else { return false }
+            return true
+        }
+
         public func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
             let line = metrics.rowHeight
             switch rows[row] {
-            case .fileHeader: return 36
+            case .fileHeader: return Self.fileHeaderHeight
             case .expander: return 28
-            case .placeholder: return 40
+            case .placeholder(_, let reason): return PlaceholderBar.height(reason)
             case .hunkHeader: return line + 6
             case .unified(let r):
                 guard metrics.wrapLines else { return line }
@@ -313,20 +369,43 @@ public struct DiffTableView: NSViewRepresentable {
                 let v = lineView(tableView)
                 let hunk = files[f].hunks[h]
                 let section = String(decoding: files[f].storage[hunk.sectionRange], as: UTF8.self)
-                let text = "@@ -\(hunk.oldStart),\(hunk.oldCount) +\(hunk.newStart),\(hunk.newCount) @@" + section
+                // A combined diff gives only the result's range; its parent ranges are not exact (1.1-03).
+                let text = files[f].combinedParents > 0
+                    ? "@@ +\(hunk.newStart),\(hunk.newCount) @@" + section
+                    : "@@ -\(hunk.oldStart),\(hunk.oldCount) +\(hunk.newStart),\(hunk.newCount) @@" + section
                 v.content = .text(LineText.plain(text, font: geometry.font, color: p.hunkHeaderText.nsColor),
                                   fill: p.hunkHeaderBackground.over(p.background).nsColor,
                                   indent: 2 * geometry.numberWidth + geometry.signWidth)
+                v.accessibilityText = DiffAccessibility.hunk(hunk, section: section)
                 return v
             case .unified(let r):
                 let v = lineView(tableView)
                 v.content = .unified(cell(r, side: nil))
+                v.accessibilityText = DiffAccessibility.unified(line(r), text: plainText(r), comments: threadsBelow(row))
                 return v
             case .split(_, let left, let right):
                 let v = lineView(tableView)
                 v.content = .split(left.map { cell($0, side: .old) }, right.map { cell($0, side: .new) })
+                v.accessibilityText = DiffAccessibility.split(old: left.map { (line($0), plainText($0)) },
+                                                              new: right.map { (line($0), plainText($0)) },
+                                                              comments: threadsBelow(row))
                 return v
             }
+        }
+
+        private func line(_ r: LineRef) -> DiffLine { files[r.file].hunks[r.hunk].lines[r.line] }
+
+        /// The line's text as VoiceOver reads it, in the file's encoding.
+        private func plainText(_ r: LineRef) -> String {
+            let enc = source?.encoding(file: r.file) ?? DetectedEncoding(encoding: .utf8, source: .utf8)
+            return LineText.decode(files[r.file].text(of: line(r)), encoding: enc, tabWidth: metrics.tabWidth).string
+        }
+
+        /// Comment threads shown right under `row`, which belong to its line.
+        private func threadsBelow(_ row: Int) -> Int {
+            var n = 0, i = row + 1
+            while i < rows.count, case .thread = rows[i] { n += 1; i += 1 }
+            return n
         }
 
         private func lineView(_ table: NSTableView) -> LineRowView {
@@ -351,11 +430,12 @@ public struct DiffTableView: NSViewRepresentable {
         }
 
         private func host(_ table: NSTableView, _ id: String, _ view: AnyView) -> NSView {
-            if let h = table.makeView(withIdentifier: .init(id), owner: nil) as? NSHostingView<AnyView> {
+            if let h = table.makeView(withIdentifier: .init(id), owner: nil) as? ViewportRowView {
                 h.rootView = view
+                h.needsLayout = true
                 return h
             }
-            let h = NSHostingView(rootView: view)
+            let h = ViewportRowView(rootView: view, clip: scroll?.contentView)
             h.identifier = .init(id)
             return h
         }
@@ -391,6 +471,9 @@ public struct DiffTableView: NSViewRepresentable {
             case .context:
                 break
             }
+            // A combined diff shows one mark per parent and takes no comments (1.1-03).
+            let combined = file.combinedParents > 0
+            if combined { sign = String(decoding: file.parentMarks(of: line), as: UTF8.self) }
             let old = line.oldNumber.map(String.init) ?? ""
             let new = line.newNumber.map(String.init) ?? ""
             let numbers: [String]
@@ -407,7 +490,7 @@ public struct DiffTableView: NSViewRepresentable {
                 target = line.newNumber.map { (side: DiffSide.new, line: $0) }
             }
             return LineCell(numbers: numbers, sign: sign, text: text, fill: fill, gutterFill: gutter, wordFill: word,
-                            numberColor: p.secondaryText.nsColor, signColor: signColor, anchor: target)
+                            numberColor: p.secondaryText.nsColor, signColor: signColor, anchor: combined ? nil : target)
         }
 
         // MARK: Comments

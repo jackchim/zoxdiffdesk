@@ -27,10 +27,10 @@ public struct RootView: View {
     public var body: some View {
         NavigationSplitView {
             SidebarView(model: model)
-                .navigationSplitViewColumnWidth(min: 180, ideal: 220, max: 320)
+                .navigationSplitViewColumnWidth(min: 180, ideal: WindowLayout.sidebarWidth, max: 320)
         } content: {
             CommitListView(model: model)
-                .navigationSplitViewColumnWidth(min: 260, ideal: 340, max: 520)
+                .navigationSplitViewColumnWidth(min: 260, ideal: WindowLayout.commitListWidth, max: 520)
         } detail: {
             DetailView(model: model)
         }
@@ -65,14 +65,28 @@ public struct RootView: View {
             }
         }
         .sheet(item: $model.diagnosticReport) { DiagnosticReportSheet(report: $0) }
+        .sheet(item: $model.helpPage) { HelpSheet(page: $0, model: model) }
         .alert(model.noticeTitle ?? L("Import finished"), isPresented: noticeShown) {
             Button(L("OK")) { model.dismissNotice() }
         } message: {
             Text(model.notice ?? "")
         }
+        .alert(crashPromptTitle, isPresented: crashPromptShown) {
+            Button(model.crashPrompt == .askToTurnOn ? L("Turn On and Make Report") : L("Make Report")) {
+                Task { await model.acceptCrashPrompt() }
+            }
+            .keyboardShortcut(.defaultAction)
+            Button(L("Not Now"), role: .cancel) { model.dismissCrashPrompt() }
+        } message: {
+            Text(model.crashPrompt == .askToTurnOn
+                 ? L("Turn on crash reports to be offered a diagnostic report after a crash. The report stays on this Mac until you send it yourself; you can change this in Settings > Privacy.")
+                 : L("A diagnostic report can help find the cause. It stays on this Mac until you send it yourself."))
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .zddCrashDiagnosed)) { _ in model.checkForCrash() }
         .task {
             guard !restored else { return }
             restored = true
+            model.checkForCrash()
             await model.restoreLast()
         }
         .onAppear {
@@ -132,6 +146,15 @@ public struct RootView: View {
     private var errorShown: Binding<Bool> {
         Binding(get: { model.errorMessage != nil && model.prompt == nil && !model.gitSetupShown },
                 set: { if !$0 && !model.gitSetupShown { model.dismissError() } })
+    }
+
+    private var crashPromptShown: Binding<Bool> {
+        Binding(get: { model.crashPrompt != nil && model.prompt == nil && model.errorMessage == nil },
+                set: { if !$0 { model.dismissCrashPrompt() } })
+    }
+
+    private var crashPromptTitle: String {
+        L("ZoxDiffDesk quit unexpectedly last time")
     }
 
     private var noticeShown: Binding<Bool> {
@@ -294,6 +317,26 @@ public enum RootActions {
         guard panel.runModal() == .OK, let url = panel.url else { return }
         Task {
             do { try await model.importReviews(from: try Data(contentsOf: url)) } catch { model.show(error: error) }
+        }
+    }
+
+    /// Writes the open commit's review to `git notes`, after saying what it writes (1.1-06).
+    public static func exportToNotes(_ model: RepositoryModel) {
+        let alert = NSAlert()
+        alert.messageText = L("Save this review to git notes?")
+        alert.informativeText = L("ZoxDiffDesk writes this commit's comments, status and viewed files to refs/notes/zoxdiffdesk in the repository, replacing a note already there. Nothing else in the repository changes, and nothing is pushed.")
+        alert.addButton(withTitle: L("Save to Notes"))
+        alert.addButton(withTitle: L("Cancel"))
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        Task {
+            do { try await model.exportToNotes() } catch { model.show(error: error) }
+        }
+    }
+
+    /// Adds the review in the open commit's note.
+    public static func importFromNotes(_ model: RepositoryModel) {
+        Task {
+            do { try await model.importFromNotes() } catch { model.show(error: error) }
         }
     }
 
@@ -492,6 +535,8 @@ struct CommitListView: View {
     @State private var revisionText = ""
     @State private var pathText = ""
     @FocusState private var revisionFocused: Bool
+    /// Raised to give the keyboard to the commit list.
+    @State private var listRequest: Int?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -510,7 +555,10 @@ struct CommitListView: View {
                     Text(L("Drop a folder here or press ⌘O"))
                 } actions: {
                     Button(L("Open Repository…")) { RootActions.openPanel(model) }
+                    Button(L("Getting Started")) { model.helpPage = .gettingStarted }
+                        .buttonStyle(.link)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 commitList
                 if !model.searchText.isEmpty || model.statusFilter != nil {
@@ -518,9 +566,15 @@ struct CommitListView: View {
                 }
             }
         }
+        // Without this the window starts with the keyboard in the range field, where J and K are
+        // typed instead of moving through the commits.
+        .onChange(of: model.repository?.identity, initial: true) { _, id in
+            if id != nil { listRequest = (listRequest ?? 0) + 1 }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .zddFocusCommitList)) { _ in listRequest = (listRequest ?? 0) + 1 }
         .onChange(of: model.revision) { _, r in revisionText = r == "HEAD" ? "" : r }
         .onChange(of: model.pathFilter) { _, p in pathText = p }
-        .onReceive(NotificationCenter.default.publisher(for: .zddFocusRevision)) { _ in revisionFocused = true }
+        .onReceive(NotificationCenter.default.publisher(for: .zddFocusRevision)) { _ in moveKeyboard(to: $revisionFocused) }
     }
 }
 
@@ -540,7 +594,9 @@ extension CommitListView {
             }
         }
         .listStyle(.inset)
+        .measuresRowsAgain(when: [model.visibleCommits.count, model.shallowBoundary.count])
         .accessibilityIdentifier("commitList")
+        .takesKeyboard(.list, request: listRequest)
         .overlay { emptyList }
     }
 
@@ -601,10 +657,11 @@ struct PathToken: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            Image(systemName: "folder").foregroundStyle(Color.accentColor)
+            Image(systemName: "folder").foregroundStyle(Color.accentColor).accessibilityHidden(true)
             Text(L("Path")).font(.caption)
             Text(verbatim: path).font(.caption.monospaced()).lineLimit(1).truncationMode(.middle)
             Button(action: remove) { Image(systemName: "xmark").font(.caption2.weight(.semibold)) }
+                .accessibilityLabel(L("Remove path filter"))
                 .buttonStyle(.plain)
                 .foregroundStyle(.secondary)
                 .help(L("Show commits that change any file"))
@@ -620,18 +677,25 @@ struct PathToken: View {
 struct CommitSearchField: View {
     @Bindable var model: RepositoryModel
     @FocusState private var focused: Bool
+    @State private var request: Int?
 
     var body: some View {
         HStack(spacing: 4) {
-            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
             TextField(L("Search commits, authors and hashes"), text: $model.searchText)
                 .textFieldStyle(.plain)
                 .focused($focused)
-                .onExitCommand { model.searchText = ""; focused = false }
+                .takesKeyboard(.textField, request: request)
+                .accessibilityIdentifier("searchField")
+                .onExitCommand {
+                    model.searchText = ""
+                    NotificationCenter.default.post(name: .zddFocusCommitList, object: nil)
+                }
             if model.searchText.isEmpty {
                 Text(verbatim: "⌥⌘F").font(.caption).foregroundStyle(.tertiary)
             } else {
                 Button { model.searchText = "" } label: { Image(systemName: "xmark.circle.fill") }
+                    .accessibilityLabel(L("Clear the search"))
                     .buttonStyle(.plain)
                     .foregroundStyle(.secondary)
                     .help(L("Clear the search"))
@@ -645,7 +709,7 @@ struct CommitSearchField: View {
             .strokeBorder(focused ? Color.accentColor.opacity(0.6) : Color(nsColor: .separatorColor), lineWidth: focused ? 2 : 1))
         .disabled(model.repository == nil)
         .help(L("Search commit messages, authors and hashes (⌥⌘F)"))
-        .onReceive(NotificationCenter.default.publisher(for: .zddFocusSearch)) { _ in focused = true }
+        .onReceive(NotificationCenter.default.publisher(for: .zddFocusSearch)) { _ in request = (request ?? 0) + 1 }
     }
 }
 
@@ -654,6 +718,8 @@ extension Notification.Name {
     static let zddFocusRevision = Notification.Name("zddFocusRevision")
     /// ⌥⌘F: focus the commit search field.
     static let zddFocusSearch = Notification.Name("zddFocusSearch")
+    /// Esc in the search field: back to the commit list, so J and K work again.
+    static let zddFocusCommitList = Notification.Name("zddFocusCommitList")
 }
 
 struct CommitRow: View {
@@ -702,7 +768,9 @@ struct CommitRow: View {
                 Text(commit.authorName).lineLimit(1)
                 Spacer(minLength: 4)
                 Text(commit.authorDate, style: .date)
-                if commit.isMerge { Image(systemName: "arrow.triangle.merge").help(L("Merge commit")) }
+                if commit.isMerge {
+                    Image(systemName: "arrow.triangle.merge").help(L("Merge commit")).accessibilityLabel(L("Merge commit"))
+                }
             }
             .font(.caption)
             .foregroundStyle(.secondary)

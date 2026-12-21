@@ -35,6 +35,8 @@ public final class RepositoryModel {
     /// the alert only shows a message.
     public internal(set) var problem: Problem?
     /// What "Try Again" does for `problem`.
+    /// Parsed diffs of commits seen recently, so going back to one does not ask git (M3-10).
+    let diffCache = ParsedDiffCache()
     @ObservationIgnored private var retryAction: (@MainActor () async -> Void)?
     /// The git setup guide is up (git missing or too old, §4.8).
     public var gitSetupShown = false
@@ -89,6 +91,10 @@ public final class RepositoryModel {
 
     /// The diagnostic report on screen ("帮助 > 生成诊断包", M2-24).
     public var diagnosticReport: DiagnosticReportResult?
+    /// The help page on screen (M3-17): Help > Getting Started or Keyboard Shortcuts.
+    public var helpPage: HelpPage?
+    /// Asked after a crash (M3-12); nil when nothing needs asking.
+    public var crashPrompt: CrashPrompt?
 
     /// Whether the command palette (⇧⌘P) is up, and what it opens with (M2-14).
     public var paletteShown = false
@@ -166,6 +172,49 @@ public final class RepositoryModel {
     /// The file tree beside the diff (⌥⌘B), remembered across launches.
     public var showFileTree: Bool { didSet { defaults.set(showFileTree, forKey: PreferenceKey.showFileTree) } }
 
+    /// The single-key review shortcuts (1.1-05), saved whenever they change.
+    public private(set) var keyBindings: KeyBindings
+
+    /// Gives a command a new key. When another command has it, nothing changes and that
+    /// command comes back.
+    @discardableResult
+    public func setKeyBinding(_ b: KeyBinding, for command: ReviewCommand) -> ReviewCommand? {
+        let conflict = keyBindings.set(b, for: command)
+        keyBindings.save(defaults)
+        return conflict
+    }
+
+    /// Puts one command back on its default key; returns the command that has taken it, if any.
+    @discardableResult
+    public func resetKeyBinding(_ command: ReviewCommand) -> ReviewCommand? {
+        let conflict = keyBindings.reset(command)
+        keyBindings.save(defaults)
+        return conflict
+    }
+
+    /// Puts every command back on its default key.
+    public func resetAllKeyBindings() {
+        keyBindings.resetAll()
+        keyBindings.save(defaults)
+    }
+
+    /// Runs a review command, as its key, menu item or palette entry does.
+    public func run(_ command: ReviewCommand) {
+        let review = self.review
+        switch command {
+        case .nextCommit: moveSelection(by: 1)
+        case .previousCommit: moveSelection(by: -1)
+        case .nextFile: review?.moveFile(by: 1)
+        case .previousFile: review?.moveFile(by: -1)
+        case .nextHunk: review?.moveHunk(by: 1)
+        case .previousHunk: review?.moveHunk(by: -1)
+        case .toggleViewed: if let review { Task { await review.toggleViewedCurrent() } }
+        case .toggleFold: if let review { Task { await review.toggleCollapsedCurrent() } }
+        case .approve: if let review { Task { await review.setStatus(.approved) } }
+        case .requestChanges: if let review { Task { await review.setStatus(.changesRequested) } }
+        }
+    }
+
     private let opener: RepositoryOpening
     private(set) var store: ReviewStore?
     let paths: AppPaths?
@@ -189,6 +238,7 @@ public final class RepositoryModel {
         recents = paths.map { RecentRepositories.load(from: $0.recentRepositories) } ?? RecentRepositories()
         layout = defaults.string(forKey: PreferenceKey.layout) == "split" ? .split : .unified
         showFileTree = defaults.object(forKey: PreferenceKey.showFileTree) as? Bool ?? true
+        keyBindings = KeyBindings.load(defaults)
     }
 
     /// The model the app uses: review data and the recent list in Application Support.
@@ -196,6 +246,8 @@ public final class RepositoryModel {
         let paths = AppPaths.standard
         try? FileManager.default.createDirectory(at: paths.directory, withIntermediateDirectories: true)
         configureLogging(paths: paths, defaults: .standard)
+        // M3-10: drop caches when the system is short of memory.
+        AppCaches.install()
         let (store, condition) = openStore(paths.reviewDatabase)
         // The day's backup (M2-25), in the background; reviews go on while it runs.
         AppSettings.migrate(.standard)
@@ -563,7 +615,7 @@ public final class RepositoryModel {
             review = nil; return
         }
         let r = CommitReview(commit: commit, repo: repo, store: store, repoID: repoID, layout: layout, author: author,
-                             settings: settings, statusChanged: { [weak self] oid, s in self?.statuses[oid] = s })
+                             settings: settings, diffCache: diffCache, statusChanged: { [weak self] oid, s in self?.statuses[oid] = s })
         r.isShallowBoundary = shallowBoundary.contains(commit.oid)
         review = r
         r.start()
@@ -656,7 +708,7 @@ public final class RepositoryModel {
             sessionHeadMoved = moved
             sessionHasNewCommits = false
             let r = CommitReview(session: record, head: headCommit, mergeBase: mergeBase, repo: repo, store: store,
-                                 repoID: repoID, layout: layout, author: author, settings: settings)
+                                 repoID: repoID, layout: layout, author: author, settings: settings, diffCache: diffCache)
             r.sessionStatusChanged = { [weak self] id, s in self?.sessionStatusDidChange(id, s) }
             review = r
             r.start()
@@ -708,7 +760,19 @@ public final class RepositoryModel {
     /// Shows a message in the error alert.
     public func show(error: any Error) {
         errorTitle = L("Can't export or import reviews")
-        errorMessage = (error as? ReviewExport.ImportError)?.localizedMessage ?? String(describing: error)
+        errorMessage = (error as? ReviewExport.ImportError)?.localizedMessage
+            ?? (error as? NotesError).map(Self.message) ?? String(describing: error)
+    }
+
+    static func message(_ e: NotesError) -> String {
+        switch e {
+        case .noIdentity:
+            L("git needs your name and email to write a note. Set them with git config user.name and git config user.email, then try again.")
+        case .tooLarge(let bytes, let limit):
+            L("The note on this commit is %@, more than the %@ ZoxDiffDesk reads.",
+              ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file),
+              ByteCountFormatter.string(fromByteCount: Int64(limit), countStyle: .file))
+        }
     }
 
     /// The commit or session on screen as a file, with a file name to suggest.
@@ -743,8 +807,14 @@ public final class RepositoryModel {
     /// Adds the reviews in a JSON export, then shows them (US-15).
     @discardableResult
     public func importReviews(from data: Data) async throws -> ImportSummary {
+        try await importDocument(try ReviewExport.decode(data))
+    }
+
+    /// Adds the reviews of an export that has been read and checked, then shows them.
+    @discardableResult
+    func importDocument(_ doc: ReviewExport) async throws -> ImportSummary {
         guard let store else { throw ExportFailure.nothingToExport }
-        let summary = try await store.importReviews(try ReviewExport.decode(data))
+        let summary = try await store.importReviews(doc)
         noticeTitle = L("Import finished")
         notice = L("Imported %d reviews: %d comment threads with %d comments, and %d viewed files.",
                    summary.reviews, summary.threads, summary.comments, summary.viewed)
@@ -758,6 +828,65 @@ public final class RepositoryModel {
             select()
         }
         return summary
+    }
+
+    // MARK: git notes (1.1-06, US-15b)
+
+    /// The largest note that is read; a larger one is refused before it is loaded.
+    public static let noteLimit = 8 << 20
+
+    /// The backend, when the open commit's review can go to and from `git notes`: a single
+    /// commit (not a range or the working tree) in a repository git can write notes in.
+    var notesBackend: (any NotesGitBackend)? {
+        guard let review, review.session == nil else { return nil }
+        return repository?.backend as? any NotesGitBackend
+    }
+
+    /// True when the Review menu's git notes items can be used.
+    public var canUseNotes: Bool { notesBackend != nil }
+
+    /// Why a note could not be read.
+    public enum NotesFailure: Error, CustomStringConvertible {
+        /// The commit has no ZoxDiffDesk note.
+        case noNote
+        /// The note holds no review of this commit.
+        case otherCommit
+
+        public var description: String {
+            switch self {
+            case .noNote: L("This commit has no review note.")
+            case .otherCommit: L("The note on this commit holds no review of it.")
+            }
+        }
+    }
+
+    /// Writes the open commit's review to `refs/notes/zoxdiffdesk` on that commit, in the JSON
+    /// export format, replacing a note already there. Returns the number of threads written.
+    @discardableResult
+    public func exportToNotes() async throws -> Int {
+        guard let review, let store, let repoID, let backend = notesBackend else { throw ExportFailure.nothingToExport }
+        let doc = try await store.export(repo: repoID, commit: review.commit.oid, appVersion: Self.appVersion)
+        try await backend.setNote(ref: CLIGitBackend.notesRef, on: review.commit.oid, data: try doc.jsonData())
+        let threads = doc.reviews.reduce(0) { $0 + $1.threads.count }
+        noticeTitle = L("Review saved to git notes")
+        notice = L("Wrote %d comment threads to refs/notes/zoxdiffdesk. Notes are shared only when you push that ref.", threads)
+        return threads
+    }
+
+    /// Reads the note on the open commit and adds its review. Only the review of this very
+    /// commit is taken, and it goes to the open repository whatever the note names.
+    @discardableResult
+    public func importFromNotes() async throws -> ImportSummary {
+        guard let review, let repository, let backend = notesBackend else { throw ExportFailure.nothingToExport }
+        let commit = review.commit.oid
+        guard let data = try await backend.note(ref: CLIGitBackend.notesRef, on: commit, limit: Self.noteLimit) else {
+            throw NotesFailure.noNote
+        }
+        var doc = try ReviewExport.decode(data)
+        doc.repository = ReviewExport.Repository(identity: repository.identity, displayName: repository.displayName)
+        doc.reviews = doc.reviews.filter { $0.kind == .commit && $0.commit?.lowercased() == commit.hex }
+        guard !doc.reviews.isEmpty else { throw NotesFailure.otherCommit }
+        return try await importDocument(doc)
     }
 
     /// Why nothing could be exported.

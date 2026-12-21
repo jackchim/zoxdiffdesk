@@ -25,6 +25,12 @@ public struct HighlightedText: Hashable, Sendable {
 
     public var lineCount: Int { lines.count }
 
+    /// A rough count of the bytes this result keeps alive, for the highlight cache's budget.
+    public var estimatedBytes: Int {
+        lineStarts.count * MemoryLayout<Int>.stride
+            + lines.reduce(0) { $0 + MemoryLayout<[HighlightSpan]>.stride + $1.count * MemoryLayout<HighlightSpan>.stride }
+    }
+
     /// Spans for 1-based line `number`; empty when out of range.
     public func spans(line number: Int) -> [HighlightSpan] {
         number >= 1 && number <= lines.count ? lines[number - 1] : []
@@ -73,16 +79,26 @@ public actor Highlighter {
 
     private let parsers = ParserStore()
     private var queries: [String: CompiledQuery] = [:]
-    private var cache: [String: HighlightedText] = [:]
-    private var cacheOrder: [String] = []
-    private let cacheLimit: Int
+    private var cache: ByteBudgetCache<String, HighlightedText>
     public private(set) var cacheHits = 0
     /// Time spent in each phase of the last uncached call (for the benchmark).
     public private(set) var lastPhases = HighlightPhases()
 
-    public init(cacheLimit: Int = 256) {
-        self.cacheLimit = cacheLimit
+    /// The default byte budget for cached highlight results (M3-10).
+    public static let defaultByteLimit = 64 << 20
+
+    /// A highlighter that keeps at most `cacheLimit` results and `byteLimit` estimated bytes.
+    public init(cacheLimit: Int = 256, byteLimit: Int = Highlighter.defaultByteLimit) {
+        cache = ByteBudgetCache(limit: byteLimit, maxCount: cacheLimit)
     }
+
+    /// Drops every cached result, for memory pressure (design plan §8). Returns the estimated
+    /// bytes released. Parsers and compiled queries are kept: they are small and slow to build.
+    @discardableResult
+    public func purgeCache() -> Int { cache.removeAll() }
+
+    /// How many results are cached and their estimated bytes.
+    public var cacheUsage: (count: Int, bytes: Int) { (cache.count, cache.totalCost) }
 
     /// The grammar for a repository-relative path, or nil for plain text.
     public static func grammar(forPath path: String, registry: LanguageRegistry = .standard) -> String? {
@@ -94,10 +110,8 @@ public actor Highlighter {
     /// Highlights a whole file. Returns nil for files over `maxBytes`.
     public func highlight(_ bytes: [UInt8], grammar id: String, cacheKey: String? = nil) throws -> HighlightedText? {
         let key = cacheKey.map { "\(id):\($0)" }
-        if let key, let hit = cache[key] {
+        if let key, let hit = cache.value(for: key) {
             cacheHits += 1
-            cacheOrder.removeAll { $0 == key }
-            cacheOrder.append(key)
             return hit
         }
         guard bytes.count <= Self.maxBytes else { return nil }
@@ -155,11 +169,7 @@ public actor Highlighter {
     // MARK: - Internals
 
     private func store(_ key: String, _ value: HighlightedText) {
-        cache[key] = value
-        cacheOrder.append(key)
-        while cacheOrder.count > cacheLimit {
-            cache.removeValue(forKey: cacheOrder.removeFirst())
-        }
+        cache.insert(value, for: key, cost: value.estimatedBytes)
     }
 
     private func parser(for g: Grammar) throws -> OpaquePointer {
@@ -257,6 +267,22 @@ struct Grammar: Sendable {
         Grammar(id: "json", language: { tree_sitter_json() }),
         Grammar(id: "markdown", language: { tree_sitter_markdown() }, inlineGrammar: "markdown_inline"),
         Grammar(id: "markdown_inline", language: { tree_sitter_markdown_inline() }),
+        // Added for 1.0 (M3-09).
+        Grammar(id: "cpp", language: { tree_sitter_cpp() }),
+        Grammar(id: "rust", language: { tree_sitter_rust() }),
+        Grammar(id: "go", language: { tree_sitter_go() }),
+        Grammar(id: "java", language: { tree_sitter_java() }),
+        Grammar(id: "kotlin", language: { tree_sitter_kotlin() }),
+        Grammar(id: "bash", language: { tree_sitter_bash() }),
+        Grammar(id: "yaml", language: { tree_sitter_yaml() }),
+        Grammar(id: "toml", language: { tree_sitter_toml() }),
+        Grammar(id: "html", language: { tree_sitter_html() }),
+        Grammar(id: "css", language: { tree_sitter_css() }),
+        Grammar(id: "sql", language: { tree_sitter_sql() }),
+        Grammar(id: "verilog", language: { tree_sitter_verilog() }),
+        Grammar(id: "make", language: { tree_sitter_make() }),
+        Grammar(id: "cmake", language: { tree_sitter_cmake() }),
+        Grammar(id: "devicetree", language: { tree_sitter_devicetree() }),
     ]
     static let byID: [String: Grammar] = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
 

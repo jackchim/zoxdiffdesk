@@ -93,6 +93,10 @@ public enum PreferenceKey {
     /// "unified" or "split" (US-04: remembered).
     public static let layout = "diffLayout"
     public static let showFileTree = "showFileTree"
+    /// Width of the file tree beside the diff, once the user dragged its divider.
+    public static let fileTreeWidth = "fileTreeWidth"
+    /// The same for the list of uncommitted files.
+    public static let workingTreeListWidth = "workingTreeListWidth"
     /// Path of the repository open when the app quit, reopened at launch (M1-10).
     public static let lastRepository = "lastRepositoryPath"
     public static let fontSize = "diffFontSize"

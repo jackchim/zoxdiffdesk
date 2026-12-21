@@ -19,7 +19,10 @@ struct HighlighterTests {
     @Test func everyBundledQueryCompiles() async throws {
         let counts = try await Highlighter().validateAll()
         #expect(Set(counts.keys) == ["c", "swift", "python", "javascript", "typescript", "tsx", "json",
-                                     "markdown", "markdown_inline"])
+                                     "markdown", "markdown_inline",
+                                     // M3-09
+                                     "cpp", "rust", "go", "java", "kotlin", "bash", "yaml", "toml", "html",
+                                     "css", "sql", "verilog", "make", "cmake", "devicetree"])
         #expect(counts.values.allSatisfy { $0 > 0 })
     }
 
@@ -92,8 +95,9 @@ struct HighlighterTests {
         #expect(Highlighter.grammar(forPath: "x.ts") == "typescript")
         #expect(Highlighter.grammar(forPath: "README.md") == "markdown")
         #expect(Highlighter.grammar(forPath: "x.h") == "c")
-        #expect(Highlighter.grammar(forPath: "x.cpp") == nil)
-        #expect(Highlighter.grammar(forPath: "x.rs") == nil)
+        #expect(Highlighter.grammar(forPath: "x.cpp") == "cpp")
+        #expect(Highlighter.grammar(forPath: "x.rs") == "rust")
+        #expect(Highlighter.grammar(forPath: "x.m") == nil)
     }
 
     @Test func cacheByBlob() async throws {
@@ -128,7 +132,10 @@ struct HighlighterTests {
         #expect(HighlightedText.spans(for: add, old: old, new: new).allSatisfy { $0.range.upperBound <= 5 })
     }
 
-    @Test func largeFileIsQuickEnough() async throws {
+    /// Beside the other suites on a macOS 26 runner it once took 22 s (1.6 s alone), so CI
+    /// runs it alone, as it does the other timing tests.
+    @Test(.disabled(if: ProcessInfo.processInfo.environment["ZDD_TIMINGS"] == "alone", "run by itself in a later CI step"))
+    func largeFileIsQuickEnough() async throws {
         // The release benchmark (zdd-bench micro) holds the 80 ms target; debug builds only
         // need to stay well clear of a hang.
         let bytes = Array(HighlightSample.swift(lines: 5000).utf8)
@@ -138,5 +145,33 @@ struct HighlighterTests {
         let elapsed = clock.now - start
         #expect(result.lineCount >= 5000)
         #expect(elapsed < .seconds(5))
+    }
+}
+
+/// M3-10: the highlight cache has a byte budget and is dropped on memory pressure.
+struct HighlightCacheBudgetTests {
+    @Test func purgeEmptiesTheCacheAndHighlightingStillWorks() async throws {
+        let h = Highlighter()
+        let bytes = Array("let a = 1\nlet b = 2\n".utf8)
+        let first = try await h.highlight(bytes, grammar: "swift", cacheKey: "blob1")
+        let used = await h.cacheUsage
+        #expect(used.count == 1 && used.bytes > 0)
+        #expect(await h.purgeCache() == used.bytes)
+        #expect(await h.cacheUsage.count == 0)
+        let again = try await h.highlight(bytes, grammar: "swift", cacheKey: "blob1")
+        #expect(again == first)
+        #expect(await h.cacheHits == 0)              // read again, not from the cache
+    }
+
+    @Test func byteBudgetEvictsOldResults() async throws {
+        let bytes = Array((1...200).map { "let v\($0) = \($0)\n" }.joined().utf8)
+        let one = try #require(try await Highlighter().highlight(bytes, grammar: "swift"))
+        // Room for about one result: storing a second evicts the first.
+        let h = Highlighter(byteLimit: one.estimatedBytes + one.estimatedBytes / 2)
+        _ = try await h.highlight(bytes, grammar: "swift", cacheKey: "x")
+        _ = try await h.highlight(bytes, grammar: "swift", cacheKey: "y")
+        #expect(await h.cacheUsage.count == 1)
+        _ = try await h.highlight(bytes, grammar: "swift", cacheKey: "y")
+        #expect(await h.cacheHits == 1)
     }
 }

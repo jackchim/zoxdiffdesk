@@ -26,6 +26,13 @@ jobs:
       - name: Keyboard review flow
         timeout-minutes: 30
         run: ci/ui-test.sh
+      # M3-07: main window in light and dark, unified and split, for the visual check (M3-16).
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: build/screenshots/*.png
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

@@ -20,6 +20,9 @@ targets:
     sources:
       - App/Sources
       - App/Resources/Assets.xcassets
+      # M3-12: the privacy manifest goes into Contents/Resources.
+      - path: App/Resources/PrivacyInfo.xcprivacy
+        buildPhase: resources
     dependencies:
       - package: ZoxDiffDesk
         product: AppFeature
@@ -29,8 +32,8 @@ targets:
         CFBundleDisplayName: ZoxDiffDesk
         CFBundleDevelopmentRegion: en
         CFBundleLocalizations: [en, zh-Hans]
-        CFBundleShortVersionString: "0.0.1"
-        CFBundleVersion: "1"
+        CFBundleShortVersionString: "0.0.2"
+        CFBundleVersion: "2"
         LSApplicationCategoryType: public.app-category.developer-tools
         NSHumanReadableCopyright: ""
     settings:

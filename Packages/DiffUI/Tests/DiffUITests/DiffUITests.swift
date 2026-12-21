@@ -1,5 +1,6 @@
 import Foundation
 import AppKit
+import CoreText
 import Testing
 import DiffCore
 @testable import DiffUI
@@ -151,5 +152,83 @@ struct DiffUITests {
             if let c = SyntaxPalette.light.color(for: token) { #expect(c.alpha == 1) }
             #expect((SyntaxPalette.light.color(for: token) == nil) == (SyntaxPalette.dark.color(for: token) == nil))
         }
+    }
+}
+
+/// M3-06: what VoiceOver reads for diff rows (line number, change type, text, comments).
+@MainActor
+struct DiffAccessibilityTests {
+    static func line(_ kind: DiffLine.Kind, old: Int?, new: Int?) -> DiffLine {
+        DiffLine(kind: kind, oldNumber: old, newNumber: new, textRange: 0..<0)
+    }
+
+    @Test func unifiedRowsSayNumberKindAndText() {
+        #expect(DiffAccessibility.unified(Self.line(.addition, old: nil, new: 12), text: "let a = 1", comments: 0)
+                == "Line 12, added: let a = 1")
+        #expect(DiffAccessibility.unified(Self.line(.deletion, old: 11, new: nil), text: "let a = 0", comments: 2)
+                == "Line 11, deleted: let a = 0, 2 comments")
+        #expect(DiffAccessibility.unified(Self.line(.context, old: 9, new: 10), text: "   ", comments: 1)
+                == "Line 10, unchanged: blank line, 1 comment")
+    }
+
+    @Test func splitRowsReadBothHalvesAndContextOnce() {
+        let old = (Self.line(.deletion, old: 4, new: nil), "a")
+        let new = (Self.line(.addition, old: nil, new: 4), "b")
+        #expect(DiffAccessibility.split(old: old, new: new, comments: 0)
+                == "Old line 4, deleted: a; New line 4, added: b")
+        #expect(DiffAccessibility.split(old: nil, new: new, comments: 0) == "New line 4, added: b")
+        let ctx = (Self.line(.context, old: 7, new: 8), "same")
+        #expect(DiffAccessibility.split(old: ctx, new: ctx, comments: 0) == "Old line 7, unchanged: same")
+    }
+
+    @Test func longLinesAreCutAndHunksNamed() throws {
+        let long = String(repeating: "x", count: 1_000)
+        let label = DiffAccessibility.unified(Self.line(.addition, old: nil, new: 1), text: long, comments: 0)
+        #expect(label.count < 400 && label.hasSuffix("…"))
+        let patch = Array("diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -10,1 +12,1 @@ func load()\n-x\n+y\n".utf8)
+        let h = try #require(try DiffStreamParser.parse(patch).files.first?.hunks.first)
+        #expect(DiffAccessibility.hunk(h, section: " func load()") == "Changes at old line 10, new line 12: func load()")
+        #expect(DiffAccessibility.hunk(h, section: "") == "Changes at old line 10, new line 12")
+    }
+}
+
+/// M3-08: the tables generated from the String Catalog are in the bundle with both languages.
+struct StringCatalogTests {
+    @Test func bothLanguagesAreBuilt() {
+        let names = stringsBundle().localizations
+        #expect(names.contains { $0.caseInsensitiveCompare("zh-Hans") == .orderedSame })
+        // A Mac set to Simplified Chinese gets the Chinese table, whatever case SwiftPM used.
+        let chosen = Bundle.preferredLocalizations(from: names, forPreferences: ["zh-Hans-CN", "en"]).first
+        #expect(chosen?.lowercased() == "zh-hans")
+        #expect(localizedText("added", in: "zh-Hans") == "新增")
+        #expect(localizedText("Old line %d", in: "zh-Hans").map { String(format: $0, 7) } == "旧版第 7 行")
+    }
+}
+
+/// M3-07, visual spec "Hunk header": long function context ends in "…" and never wraps.
+struct HunkHeaderFitTests {
+    @Test func longHeadersAreCutWithAnEllipsis() {
+        let font = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
+        let text = LineText.plain("@@ -1,2 +1,2 @@ " + String(repeating: "func load() ", count: 40), font: font, color: .textColor)
+        let cut = LineText.fitting(text.line, width: text.width, room: 300)
+        let width = CGFloat(CTLineGetTypographicBounds(cut, nil, nil, nil))
+        #expect(width <= 300 && width > 250)
+        #expect(CTLineGetGlyphCount(cut) < CTLineGetGlyphCount(text.line))
+        let short = LineText.plain("@@ -1 +1 @@", font: font, color: .textColor)
+        #expect(LineText.fitting(short.line, width: short.width, room: 300) === short.line)
+    }
+}
+
+/// M3-07: the type and gutter sizes in Design/visual-spec.md.
+struct VisualSpecMetricsTests {
+    @Test func typeAndGutterMatchTheSpec() {
+        let m = DiffMetrics()
+        #expect(m.fontSize == 12 && m.rowHeight == 17 && m.tabWidth == 4 && m.gutterPadding == 8)
+        let g = LineGeometry(metrics: m, digits: 1)
+        #expect(abs(g.numberWidth - (3 * g.charWidth + 16)) < 0.001, "numbers get at least 3 digits and 8 pt padding")
+        #expect(LineGeometry(metrics: m, digits: 5).numberWidth > g.numberWidth)
+        #expect(g.signWidth > 0, "the + and − column is always there")
+        let light = DiffPalette.palette(PaletteAppearance(name: .aqua))
+        #expect(light.hunkHeaderText == light.secondaryText)
     }
 }

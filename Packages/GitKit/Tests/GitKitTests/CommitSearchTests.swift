@@ -53,7 +53,10 @@ struct CommitSearchTests {
     }
 
     /// Plan target: filtering 100 000 commits takes under 100 ms. CI fails only past twice that.
-    @Test func testHundredThousandCommitsFilterQuickly() {
+    /// Beside the other suites it measured the runner's load (245 ms once on macOS 26), so CI
+    /// runs it alone, as it does the other timing tests.
+    @Test(.disabled(if: ProcessInfo.processInfo.environment["ZDD_TIMINGS"] == "alone", "run by itself in a later CI step"))
+    func testHundredThousandCommitsFilterQuickly() {
         let commits = (0..<100_000).map {
             Self.commit($0, subject: "Change number \($0) in module \($0 % 97)",
                         body: "Longer description of change \($0).", author: $0 % 10 == 0 ? "Grace Hopper" : "Ann Lee")

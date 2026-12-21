@@ -10,8 +10,9 @@ struct ZoxDiffDeskApp: App {
     var body: some Scene {
         Window("ZoxDiffDesk", id: "main") {
             RootView(model: model)
-                .frame(minWidth: 1000, minHeight: 600)
+                .frame(minWidth: WindowLayout.minimum.width, minHeight: WindowLayout.minimum.height)
         }
+        .defaultSize(WindowLayout.initial)
         .commands { AppCommands(model: model) }
         Settings {
             SettingsView(model: model)

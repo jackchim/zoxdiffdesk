@@ -1,3 +1,4 @@
+import Carbon
 import XCTest
 
 /// M2-19: the whole keyboard review of one commit, driven through the real app.
@@ -13,6 +14,7 @@ final class KeyboardReviewFlowUITests: XCTestCase {
             throw XCTSkip("Run through ci/ui-test.sh, which makes the fixture repository.")
         }
         continueAfterFailure = false
+        useEnglishKeyboard()
         let app = XCUIApplication()
         let ui = AppDriver(app: app)
         app.launchArguments = [
@@ -59,8 +61,12 @@ final class KeyboardReviewFlowUITests: XCTestCase {
         app.typeKey("p", modifierFlags: [.command, .shift])
         let palette = ui.element("paletteField")
         XCTAssertTrue(palette.waitForExistence(timeout: 10), "the command palette did not open")
-        palette.typeText("Split View")
-        palette.typeKey(.return, modifierFlags: [])
+        // Keys go to the app, as a user's do, not to an element: that also fails when the field
+        // has no keyboard, and on a Mac with several input sources XCUITest takes the system's
+        // input source bubble beside a field for a dialog in its way.
+        app.typeText("Split View")
+        ui.expect("paletteField", "Split View")
+        app.typeKey(.return, modifierFlags: [])
         ui.expect("layoutPicker", "Split")
         XCTAssertTrue(ui.waitGone(palette), "the command palette did not close after running a command")
 
@@ -68,19 +74,69 @@ final class KeyboardReviewFlowUITests: XCTestCase {
         app.typeKey("f", modifierFlags: .command)
         let find = ui.element("findField")
         XCTAssertTrue(find.waitForExistence(timeout: 10), "the find bar did not open")
-        find.typeText("zebra")
+        app.typeText("zebra")
         ui.expect("findSummary", "1 of 2")
-        find.typeKey(.escape, modifierFlags: [])
+        app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(ui.waitGone(find), "Esc did not close the find bar")
         app.typeKey("k", modifierFlags: [])
         ui.expect("commitSubject", "Add a changelog")
     }
 
+    /// M3-06: VoiceOver reads each diff row with its line number, change type and text, and
+    /// each hunk header with where it starts. The rows are drawn with Core Text, so this is the
+    /// only way a screen reader learns what they say.
+    func testDiffRowsAreReadable() throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let fixture = env["ZDD_FIXTURE"], let data = env["ZDD_DATA"] else {
+            throw XCTSkip("Run through ci/ui-test.sh, which makes the fixture repository.")
+        }
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        let ui = AppDriver(app: app)
+        app.launchArguments = [
+            "-ZDDOpenRepository", fixture,
+            "-ZDDDataDirectory", data,
+            "-restoreLastSession", "NO",
+            "-AppleLanguages", "(en)",
+            "-AppleLocale", "en_US",
+            "-ApplePersistenceIgnoreState", "YES",
+        ]
+        app.launch()
+        app.activate()
+
+        let list = ui.element("commitList")
+        XCTAssertTrue(list.waitForExistence(timeout: 30), "the commit list never appeared")
+        let commit = list.staticTexts["Change two files"].firstMatch
+        XCTAssertTrue(commit.waitForExistence(timeout: 30), "the fixture's commits were not listed")
+        commit.click()
+        ui.expect("commitSubject", "Change two files")
+
+        // Unified rows read "Line 3, added: …"; split rows read "Old line 3, deleted: …; New
+        // line 3, added: …". Either layout may be the saved one, so look for the shared part.
+        let added = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS[c] %@", "line 3, added: alpha line 3 zebra")).firstMatch
+        XCTAssertTrue(added.waitForExistence(timeout: 20), "no diff row was read as \"line 3, added: alpha line 3 zebra\"")
+        let hunk = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH %@", "Changes at old line 1, new line 1")).firstMatch
+        XCTAssertTrue(hunk.waitForExistence(timeout: 10), "the first hunk header was not read with its start lines")
+    }
+
+}
+
+extension XCTestCase {
+    /// Types with an English layout until the test ends, then goes back to the user's input
+    /// source: with a Chinese one selected, "jn" typed into a field comes out as "机呢".
+    @MainActor
+    func useEnglishKeyboard() {
+        let users = TISCopyCurrentKeyboardInputSource().takeRetainedValue()
+        TISSelectInputSource(TISCopyCurrentASCIICapableKeyboardInputSource().takeRetainedValue())
+        addTeardownBlock { @MainActor in _ = TISSelectInputSource(users) }
+    }
 }
 
 /// Finds elements by accessibility identifier and waits for what they show.
 @MainActor
-private struct AppDriver {
+struct AppDriver {
     let app: XCUIApplication
 
     func element(_ id: String) -> XCUIElement {

@@ -4,11 +4,24 @@
 - `swift build` / `swift test` — all packages. DiffCore, GitKit, Highlight, ReviewStore and
   RepoWatch also build and test on Linux; DiffUI and AppFeature are macOS only.
 - `ci/check-golden.sh` — golden diff corpus (needs git and python3).
+- `ci/check-privacy.py` — the privacy manifest (`App/Resources/PrivacyInfo.xcprivacy`) declares
+  exactly the required-reason APIs the shipped code calls (M3-12). Calling a new one, such as
+  `systemUptime` or a disk-space key, means adding its category and an approved reason there.
+- `ci/sbom.py` — after `swift build`, writes the SPDX SBOM and checks that the in-app
+  acknowledgements (`Packages/AppFeature/Sources/AppFeature/Resources/Acknowledgements.json`)
+  list every SwiftPM package and vendored grammar with its licence text (M3-20). After a
+  dependency or grammar change, run `ci/sbom.py --update` and review the diff. Adding a
+  third-party component needs the owner's approval first.
+- `ci/check-strings.sh` — every `L()` string is in the module's String Catalog
+  (`Strings/Localizable.xcstrings`) with an English and a Chinese translation, and the
+  generated `Resources/*.lproj/Localizable.strings` match it (M3-08). Edit the catalog, then
+  run `ci/check-strings.sh --write`; never edit the `.lproj` tables by hand.
 - `ci/build-app.sh` — generates `ZoxDiffDesk.xcodeproj` with XcodeGen and builds the app unsigned.
 - `ci/ui-test.sh` — the XCUITest keyboard review flow (M2-19) against the repository
   `ci/ui-fixture.sh` makes; `.github/workflows/ui.yml` runs it on each push and nightly. Keep
   the `accessibilityIdentifier`s it uses (commitList, commitSubject, reviewStatus, viewedCount,
-  paletteField, findField, findSummary, layoutPicker) when changing those views.
+  paletteField, findField, findSummary, layoutPicker, searchField, commentEditor,
+  sidePaneDivider) when changing those views.
 - `Tools/make-test-repos.sh <dir>` — builds every integration-test repository (M1-21), including
   the malicious one (M1-26); `GitKitTests/MadeReposTests.swift` checks them against git (M1-22).
 - `ci/bench-compare.sh` — zdd-bench byte-for-byte comparison on 2000 real commits.

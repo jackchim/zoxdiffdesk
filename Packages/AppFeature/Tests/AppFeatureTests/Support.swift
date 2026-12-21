@@ -149,3 +149,35 @@ extension CountingBackend: StagingBackend {
         try await s.unstage(shown)
     }
 }
+
+/// Passes the combined diff through (1.1-03), so a counted repository can show it.
+extension CountingBackend: CombinedGitBackend {
+    func combinedDiff(of commit: ObjectID, options: DiffOptions) async throws -> [FileDiff] {
+        counter.hit("combinedDiff")
+        guard let inner = inner as? any CombinedGitBackend else { throw GitError.corrupt("no combined diff") }
+        return try await inner.combinedDiff(of: commit, options: options)
+    }
+}
+
+/// Notes (1.1-06) pass through, so a counted repository can save and read them.
+extension CountingBackend: NotesGitBackend {
+    func note(ref: String, on commit: ObjectID, limit: Int) async throws -> Data? {
+        counter.hit("note")
+        guard let inner = inner as? any NotesGitBackend else { throw GitError.corrupt("no notes") }
+        return try await inner.note(ref: ref, on: commit, limit: limit)
+    }
+    func setNote(ref: String, on commit: ObjectID, data: Data) async throws {
+        counter.hit("setNote")
+        guard let inner = inner as? any NotesGitBackend else { throw GitError.corrupt("no notes") }
+        try await inner.setNote(ref: ref, on: commit, data: data)
+    }
+}
+
+/// Blob sizes (1.1-07) pass through, so the image size check runs in tests.
+extension CountingBackend: BlobSizeGitBackend {
+    func blobSize(_ oid: ObjectID) async throws -> Int {
+        counter.hit("blobSize")
+        guard let inner = inner as? any BlobSizeGitBackend else { throw GitError.corrupt("no blob sizes") }
+        return try await inner.blobSize(oid)
+    }
+}
